@@ -1032,3 +1032,12 @@ usar este arquivo como canal vivo, não só como registro histórico:
   Quem retomar: ler este canal primeiro, conferir `git log`/`git status`,
   rodar `build_desktop.bat` + `run_tests.bat` (400/400) e só então iniciar
   D11 ou a frente de homologação.
+- **Docs — OS resumidas para suporte (09/12):** a pedido do usuário, gerei
+  dois TXT curtos e não técnicos na Área de Trabalho:
+  `App_Bipe_Talao_Resumo_Suporte.txt` e `App_PDV_Resumo_Suporte.txt`.
+  Cada um tem para que serve, passo a passo, significado dos
+  resultados/status, problemas comuns, o que não fazer e campos para o
+  suporte anotar. Ficam **fora do repositório**. O rascunho técnico que
+  estava em `Documentacao\OS\` foi removido para não confundir a entrega.
+  Nenhum código, API, banco ou menu foi alterado; a API 9000 segue
+  intocada (PID 4856).
