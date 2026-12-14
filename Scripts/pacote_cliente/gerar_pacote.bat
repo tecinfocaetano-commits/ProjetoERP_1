@@ -102,7 +102,7 @@ echo %%FILE1%%=INSTALAR_CLIENTE.bat
 echo %%FILE2%%=LEIA-ME.txt
 ) > "%SED%"
 
-i"%SystemRoot%\System32\iexpress.exe" /N /Q "%SED%"
+"%SystemRoot%\System32\iexpress.exe" /N /Q "%SED%"
 if exist "%ROOT%\Deploy\INSTALADOR.exe" (
   echo.
   echo === PACOTE PRONTO ===
