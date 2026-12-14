@@ -21,6 +21,17 @@ public abstract class BaseActivity extends AppCompatActivity {
         habilitarVoltar();
     }
 
+    @Override
+    protected void onPostCreate(Bundle savedInstanceState) {
+        super.onPostCreate(savedInstanceState);
+        AssistenteFlutuante.instalar(this, telaAssistente());
+    }
+
+    /** Nome usado para guardar a posicao do icone IA por tela. */
+    protected String telaAssistente() {
+        return getClass().getSimpleName().replace("Activity", "").toUpperCase();
+    }
+
     /** Telas raiz podem desligar a seta; o padrão é exibi-la. */
     protected boolean temVoltar() {
         return true;

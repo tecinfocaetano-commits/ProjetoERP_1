@@ -3040,3 +3040,9 @@ encoding) para **12** — o UTF-8 correto — e o build continuou com
 - Copiloto ganhou botao Base de Conhecimento -> uFrmIAConhecimento (CRUD da empresa; globais somente leitura; resumo de interacoes).
 - API reiniciada com autorizacao: POST /api/assistente/perguntar e CORS ERP_CORS_ORIGEM ativos; JSON de confianca corrigido para decimal ponto; api_todos.ps1 6/6.
 - Validacao: build desktop 0/0; testes 400/400.
+
+### 3.99 IA assistente - icone flutuante no app Android/PDV + smoke (14/12)
+- App principal: AssistenteFlutuante instalado no onPostCreate de BaseActivity (todas as telas exceto login); arrastavel, posicao por tela em SharedPreferences; pergunta via POST /api/assistente/perguntar.
+- PDV: botao fixo removido do layout e substituido pelo mesmo icone flutuante.
+- Novo Scripts/testes/api_assistente.ps1 no api_todos.ps1 (7/7 OK).
+- Validacao: build_android.bat e build_pdv.bat BUILD SUCCESSFUL; run_tests_android.bat BUILD SUCCESSFUL.
