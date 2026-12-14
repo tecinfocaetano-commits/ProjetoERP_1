@@ -2962,3 +2962,30 @@ encoding) para **12** — o UTF-8 correto — e o build continuou com
 - **Fechamento:** entrega é off-line/`SIMULADO`. Homologação real continua
   bloqueada por CNPJ/IE regulares, e-CNPJ A1 ICP-Brasil, prefeitura/SEFAZ
   habilitada e IdCSC/CSC próprios.
+
+## 3.94 Retomada 14/12 - webhook Mercado Pago e pacote cliente (Devin) + verificacao
+
+- **O que o outro agente (Devin) fez (ja em origin/master):**
+  - d061b7 API\src\Rotas\uRotasPDV.pas: webhook PDV aceita formato real do
+    Mercado Pago (data.id no body ou query data.id + headers
+    x-signature/x-request-id). Validacao HMAC-SHA256 do manifesto
+    id:...;request-id:...;ts:...; com PAG_WEBHOOK_SECRET via uHMAC
+    (obrigatoria nesse caminho; sem secret rejeita). O status nao e confiado no
+    body: consulta o provedor (ConsultarStatus) e finaliza a venda se
+    aprovado. Formato simples {provedor,txid,status,assinatura} preservado
+    (SIMULADO). Smoke citado: MP txid desconhecido -> ecebido/encontrado=false;
+    campos faltando -> 400.
+  - e4375ba Scripts\pacote_cliente\gerar_pacote.bat: corrigiu typo no
+    caminho do iexpress.
+  - bc1197/41c7156: canal/encerramento; Deploy\ERP2026_Cliente.zip
+    regenerado localmente (fora do git).
+- **Verificacao desta retomada (sem mexer em API/codigo):** build desktop 0/0,
+  un_tests.bat 400/400, pi_todos.ps1 6/6 OK contra a API 9000 ja
+  ativa (/api/health ok, pool 8). API nao reiniciada.
+- **Pendencias reais:** credenciais sandbox Mercado Pago + PAG_WEBHOOK_SECRET/
+  token em CONFIGURACAO (nunca commitar) para teste ponta a ponta; bats admin
+  do Firebird; teste do pacote em maquina limpa.
+- **Proxima frente de codigo:** D11 (HTTPS/CORS/token/cleartext; exige tocar
+  middlewares/JWT, manifests/Sessao Android e politica de CORS com cuidado e
+  aviso previo) ou homologacao NFS-e com protocolo (bloqueada por credenciais/
+  ambiente fiscal real).

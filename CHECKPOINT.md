@@ -34,21 +34,30 @@ Firebird: **31 chars** por identificador e `DEFAULT` **antes** de `NOT NULL`;
 
 ---
 
-## PONTO DE PARADA — save para retomada (22/11/2026)
+## PONTO DE PARADA — save para retomada (14/12/2026)
 
-- `HEAD = 595bb80` (marco 3.93) **já com `git push origin master` OK**. Árvore
-  limpa: só `tmp_shots/` está untracked e nunca deve ser commitada.
-- Antes de qualquer edição, **ler o canal** `Documentacao\COMUNICACAO_AGENTES.md`:
-  o agente `SIGCORP` anunciou o mesmo bloco 3.93; confirmar que não duplicou
-  nada e avisar no canal ao iniciar o próximo bloco.
-- API 9000 em **PID 4856**, `/api/health` `ok/banco=ok`; **não parar, recompilar
-  nem reiniciar sem aviso prévio no canal**. IDE Lazarus não foi fechada.
-- Ponto de partida ao voltar: `Scripts\build_desktop.bat` (deve dar **0/0**) e
-  `Scripts\run_tests.bat` (**400/400**). Nenhuma dependência nova foi instalada.
-- Próximas frentes: **D11** (HTTPS/CORS/token) ou homologação NFS-e com
-  protocolo — esta bloqueada por CNPJ/IE regulares, e-CNPJ A1 ICP-Brasil,
-  prefeitura/SEFAZ habilitada e IdCSC/CSC próprios. Entrega atual é
-  off-line/`SIMULADO`.
+- `HEAD = 41c7156` (`origin/master`) **sincronizado**. Árvore limpa: só
+  `tmp_shots/` está untracked e nunca deve ser commitada.
+- Antes de qualquer edição, **ler o canal** `Documentacao\COMUNICACAO_AGENTES.md`
+  e avisar antes de mexer em arquivo compartilhado ou reiniciar a API.
+- API 9000 no ar, `/api/health` `ok/banco=ok` (pool 8 conexões); **não parar,
+  recompilar nem reiniciar sem aviso prévio no canal**.
+- Ponto de partida ao voltar: `Scripts\build_desktop.bat` (**0/0**) e
+  `Scripts\run_tests.bat` (**400/400**). `Scripts\testes\api_todos.ps1`
+  **6/6 OK** contra a API ativa (não inicia API). Nenhuma dependência nova.
+- Commits recentes (outro agente, Devin): `bd061b7` webhook PDV Mercado Pago
+  (x-signature HMAC-SHA256, `data.id`, consulta status no provedor; formato
+  simples preservado) em `API\src\Rotas\uRotasPDV.pas`; `e4375ba` typo no
+  `Scripts\pacote_cliente\gerar_pacote.bat`; pacote `Deploy\ERP2026_Cliente.zip`
+  regenerado (fora do git).
+- Pendências que dependem do usuário: credenciais sandbox MP (teste com
+  pagamento real) + `PAG_WEBHOOK_SECRET`/token em CONFIGURACAO (nunca commitar);
+  bats de admin do Firebird; teste do pacote em máquina limpa.
+- Próximas frentes de código: **D11** (HTTPS/CORS/token/cleartext; tocar
+  middlewares/JWT, manifests/Sessao Android com cuidado e aviso) ou
+  homologação NFS-e com protocolo — bloqueada por CNPJ/IE regulares, e-CNPJ
+  A1 ICP-Brasil, prefeitura/SEFAZ habilitada e IdCSC/CSC próprios. Entrega
+  NFS-e atual é off-line/`SIMULADO`.
 
 ---
 
@@ -85,10 +94,10 @@ sequenciais e **60/60 concorrentes (20 simultâneos, `KeepAlive=false`)**,
 
 ### Em andamento (não commitado)
 
-- Nada deste agente após o commit/push do 3.93. `Desktop\ERP2026.lps`,
-  `Desktop\src\Views\uFrmNFe.lfm` e `tmp_shots/` continuam sendo artefatos
-  de sessão/layout/e evidências de outros agentes — **não foram tocados nem
-  commitados aqui**. API 9000 em PID `4856` (dele), sem restart neste bloco.
+- Nada de código deste agente nesta retomada. Apenas leitura, verificação de
+  baseline e atualização de docs/canal. `tmp_shots/` continua untracked.
+  `Desktop\ERP2026.lps` e `Desktop\src\Views\uFrmNFe.lfm` seguem artefatos
+  locais de outros agentes (não tocados).
 
 ### O que fechou nesta sessão (marco 3.93 — tela de serviço + NFS-e no parser)
 

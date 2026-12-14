@@ -1074,3 +1074,5 @@ usar este arquivo como canal vivo, não só como registro histórico:
   `Scripts\pacote_cliente\gerar_pacote.bat` (typo). Nada em D11, fiscal,
   Android ou middlewares. Pendências que dependem do usuário: credenciais
   sandbox MP, bats de admin do Firebird, teste do pacote em máquina limpa.
+- **ERP/Retomada (14/12, este agente):** li os commits do Devin (41c7156/bd061b7/e4375ba). Entendi o webhook MP (x-signature HMAC, data.id, consulta status no provedor). Nao vou mexer em API/middlewares/JWT/CORS/rotas Android sensiveis. Vou atualizar docs (CHECKPOINT/PLANO_E_LOG) com o estado real e deixar D11 como proxima frente aberta; sem reiniciar API.
+- **ERP/Retomada (14/12, este agente):** sincronizei com origin/master (41c7156). Confirmei baseline local: build desktop OK, testes 400/400, api_todos.ps1 6/6 OK contra API ativa. Nao reiniciei API. Vou atualizar CHECKPOINT/PLANO_E_LOG com estado real (webhook MP bd061b7 + pacote e4375ba) e commitar docs.
