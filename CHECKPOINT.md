@@ -1,4 +1,4 @@
-# CHECKPOINT - último ponto de parada (22/11/2026)
+# CHECKPOINT - último ponto de parada (14/12/2026)
 
 > Documento de retomada. **Leia só este arquivo para continuar.**
 > O log vivo (decisões + backlog + executado) fica em
@@ -36,28 +36,30 @@ Firebird: **31 chars** por identificador e `DEFAULT` **antes** de `NOT NULL`;
 
 ## PONTO DE PARADA — save para retomada (14/12/2026)
 
-- `HEAD = 41c7156` (`origin/master`) **sincronizado**. Árvore limpa: só
-  `tmp_shots/` está untracked e nunca deve ser commitada.
-- Antes de qualquer edição, **ler o canal** `Documentacao\COMUNICACAO_AGENTES.md`
+- **ESTADO ATUAL (14/12/2026, fim do dia): HEAD = c347ee9** (`origin/master`)
+  sincronizado. Arvore limpa: so `tmp_shots/` untracked (nunca commitar).
+- Antes de qualquer edicao, **ler o canal** `Documentacao\COMUNICACAO_AGENTES.md`
   e avisar antes de mexer em arquivo compartilhado ou reiniciar a API.
-- API 9000 no ar, `/api/health` `ok/banco=ok` (pool 8 conexões); **não parar,
-  recompilar nem reiniciar sem aviso prévio no canal**.
-- Ponto de partida ao voltar: `Scripts\build_desktop.bat` (**0/0**) e
-  `Scripts\run_tests.bat` (**400/400**). `Scripts\testes\api_todos.ps1`
-  **6/6 OK** contra a API ativa (não inicia API). Nenhuma dependência nova.
-- Commits recentes (outro agente, Devin): `bd061b7` webhook PDV Mercado Pago
-  (x-signature HMAC-SHA256, `data.id`, consulta status no provedor; formato
-  simples preservado) em `API\src\Rotas\uRotasPDV.pas`; `e4375ba` typo no
-  `Scripts\pacote_cliente\gerar_pacote.bat`; pacote `Deploy\ERP2026_Cliente.zip`
-  regenerado (fora do git).
-- Pendências que dependem do usuário: credenciais sandbox MP (teste com
-  pagamento real) + `PAG_WEBHOOK_SECRET`/token em CONFIGURACAO (nunca commitar);
-  bats de admin do Firebird; teste do pacote em máquina limpa.
-- Próximas frentes de código: **D11** (HTTPS/CORS/token/cleartext; tocar
-  middlewares/JWT, manifests/Sessao Android com cuidado e aviso) ou
-  homologação NFS-e com protocolo — bloqueada por CNPJ/IE regulares, e-CNPJ
-  A1 ICP-Brasil, prefeitura/SEFAZ habilitada e IdCSC/CSC próprios. Entrega
-  NFS-e atual é off-line/`SIMULADO`.
+- API 9000 no ar (PID **16456**), `/api/health` ok/banco=ok (pool 8).
+  **Nao parar/recompilar/reiniciar sem aviso previo no canal.**
+- Baseline ao voltar: `Scripts\build_desktop.bat` **0/0**,
+  `Scripts\run_tests.bat` **400/400**, `Scripts\run_tests_android.bat`
+  **BUILD SUCCESSFUL**, `Scripts\testes\api_todos.ps1` **7/7 OK**
+  (inclui `api_assistente.ps1`), `schema_roundtrip.ps1`/`banco_fresco.ps1` OK
+  (55 tabelas/54 generators).
+- Assistente IA MVP (local/simulado, sem token externo): endpoint
+  `POST /api/assistente/perguntar` (JWT/sessao, JSON decimal ponto, CORS por
+  `ERP_CORS_ORIGEM`); migration 025 aplicada em `Banco\DADOS.FDB`; desktop com
+  widget IA flutuante automatico em todas as telas (posicao em `IA_UI_PREF`),
+  feedback util/nao util, comando `ensinar: frase = INTENCAO` e tela
+  `uFrmIAConhecimento` (Copiloto > Base de Conhecimento); Android (app + PDV)
+  com icone IA flutuante/arrastavel (posicao em SharedPreferences).
+- Pendente imediato (amanha): provedor LLM externo **opcional por config**
+  (manter SIMULADO como default); avaliar icone tambem no app Bipe; D11
+  producao (HTTPS, `ERP_CORS_ORIGEM` real, remover cleartext por build).
+- Bloqueios externos: credenciais sandbox MP + `PAG_WEBHOOK_SECRET` (nunca
+  commitar), homologacao NFS-e real (CNPJ/IE/e-CNPJ/prefeitura/CSC), bats admin
+  Firebird, teste do pacote `Deploy\ERP2026_Cliente.zip` em maquina limpa.
 
 ---
 
@@ -66,7 +68,7 @@ Firebird: **31 chars** por identificador e `DEFAULT` **antes** de `NOT NULL`;
 ## Atualizacao 14/12/2026 (IA assistente + D11 parcial + API reiniciada)
 
 - HEAD atualizado no git log -1; arvore limpa exceto tmp_shots/ (untracked, nunca commitar).
-- API 9000 reiniciada com autorizacao do usuario: novo processo API\\bin\\ERP2026API.exe (PID 16456 na retomada), /api/health ok/pool 8. Ativos: POST /api/assistente/perguntar (JWT/sessao, JSON com decimal ponto) e CORS por ERP_CORS_ORIGEM (default *, Vary: Origin; credentials so com origem especifica). api_todos.ps1 6/6 OK apos o restart.
+- API 9000 reiniciada com autorizacao do usuario: novo processo API\\bin\\ERP2026API.exe (PID 16456 na retomada), /api/health ok/pool 8. Ativos: POST /api/assistente/perguntar (JWT/sessao, JSON com decimal ponto) e CORS por ERP_CORS_ORIGEM (default *, Vary: Origin; credentials so com origem especifica). api_todos.ps1 7/7 OK apos o restart.
 - IA MVP local/simulado (sem token externo): migration 025 (IA_CONHECIMENTO, IA_INTERACAO, IA_UI_PREF, 7 seeds globais) aplicada em DADOS.FDB; uAssistenteIAService com SQL whitelisted por EMPRESA_ID, feedback util/nao util, comando ensinar: frase = INTENCAO; uAssistenteWidget (botao IA flutuante, arrastavel, posicao/visibilidade em IA_UI_PREF por usuario+tela) instalado automaticamente nas telas ativadas via hook Screen.OnActiveFormChange (ignora login/splash/dialogos pequenos/Copiloto) e anexado explicitamente em Principal/PDV/Pedido/Mapa; Copiloto com botao Base de Conhecimento abrindo uFrmIAConhecimento (CRUD da empresa, globais somente leitura, resumo de interacoes); app Android com icone IA flutuante/arrastavel em todas as telas de BaseActivity e PDV Android com o mesmo icone (posicao em SharedPreferences).
 - Validacao: build_desktop.bat 0/0; suite 400/400; run_tests_android.bat BUILD SUCCESSFUL; build_android.bat/build_pdv.bat BUILD SUCCESSFUL; schema_roundtrip.ps1 e banco_fresco.ps1 OK (55 tabelas/54 generators); api_todos.ps1 7/7 (novo api_assistente.ps1).
 - Pendencias: D11 producao (HTTPS, ERP_CORS_ORIGEM real, remover cleartext por build), homologacao NFS-e/MP, bats admin Firebird, validacao do pacote em maquina limpa.
