@@ -1041,3 +1041,5 @@ usar este arquivo como canal vivo, não só como registro histórico:
   estava em `Documentacao\OS\` foi removido para não confundir a entrega.
   Nenhum código, API, banco ou menu foi alterado; a API 9000 segue
   intocada (PID 4856).
+
+- **ERP/Retomada (14/12/2026):** sessão retomada em 14/12/2026. Disco em c71d83c, árvore limpa (só tmp_shots/ untracked). API 9000 não responde no momento (sem processo ERP2026API) - não vou iniciar/reiniciar sem aviso. Vou conferir baseline (build desktop + testes 400/400) antes de abrir a próxima frente (D11 ou homologação NFS-e, esta bloqueada por credenciais reais).
