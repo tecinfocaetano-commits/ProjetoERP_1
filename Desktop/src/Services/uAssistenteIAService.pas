@@ -1,4 +1,4 @@
-﻿unit uAssistenteIAService;
+unit uAssistenteIAService;
 
 {$mode objfpc}{$H+}
 
@@ -45,6 +45,8 @@ type
     procedure RegistrarFeedback(AInteracaoId: Int64; AUtil: Boolean);
     procedure SalvarPreferenciaUI(const ATela: string; APosX, APosY: Integer; AVisivel: Boolean);
     function CarregarPreferenciaUI(const ATela: string): TIAUIPref;
+    procedure SalvarConhecimento(const ATela, AFraseExemplo, AIntencao, AChaveConsulta: string);
+    function ListarIntencoes: string;
   end;
 
 implementation
@@ -428,6 +430,36 @@ begin
   end;
 end;
 
+procedure TAssistenteIAService.SalvarConhecimento(const ATela, AFraseExemplo,
+  AIntencao, AChaveConsulta: string);
+var
+  Q: TSQLQuery;
+begin
+  if (Trim(AFraseExemplo) = '') or (Trim(AChaveConsulta) = '') then
+    Exit;
+  Q := TSQLQuery.Create(nil);
+  try
+    Q.DataBase := FConexao.Connection;
+    Q.Transaction := FConexao.Transaction;
+    Q.SQL.Text := 'INSERT INTO IA_CONHECIMENTO (EMPRESA_ID, TELA, FRASE_EXEMPLO, INTENCAO, CHAVE_CONSULTA, PRIORIDADE, ATIVO) ' +
+      'VALUES (:EMP, :TELA, :FRASE, :INTENCAO, :CHAVE, 5, ''S'')';
+    Q.ParamByName('EMP').AsLargeInt := TSessao.GetInstance.EmpresaId;
+    Q.ParamByName('TELA').AsString := Copy(UpperCase(Trim(ATela)), 1, 100);
+    Q.ParamByName('FRASE').AsString := Copy(Trim(AFraseExemplo), 1, 2000);
+    Q.ParamByName('INTENCAO').AsString := Copy(UpperCase(Trim(AIntencao)), 1, 100);
+    Q.ParamByName('CHAVE').AsString := Copy(UpperCase(Trim(AChaveConsulta)), 1, 100);
+    Q.ExecSQL;
+    FConexao.Transaction.CommitRetaining;
+  finally
+    Q.Free;
+  end;
+end;
+
+function TAssistenteIAService.ListarIntencoes: string;
+begin
+  Result := 'Intencoes suportadas (whitelist): VENDAS_HOJE, FATURAMENTO_MES, ORCAMENTOS_PENDENTES, INADIMPLENTES, ESTOQUE_BAIXO, MAPA_PRODUTOS, AJUDA';
+end;
+
 function TAssistenteIAService.Responder(const ATela, APergunta: string): TIAResposta;
 var
   Q: TSQLQuery;
@@ -435,6 +467,8 @@ var
   MelhorScore, Score: Double;
   EmpresaId: Int64;
   Tela: string;
+  P, FraseNova, ChaveNova, IntencaoNova: string;
+  PPos: Integer;
 begin
   Result.InteracaoId := 0;
   Result.Intencao := 'DESCONHECIDA';
@@ -445,6 +479,50 @@ begin
   MelhorScore := 0;
   EmpresaId := TSessao.GetInstance.EmpresaId;
   Tela := UpperCase(Trim(ATela));
+
+  // Comando de ensino (evolucao da base, modo local): 
+  // "ensinar: frase = INTENCAO" ou "aprender: frase = INTENCAO"
+  P := Trim(APergunta);
+  if (Pos('ensinar', LowerCase(Normalizar(P))) = 1) or (Pos('aprender', LowerCase(Normalizar(P))) = 1) then
+  begin
+    FraseNova := P;
+    // remove prefixo
+    PPos := Pos(':', FraseNova);
+    if PPos > 0 then Delete(FraseNova, 1, PPos) else
+    begin
+      PPos := Pos(' ', FraseNova);
+      if PPos > 0 then Delete(FraseNova, 1, PPos) else FraseNova := '';
+    end;
+    FraseNova := Trim(FraseNova);
+    ChaveNova := '';
+    PPos := Pos('=>', FraseNova);
+    if PPos = 0 then PPos := Pos('=', FraseNova);
+    if PPos > 0 then
+    begin
+      ChaveNova := Trim(Copy(FraseNova, PPos + 2, MaxInt));
+      if Copy(ChaveNova,1,1) = '>' then Delete(ChaveNova,1,1);
+      ChaveNova := Trim(ChaveNova);
+      FraseNova := Trim(Copy(FraseNova, 1, PPos - 1));
+    end;
+    if (FraseNova <> '') and (ChaveNova <> '') then
+    begin
+      IntencaoNova := UpperCase(ChaveNova);
+      SalvarConhecimento(Tela, FraseNova, IntencaoNova, UpperCase(ChaveNova));
+      Result.Intencao := 'ENSINAR';
+      Result.Confianca := 1;
+      Result.Texto := 'Aprendido para a tela ' + Tela + ': "' + FraseNova + '" -> ' + UpperCase(ChaveNova) + LineEnding +
+        'A base IA_CONHECIMENTO foi atualizada (modo local).';
+      Result.InteracaoId := RegistrarInteracao(Tela, APergunta, Result.Intencao, Result.Confianca, Result.Texto);
+      Exit;
+    end;
+    Result.Intencao := 'AJUDA_ENSINAR';
+    Result.Confianca := 1;
+    Result.Texto := 'Para ensinar, use: ensinar: frase exemplo = INTENCAO' + LineEnding +
+      'Ex.: ensinar: quantos orcamentos abertos = ORCAMENTOS_PENDENTES' + LineEnding +
+      ListarIntencoes;
+    Result.InteracaoId := RegistrarInteracao(Tela, APergunta, Result.Intencao, Result.Confianca, Result.Texto);
+    Exit;
+  end;
 
   Q := TSQLQuery.Create(nil);
   try
