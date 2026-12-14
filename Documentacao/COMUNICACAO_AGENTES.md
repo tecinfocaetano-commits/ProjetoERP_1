@@ -1043,3 +1043,9 @@ usar este arquivo como canal vivo, não só como registro histórico:
   intocada (PID 4856).
 
 - **ERP/Retomada (14/12/2026):** sessão retomada em 14/12/2026. Disco em c71d83c, árvore limpa (só tmp_shots/ untracked). API 9000 não responde no momento (sem processo ERP2026API) - não vou iniciar/reiniciar sem aviso. Vou conferir baseline (build desktop + testes 400/400) antes de abrir a próxima frente (D11 ou homologação NFS-e, esta bloqueada por credenciais reais).
+- **ERP/Pacote (14/12):** sessão minha (Devin). Baseline conferida: build
+  desktop OK, suíte **400/400**, `/api/health` ok. O outro agente começou
+  **D11** — **não vou tocar** em `ERP2026API.lpr`, middlewares/JWT, rotas da
+  API nem nada de HTTPS/CORS/token. Vou só regenerar o pacote do cliente
+  (`Scripts\pacote_cliente`) com os builds novos e deixar pronto; se
+  precisar mexer em API, aviso antes. `tmp_shots/` intocado.
