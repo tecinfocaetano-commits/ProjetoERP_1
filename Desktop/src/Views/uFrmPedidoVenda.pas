@@ -14,7 +14,7 @@ uses
   ExtCtrls, Buttons, DBGrids, DB, SQLDB, Grids, DateUtils,
   uConexao, uSessao, uGrade, uGradeService, uFrmGradeQuantidades,
   uPedidoVendaService,
-  uPermissao, uPermissaoUI;
+  uPermissao, uPermissaoUI, uAssistenteWidget;
 
 type
   { TfrmPedidoVenda }
@@ -110,6 +110,8 @@ implementation
 
 procedure TfrmPedidoVenda.FormCreate(Sender: TObject);
 begin
+  if FindComponent('btnAssistenteIAFloat') = nil then
+    AnexarAssistenteIA(Self, 'PEDIDO_VENDA');
   FConexao := TConexao.GetInstance;
   // Iniciar conexão com o banco
   if not FConexao.Conectado then

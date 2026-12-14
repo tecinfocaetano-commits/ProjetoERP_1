@@ -181,6 +181,8 @@ begin
   end;
   if frmCopiloto = nil then
     frmCopiloto := TfrmCopiloto.Create(Application);
+  frmCopiloto.TelaContexto := FTela;
+  frmCopiloto.Caption := 'Copiloto ERP - Assistente (' + FTela + ')';
   frmCopiloto.Show;
   frmCopiloto.BringToFront;
 end;

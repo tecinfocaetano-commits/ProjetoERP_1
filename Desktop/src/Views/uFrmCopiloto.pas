@@ -1,4 +1,4 @@
-﻿unit uFrmCopiloto;
+unit uFrmCopiloto;
 
 {$mode objfpc}{$H+}
 
@@ -57,6 +57,7 @@ type
     procedure AdicionarMensagem(const AAutor, AMensagem: string);
     procedure ProcessarPergunta(const APergunta: string);
   public
+    TelaContexto: string;
   end;
 
 var
@@ -73,7 +74,8 @@ begin
   mmoChat.Clear;
   AdicionarMensagem('Assistente', 'Ola! Sou o assistente do ERP (modo local/simulado, sem token externo).' + LineEnding +
     'Pergunte em linguagem natural. Exemplos: "quanto vendi hoje", "orcamentos pendentes", "produtos do mapa 12".' + LineEnding +
-    'As perguntas ficam registradas para melhorar a base de respostas. Use "Util/Nao util" para dar feedback.');
+    'As perguntas ficam registradas para melhorar a base de respostas. Use "Util/Nao util" para dar feedback.' + LineEnding +
+    'Tela: ' + TelaContexto);
 end;
 
 procedure TfrmCopiloto.FormDestroy(Sender: TObject);
@@ -98,7 +100,7 @@ begin
   AdicionarMensagem('Voce', APergunta);
   edtPergunta.Clear;
   try
-    R := FService.Responder('COPILOTO', APergunta);
+    R := FService.Responder(TelaContexto, APergunta);
     FUltimaInteracaoId := R.InteracaoId;
     AdicionarMensagem('Assistente', R.Texto + LineEnding +
       Format('(intencao=%s confianca=%.2f)', [R.Intencao, R.Confianca]));

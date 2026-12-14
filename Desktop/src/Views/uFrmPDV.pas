@@ -13,7 +13,7 @@ uses
   Classes, SysUtils, Forms, Controls, Graphics, Dialogs, StdCtrls,
   ExtCtrls, Buttons, Grids, DB, SQLDB, ComCtrls, LCLIntf,
   uConexao, uSessao, uPDVService, uACBrHelper,
-  uPermissao, uPermissaoUI;
+  uPermissao, uPermissaoUI, uAssistenteWidget;
 
 type
   { TfrmPDV }
@@ -130,6 +130,8 @@ end;
 
 procedure TfrmPDV.FormShow(Sender: TObject);
 begin
+  if FindComponent('btnAssistenteIAFloat') = nil then
+    AnexarAssistenteIA(Self, 'PDV');
   { Permissoes do grupo (T1): PDV/PDV }
   AplicarPermissaoAcao(Self, PERM_INSERIR,
     ['btnFinalizar', 'btnSangria', 'btnSuprimento', 'chkEmitirNFCe']);

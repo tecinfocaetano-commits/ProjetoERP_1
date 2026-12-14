@@ -204,6 +204,7 @@ var
 implementation
 
 uses
+  uAssistenteWidget,
   { editor do LazReport (usuário final): esta unit registra
     ProcedureInitDesigner na initialization dela; sem ela,
     TfrReport.DesignReport volta em silêncio — o clique em
@@ -307,6 +308,8 @@ end;
 
 procedure TfrmMapaProducao.FormShow(Sender: TObject);
 begin
+  if FindComponent('btnAssistenteIAFloat') = nil then
+    AnexarAssistenteIA(Self, 'MAPA_PRODUCAO');
   // permissão de acesso à tela
   if not TemPermissao(MODULO_PRODUCAO, TELA_MAPA_PRODUCAO, PERM_VISUALIZAR) then
   begin
