@@ -24,7 +24,8 @@ uses
   uRotasOrcamentos,
   uRotasFinanceiro,
   uRotasProducao,
-  uRotasPDV;
+  uRotasPDV,
+  uRotasAssistente;
 
 function JsonTexto(const ATexto: string): string;
 begin
@@ -98,6 +99,7 @@ begin
   RegistrarRotasFinanceiro;
   RegistrarRotasProducao;
   RegistrarRotasPDV;
+  RegistrarRotasAssistente;
 
   WriteLn('=== ERP 2026 API REST ===');
   WriteLn('Servidor iniciado na porta 9000');
@@ -113,6 +115,7 @@ begin
   WriteLn('  GET/POST /api/financeiro');
   WriteLn('  POST /api/producao/bipar');
   WriteLn('  GET/POST /api/pdv (status, caixa, produtos, vendas)');
+  WriteLn('  POST /api/assistente/perguntar');
 
   // Primeira conexao (do thread principal) sinaliza que o banco esta no ar;
   // as requisicoes usam cada uma a sua conexao tirada do pool
