@@ -12,7 +12,7 @@ interface
 uses
   Classes, SysUtils, Forms, Controls, Graphics, Dialogs, StdCtrls,
   ExtCtrls, Buttons, LCLType,
-  uConexao, uAssistenteIAService;
+  uConexao, uAssistenteIAService, uFrmIAConhecimento;
 
 type
   TfrmCopiloto = class(TForm)
@@ -35,6 +35,7 @@ type
     btnFluxoCaixa: TBitBtn;
     btnSugestaoCompra: TBitBtn;
     btnAlertasFinanc: TBitBtn;
+    btnBaseIA: TBitBtn;
     btnFechar: TBitBtn;
     procedure FormCreate(Sender: TObject);
     procedure FormDestroy(Sender: TObject);
@@ -48,6 +49,7 @@ type
     procedure btnFluxoCaixaClick(Sender: TObject);
     procedure btnSugestaoCompraClick(Sender: TObject);
     procedure btnAlertasFinancClick(Sender: TObject);
+    procedure btnBaseIAClick(Sender: TObject);
     procedure btnUtilClick(Sender: TObject);
     procedure btnNaoUtilClick(Sender: TObject);
     procedure btnFecharClick(Sender: TObject);
@@ -164,6 +166,14 @@ procedure TfrmCopiloto.btnAlertasFinancClick(Sender: TObject);
 begin
   mmoChat.Clear;
   AdicionarMensagem('Assistente', 'Chat limpo. Pode perguntar.');
+end;
+
+procedure TfrmCopiloto.btnBaseIAClick(Sender: TObject);
+begin
+  if frmIAConhecimento = nil then
+    frmIAConhecimento := TfrmIAConhecimento.Create(Application);
+  frmIAConhecimento.Show;
+  frmIAConhecimento.BringToFront;
 end;
 
 procedure TfrmCopiloto.btnUtilClick(Sender: TObject);

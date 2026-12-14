@@ -104,7 +104,7 @@ uses
   // Views - Fase 3.93: nota de serviço resumida (NFS-e)
   uFrmNotaSaidaServico,
   // Views - Fase 9
-  uFrmCopiloto, uAssistenteWidget,
+  uFrmCopiloto, uAssistenteWidget, uFrmIAConhecimento,
   // Views - telas de administração (menu Sistema / Financeiro / Relatórios)
   uFrmCaixa,
   uFrmConfiguracoes,

@@ -109,6 +109,14 @@
       Caption = 'Limpar Chat'
       OnClick = btnAlertasFinancClick
     end
+    object btnBaseIA: TBitBtn
+      Left = 480
+      Height = 28
+      Top = 60
+      Width = 150
+      Caption = 'Base de Conhecimento'
+      OnClick = btnBaseIAClick
+    end
   end
   object pnlChat: TPanel
     Left = 0

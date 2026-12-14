@@ -3034,3 +3034,9 @@ encoding) para **12** — o UTF-8 correto — e o build continuou com
 - **Desktop:** feedback Util/Nao util no Copiloto (grava IA_INTERACAO.UTIL); uAssistenteWidget (botao IA flutuante, arrastavel, persiste em IA_UI_PREF por usuario/tela); anexado em Principal, PDV, Pedido Venda e Mapa Producao; Copiloto recebe contexto da tela.
 - **Validacao:** build desktop 0/0, testes 400/400.
 - **Pendente:** propagar widget nas demais telas; app PDV consumir endpoint; admin da base IA_CONHECIMENTO; LLM externo opcional por config; restart autorizado da API.
+
+### 3.98 IA assistente - telas automaticas + admin da base (14/12)
+- Widget IA instalado automaticamente em cada tela ativada (hook Screen.OnActiveFormChange com filtros) e sem vazamento (TComponent owner=form).
+- Copiloto ganhou botao Base de Conhecimento -> uFrmIAConhecimento (CRUD da empresa; globais somente leitura; resumo de interacoes).
+- API reiniciada com autorizacao: POST /api/assistente/perguntar e CORS ERP_CORS_ORIGEM ativos; JSON de confianca corrigido para decimal ponto; api_todos.ps1 6/6.
+- Validacao: build desktop 0/0; testes 400/400.

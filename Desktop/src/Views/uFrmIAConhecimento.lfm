@@ -1,0 +1,203 @@
+object frmIAConhecimento: TfrmIAConhecimento
+  Left = 0
+  Height = 620
+  Top = 0
+  Width = 900
+  Caption = 'Base de conhecimento do Assistente IA'
+  ClientHeight = 620
+  ClientWidth = 900
+  Position = poScreenCenter
+  OnCreate = FormCreate
+  OnShow = FormShow
+  LCLVersion = '3.0.0.0'
+  object pnlTopo: TPanel
+    Left = 0
+    Height = 70
+    Top = 0
+    Width = 900
+    Align = alTop
+    BevelOuter = bvNone
+    TabOrder = 0
+    object lblTitulo: TLabel
+      Left = 12
+      Height = 24
+      Top = 8
+      Width = 380
+      Caption = 'Base de conhecimento (IA_CONHECIMENTO)'
+      Font.Height = -19
+      Font.Style = [fsBold]
+      ParentFont = False
+    end
+    object lblResumo: TLabel
+      Left = 12
+      Height = 16
+      Top = 42
+      Width = 500
+      Caption = 'Interacoes registradas: 0'
+    end
+  end
+  object pnlBotoes: TPanel
+    Left = 0
+    Height = 56
+    Top = 564
+    Width = 900
+    Align = alBottom
+    BevelOuter = bvNone
+    TabOrder = 1
+    object btnNovo: TBitBtn
+      Left = 12
+      Height = 32
+      Top = 12
+      Width = 90
+      Caption = 'Novo'
+      OnClick = btnNovoClick
+      TabOrder = 0
+    end
+    object btnSalvar: TBitBtn
+      Left = 110
+      Height = 32
+      Top = 12
+      Width = 90
+      Caption = 'Salvar'
+      OnClick = btnSalvarClick
+      TabOrder = 1
+    end
+    object btnExcluir: TBitBtn
+      Left = 208
+      Height = 32
+      Top = 12
+      Width = 90
+      Caption = 'Excluir'
+      OnClick = btnExcluirClick
+      TabOrder = 2
+    end
+    object btnAlternar: TBitBtn
+      Left = 306
+      Height = 32
+      Top = 12
+      Width = 130
+      Caption = 'Ativar/Desativar'
+      OnClick = btnAlternarClick
+      TabOrder = 3
+    end
+    object btnAtualizar: TBitBtn
+      Left = 444
+      Height = 32
+      Top = 12
+      Width = 90
+      Caption = 'Atualizar'
+      OnClick = btnAtualizarClick
+      TabOrder = 4
+    end
+    object btnFechar: TBitBtn
+      Left = 800
+      Height = 32
+      Top = 12
+      Width = 90
+      Caption = 'Fechar'
+      OnClick = btnFecharClick
+      TabOrder = 5
+    end
+  end
+  object pnlEdicao: TPanel
+    Left = 0
+    Height = 120
+    Top = 444
+    Width = 900
+    Align = alBottom
+    BevelOuter = bvNone
+    TabOrder = 2
+    object lblTela: TLabel
+      Left = 12
+      Height = 16
+      Top = 12
+      Width = 28
+      Caption = 'Tela'
+    end
+    object edtTela: TEdit
+      Left = 52
+      Height = 28
+      Top = 8
+      Width = 120
+      TabOrder = 0
+    end
+    object lblIntencao: TLabel
+      Left = 190
+      Height = 16
+      Top = 12
+      Width = 50
+      Caption = 'Intencao'
+    end
+    object edtIntencao: TEdit
+      Left = 248
+      Height = 28
+      Top = 8
+      Width = 160
+      TabOrder = 1
+    end
+    object lblChave: TLabel
+      Left = 424
+      Height = 16
+      Top = 12
+      Width = 90
+      Caption = 'Chave consulta'
+    end
+    object edtChave: TEdit
+      Left = 522
+      Height = 28
+      Top = 8
+      Width = 170
+      TabOrder = 2
+    end
+    object chkAtivo: TCheckBox
+      Left = 710
+      Height = 24
+      Top = 10
+      Width = 80
+      Caption = 'Ativo'
+      TabOrder = 3
+    end
+    object lblFrase: TLabel
+      Left = 12
+      Height = 16
+      Top = 52
+      Width = 84
+      Caption = 'Frase exemplo'
+    end
+    object edtFrase: TEdit
+      Left = 104
+      Height = 28
+      Top = 48
+      Width = 590
+      TabOrder = 4
+    end
+    object lblPrioridade: TLabel
+      Left = 712
+      Height = 16
+      Top = 52
+      Width = 56
+      Caption = 'Prioridade'
+    end
+    object edtPrioridade: TEdit
+      Left = 780
+      Height = 28
+      Top = 48
+      Width = 60
+      TabOrder = 5
+    end
+  end
+  object sgDados: TStringGrid
+    Left = 0
+    Height = 374
+    Top = 70
+    Width = 900
+    Align = alClient
+    ColCount = 8
+    FixedCols = 0
+    FixedRows = 1
+    Options = [goFixedVertLine, goFixedHorzLine, goVertLine, goHorzLine, goRangeSelect, goRowSelect, goColSizing]
+    RowCount = 1
+    TabOrder = 3
+    OnSelectCell = sgDadosSelectCell
+  end
+end
