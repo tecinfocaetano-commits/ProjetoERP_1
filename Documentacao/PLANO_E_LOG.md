@@ -3028,3 +3028,9 @@ encoding) para **12** — o UTF-8 correto — e o build continuou com
   endpoint API para o app PDV/vendas; provedor LLM externo (apenas quando houver
   token/configuracao aprovada). Dados sempre isolados por empresa.
 - **Validacao:** uild_desktop.bat 0 erros, un_tests.bat 400/400.
+
+### 3.97 IA assistente - passos 2-4 (14/12)
+- **API:** POST /api/assistente/perguntar (JWT/sessao, uAssistenteIAService, SQL whitelisted por EMPRESA_ID, modo local/simulado). Compila; EXE em uso impede link/restart (sem restart autorizado).
+- **Desktop:** feedback Util/Nao util no Copiloto (grava IA_INTERACAO.UTIL); uAssistenteWidget (botao IA flutuante, arrastavel, persiste em IA_UI_PREF por usuario/tela); anexado em Principal, PDV, Pedido Venda e Mapa Producao; Copiloto recebe contexto da tela.
+- **Validacao:** build desktop 0/0, testes 400/400.
+- **Pendente:** propagar widget nas demais telas; app PDV consumir endpoint; admin da base IA_CONHECIMENTO; LLM externo opcional por config; restart autorizado da API.

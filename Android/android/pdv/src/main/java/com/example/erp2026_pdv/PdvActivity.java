@@ -105,7 +105,7 @@ public class PdvActivity extends AppCompatActivity {
     private EditText editBusca, editDesconto;
     private ListView listaResultados, listaCarrinho;
     private Button btnBuscar, btnScan, btnMais, btnMenos, btnRemover,
-            btnFinalizar, btnSuprimento, btnSangria, btnFecharCaixa, btnSair;
+            btnFinalizar, btnSuprimento, btnSangria, btnFecharCaixa, btnSair, btnAssistente;
 
     private final ArrayList<Produto> resultados = new ArrayList<>();
     private final ArrayList<ItemCarrinho> carrinho = new ArrayList<>();
@@ -168,6 +168,7 @@ public class PdvActivity extends AppCompatActivity {
         btnSangria = findViewById(R.id.btnSangria);
         btnFecharCaixa = findViewById(R.id.btnFecharCaixa);
         btnSair = findViewById(R.id.btnSair);
+        btnAssistente = findViewById(R.id.btnAssistente);
 
         txtOperador.setText("Operador: " + Sessao.nome(this));
 
@@ -217,6 +218,7 @@ public class PdvActivity extends AppCompatActivity {
             }
         });
         btnSair.setOnClickListener(v -> finish());
+        btnAssistente.setOnClickListener(v -> abrirAssistente());
 
         carregarStatus();
         carregarFormas();
@@ -1116,8 +1118,8 @@ public class PdvActivity extends AppCompatActivity {
 
     private String montarCupom(JSONObject j) {
         StringBuilder sb = new StringBuilder();
-        sb.append("ERP 2026 — PDV\n");
-        sb.append("Venda nº ").append(j.optString("numero", "-")).append('\n');
+        sb.append("ERP 2026 - PDV\n");
+        sb.append("Venda no ").append(j.optString("numero", "-")).append('\n');
         sb.append("------------------------------\n");
         for (ItemCarrinho i : new ArrayList<>(carrinho)) {
             sb.append(i.descricao).append(" x")
@@ -1135,7 +1137,66 @@ public class PdvActivity extends AppCompatActivity {
                 .append('\n');
         sb.append("Troco: ").append(moeda(j.optDouble("troco", 0)))
                 .append('\n');
-        sb.append("Obrigado pela preferência!");
+        sb.append("Obrigado pela preferencia!");
         return sb.toString();
+    }
+
+    // ------------------------------------------------------------------
+    // Assistente IA (modo local/simulado via API; sem token externo)
+    // ------------------------------------------------------------------
+    private void abrirAssistente() {
+        final EditText input = new EditText(this);
+        input.setHint("Ex.: quanto vendi hoje? orcamentos pendentes? mapa 12?");
+        new AlertDialog.Builder(this)
+                .setTitle("Assistente IA (PDV)")
+                .setView(input)
+                .setPositiveButton("Perguntar", (d, w) -> perguntarAssistente(input.getText().toString()))
+                .setNegativeButton("Fechar", null)
+                .show();
+    }
+
+    private void perguntarAssistente(String pergunta) {
+        final String p = pergunta == null ? "" : pergunta.trim();
+        if (p.isEmpty()) {
+            Toast.makeText(this, "Digite uma pergunta.", Toast.LENGTH_SHORT).show();
+            return;
+        }
+        btnAssistente.setEnabled(false);
+        new Thread(() -> {
+            try {
+                JSONObject corpo = new JSONObject();
+                corpo.put("tela", "PDV");
+                corpo.put("pergunta", p);
+                ApiClient.Result r = ApiClient.post("/api/assistente/perguntar", corpo.toString());
+                if (!verificarSessao(r)) {
+                    runOnUiThread(() -> btnAssistente.setEnabled(true));
+                    return;
+                }
+                final String msg;
+                if (r.ok()) {
+                    JSONObject j = new JSONObject(r.body);
+                    String resp = j.optString("resposta", "");
+                    String intencao = j.optString("intencao", "");
+                    double conf = j.optDouble("confianca", 0);
+                    msg = resp + "\n\n(intencao=" + intencao + " confianca=" + String.format(Locale.getDefault(), "%.2f", conf) + ")";
+                } else {
+                    msg = mensagemErro(r, "Falha ao consultar o assistente.");
+                }
+                runOnUiThread(() -> {
+                    btnAssistente.setEnabled(true);
+                    new AlertDialog.Builder(this)
+                            .setTitle("Assistente IA")
+                            .setMessage(msg)
+                            .setPositiveButton("OK", null)
+                            .setNeutralButton("Nova pergunta", (d, w) -> abrirAssistente())
+                            .show();
+                });
+            } catch (Exception e) {
+                runOnUiThread(() -> {
+                    btnAssistente.setEnabled(true);
+                    Toast.makeText(this, "Sem conexao com o servidor.", Toast.LENGTH_LONG).show();
+                });
+            }
+        }).start();
     }
 }
