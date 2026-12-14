@@ -6,6 +6,8 @@ unit uAssistenteWidget;
   - Cria um botao "IA" movel sobre o form.
   - Posicao/visibilidade persistidas por usuario+tela em IA_UI_PREF.
   - Modo local: ao clicar abre o Copiloto (assistente).
+  - InstalarAssistenteGlobal: anexa automaticamente em cada tela ativada
+    (ignora login, splash, dialogos pequenos e o proprio Copiloto).
 }
 
 interface
@@ -15,7 +17,7 @@ uses
   uAssistenteIAService, uFrmCopiloto;
 
 type
-  TAssistenteWidget = class
+  TAssistenteWidget = class(TComponent)
   private
     FForm: TForm;
     FBtn: TSpeedButton;
@@ -40,18 +42,69 @@ type
     destructor Destroy; override;
   end;
 
+  { Hook de tela ativa (Screen.OnActiveFormChange exige metodo de objeto). }
+  TAssistenteHook = class
+    procedure FormAtivaMudou(Sender: TObject);
+  end;
+
 procedure AnexarAssistenteIA(AForm: TForm; const ATela: string = '');
+{ Liga o assistente em todas as telas ativadas a partir de agora. }
+procedure InstalarAssistenteGlobal;
 
 implementation
+
+var
+  GInstalado: Boolean = False;
+  GAnterior: TNotifyEvent = nil;
+  GHook: TAssistenteHook = nil;
+
+function PodeAnexar(AForm: TForm): Boolean;
+begin
+  Result := False;
+  if AForm = nil then Exit;
+  if AForm = frmCopiloto then Exit;
+  if AForm.ClassNameIs('TfrmCopiloto') or AForm.ClassNameIs('TfrmLogin') then Exit;
+  if AForm.FormStyle = fsSplash then Exit;
+  if AForm.BorderStyle = bsDialog then Exit;
+  if (AForm.ClientWidth < 360) or (AForm.ClientHeight < 260) then Exit;
+  if AForm.FindComponent('btnAssistenteIAFloat') <> nil then Exit;
+  Result := True;
+end;
+
+procedure TAssistenteHook.FormAtivaMudou(Sender: TObject);
+var
+  LForm: TForm;
+  LTela: string;
+begin
+  if Assigned(GAnterior) then
+    GAnterior(Sender);
+  LForm := Screen.ActiveForm;
+  if not PodeAnexar(LForm) then Exit;
+  LTela := UpperCase(Trim(LForm.Name));
+  if LTela = '' then
+    LTela := UpperCase(LForm.ClassName);
+  AnexarAssistenteIA(LForm, LTela);
+end;
+
+procedure InstalarAssistenteGlobal;
+begin
+  if GInstalado then Exit;
+  GInstalado := True;
+  if GHook = nil then
+    GHook := TAssistenteHook.Create;
+  GAnterior := Screen.OnActiveFormChange;
+  Screen.OnActiveFormChange := @GHook.FormAtivaMudou;
+end;
 
 procedure AnexarAssistenteIA(AForm: TForm; const ATela: string = '');
 var
   Tela: string;
 begin
   if AForm = nil then Exit;
+  if AForm.FindComponent('btnAssistenteIAFloat') <> nil then Exit;
   Tela := ATela;
   if Tela = '' then Tela := AForm.Name;
-  // o widget se libera junto com o form (owner)
+  // TComponent owner = form: o widget se libera junto com a tela.
   TAssistenteWidget.Create(AForm, Tela);
 end;
 
@@ -60,7 +113,7 @@ var
   Pref: TIAUIPref;
   M: TMenuItem;
 begin
-  inherited Create;
+  inherited Create(AForm);
   FForm := AForm;
   FTela := ATela;
   FDragging := False;
