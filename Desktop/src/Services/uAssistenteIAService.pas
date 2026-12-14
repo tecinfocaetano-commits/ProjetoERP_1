@@ -15,9 +15,17 @@ uses
 
 type
   TIAResposta = record
+    InteracaoId: Int64;
     Intencao: string;
     Confianca: Double;
     Texto: string;
+  end;
+
+  TIAUIPref = record
+    PosX: Integer;
+    PosY: Integer;
+    Visivel: Boolean;
+    Encontrou: Boolean;
   end;
 
   TAssistenteIAService = class
@@ -29,11 +37,14 @@ type
     function ExtrairNumero(const ATexto: string; APadrao: Int64): Int64;
     function FormatarMoeda(AValor: Double): string;
     function ExecutarIntencao(const AIntencao: string; const APergunta: string): string;
-    procedure RegistrarInteracao(const ATela, APergunta, AIntencao: string;
-      AConfianca: Double; const AResposta: string);
+    function RegistrarInteracao(const ATela, APergunta, AIntencao: string;
+      AConfianca: Double; const AResposta: string): Int64;
   public
     constructor Create;
     function Responder(const ATela, APergunta: string): TIAResposta;
+    procedure RegistrarFeedback(AInteracaoId: Int64; AUtil: Boolean);
+    procedure SalvarPreferenciaUI(const ATela: string; APosX, APosY: Integer; AVisivel: Boolean);
+    function CarregarPreferenciaUI(const ATela: string): TIAUIPref;
   end;
 
 implementation
@@ -289,17 +300,19 @@ begin
   end;
 end;
 
-procedure TAssistenteIAService.RegistrarInteracao(const ATela, APergunta,
-  AIntencao: string; AConfianca: Double; const AResposta: string);
+function TAssistenteIAService.RegistrarInteracao(const ATela, APergunta,
+  AIntencao: string; AConfianca: Double; const AResposta: string): Int64;
 var
   Q: TSQLQuery;
 begin
+  Result := 0;
   Q := TSQLQuery.Create(nil);
   try
     Q.DataBase := FConexao.Connection;
     Q.Transaction := FConexao.Transaction;
     Q.SQL.Text := 'INSERT INTO IA_INTERACAO (EMPRESA_ID, USUARIO_ID, TELA, PERGUNTA, INTENCAO, CONFIANCA, RESPOSTA) ' +
-      'VALUES (:EMP, :USU, :TELA, :PERG, :INTENCAO, :CONF, :RESP)';
+      'VALUES (:EMP, :USU, :TELA, :PERG, :INTENCAO, :CONF, :RESP) ' +
+      'RETURNING ID';
     Q.ParamByName('EMP').AsLargeInt := TSessao.GetInstance.EmpresaId;
     Q.ParamByName('USU').AsLargeInt := TSessao.GetInstance.UsuarioId;
     Q.ParamByName('TELA').AsString := Copy(ATela, 1, 100);
@@ -307,13 +320,112 @@ begin
     Q.ParamByName('INTENCAO').AsString := Copy(AIntencao, 1, 100);
     Q.ParamByName('CONF').AsFloat := AConfianca;
     Q.ParamByName('RESP').AsString := Copy(AResposta, 1, 4000);
-    Q.ExecSQL;
+    try
+      Q.Open;
+      if not Q.EOF then
+        Result := Q.Fields[0].AsLargeInt;
+    except
+      // fallback se RETURNING nao funcionar no provider: insere sem retorno
+      Q.Close;
+      Q.SQL.Text := 'INSERT INTO IA_INTERACAO (EMPRESA_ID, USUARIO_ID, TELA, PERGUNTA, INTENCAO, CONFIANCA, RESPOSTA) ' +
+        'VALUES (:EMP, :USU, :TELA, :PERG, :INTENCAO, :CONF, :RESP)';
+      Q.ParamByName('EMP').AsLargeInt := TSessao.GetInstance.EmpresaId;
+      Q.ParamByName('USU').AsLargeInt := TSessao.GetInstance.UsuarioId;
+      Q.ParamByName('TELA').AsString := Copy(ATela, 1, 100);
+      Q.ParamByName('PERG').AsString := Copy(APergunta, 1, 4000);
+      Q.ParamByName('INTENCAO').AsString := Copy(AIntencao, 1, 100);
+      Q.ParamByName('CONF').AsFloat := AConfianca;
+      Q.ParamByName('RESP').AsString := Copy(AResposta, 1, 4000);
+      Q.ExecSQL;
+    end;
     FConexao.Transaction.CommitRetaining;
   except
     // log de IA nao pode quebrar a resposta ao usuario
     try FConexao.Transaction.RollbackRetaining; except end;
+    Result := 0;
   end;
   Q.Free;
+end;
+
+procedure TAssistenteIAService.RegistrarFeedback(AInteracaoId: Int64; AUtil: Boolean);
+var
+  Q: TSQLQuery;
+  V: string;
+begin
+  if AInteracaoId <= 0 then Exit;
+  if AUtil then V := 'S' else V := 'N';
+  Q := TSQLQuery.Create(nil);
+  try
+    Q.DataBase := FConexao.Connection;
+    Q.Transaction := FConexao.Transaction;
+    Q.SQL.Text := 'UPDATE IA_INTERACAO SET UTIL = :UTIL WHERE ID = :ID AND EMPRESA_ID = :EMP';
+    Q.ParamByName('UTIL').AsString := V;
+    Q.ParamByName('ID').AsLargeInt := AInteracaoId;
+    Q.ParamByName('EMP').AsLargeInt := TSessao.GetInstance.EmpresaId;
+    Q.ExecSQL;
+    FConexao.Transaction.CommitRetaining;
+  finally
+    Q.Free;
+  end;
+end;
+
+procedure TAssistenteIAService.SalvarPreferenciaUI(const ATela: string; APosX, APosY: Integer; AVisivel: Boolean);
+var
+  Q: TSQLQuery;
+  Emp, Usu: Int64;
+  Tela, Vis: string;
+begin
+  Emp := TSessao.GetInstance.EmpresaId;
+  Usu := TSessao.GetInstance.UsuarioId;
+  Tela := UpperCase(Trim(ATela));
+  if AVisivel then Vis := 'S' else Vis := 'N';
+  Q := TSQLQuery.Create(nil);
+  try
+    Q.DataBase := FConexao.Connection;
+    Q.Transaction := FConexao.Transaction;
+    Q.SQL.Text := 'UPDATE OR INSERT INTO IA_UI_PREF (EMPRESA_ID, USUARIO_ID, TELA, POS_X, POS_Y, VISIVEL, DT_ATUALIZACAO) ' +
+      'VALUES (:EMP, :USU, :TELA, :X, :Y, :VIS, CURRENT_TIMESTAMP) ' +
+      'MATCHING (EMPRESA_ID, USUARIO_ID, TELA)';
+    Q.ParamByName('EMP').AsLargeInt := Emp;
+    Q.ParamByName('USU').AsLargeInt := Usu;
+    Q.ParamByName('TELA').AsString := Copy(Tela, 1, 100);
+    Q.ParamByName('X').AsInteger := APosX;
+    Q.ParamByName('Y').AsInteger := APosY;
+    Q.ParamByName('VIS').AsString := Vis;
+    Q.ExecSQL;
+    FConexao.Transaction.CommitRetaining;
+  finally
+    Q.Free;
+  end;
+end;
+
+function TAssistenteIAService.CarregarPreferenciaUI(const ATela: string): TIAUIPref;
+var
+  Q: TSQLQuery;
+begin
+  Result.PosX := 0;
+  Result.PosY := 0;
+  Result.Visivel := True;
+  Result.Encontrou := False;
+  Q := TSQLQuery.Create(nil);
+  try
+    Q.DataBase := FConexao.Connection;
+    Q.Transaction := FConexao.Transaction;
+    Q.SQL.Text := 'SELECT POS_X, POS_Y, VISIVEL FROM IA_UI_PREF WHERE EMPRESA_ID=:EMP AND USUARIO_ID=:USU AND TELA=:TELA';
+    Q.ParamByName('EMP').AsLargeInt := TSessao.GetInstance.EmpresaId;
+    Q.ParamByName('USU').AsLargeInt := TSessao.GetInstance.UsuarioId;
+    Q.ParamByName('TELA').AsString := Copy(UpperCase(Trim(ATela)), 1, 100);
+    Q.Open;
+    if not Q.EOF then
+    begin
+      Result.PosX := Q.FieldByName('POS_X').AsInteger;
+      Result.PosY := Q.FieldByName('POS_Y').AsInteger;
+      Result.Visivel := Trim(Q.FieldByName('VISIVEL').AsString) <> 'N';
+      Result.Encontrou := True;
+    end;
+  finally
+    Q.Free;
+  end;
 end;
 
 function TAssistenteIAService.Responder(const ATela, APergunta: string): TIAResposta;
@@ -324,6 +436,7 @@ var
   EmpresaId: Int64;
   Tela: string;
 begin
+  Result.InteracaoId := 0;
   Result.Intencao := 'DESCONHECIDA';
   Result.Confianca := 0;
   Result.Texto := '';
@@ -374,7 +487,7 @@ begin
   Result.Intencao := MelhorIntencao;
   Result.Confianca := MelhorScore;
   Result.Texto := ExecutarIntencao(MelhorChave, APergunta);
-  RegistrarInteracao(Tela, APergunta, Result.Intencao, Result.Confianca, Result.Texto);
+  Result.InteracaoId := RegistrarInteracao(Tela, APergunta, Result.Intencao, Result.Confianca, Result.Texto);
 end;
 
 end.

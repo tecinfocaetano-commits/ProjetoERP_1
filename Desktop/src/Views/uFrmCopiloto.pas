@@ -23,6 +23,8 @@ type
     pnlInput: TPanel;
     edtPergunta: TEdit;
     btnEnviar: TBitBtn;
+    btnUtil: TBitBtn;
+    btnNaoUtil: TBitBtn;
     pnlAtalhos: TPanel;
     lblAtalhos: TLabel;
     btnFaturamento: TBitBtn;
@@ -46,9 +48,12 @@ type
     procedure btnFluxoCaixaClick(Sender: TObject);
     procedure btnSugestaoCompraClick(Sender: TObject);
     procedure btnAlertasFinancClick(Sender: TObject);
+    procedure btnUtilClick(Sender: TObject);
+    procedure btnNaoUtilClick(Sender: TObject);
     procedure btnFecharClick(Sender: TObject);
   private
     FService: TAssistenteIAService;
+    FUltimaInteracaoId: Int64;
     procedure AdicionarMensagem(const AAutor, AMensagem: string);
     procedure ProcessarPergunta(const APergunta: string);
   public
@@ -64,10 +69,11 @@ implementation
 procedure TfrmCopiloto.FormCreate(Sender: TObject);
 begin
   FService := TAssistenteIAService.Create;
+  FUltimaInteracaoId := 0;
   mmoChat.Clear;
   AdicionarMensagem('Assistente', 'Ola! Sou o assistente do ERP (modo local/simulado, sem token externo).' + LineEnding +
     'Pergunte em linguagem natural. Exemplos: "quanto vendi hoje", "orcamentos pendentes", "produtos do mapa 12".' + LineEnding +
-    'As perguntas ficam registradas para melhorar a base de respostas.');
+    'As perguntas ficam registradas para melhorar a base de respostas. Use "Util/Nao util" para dar feedback.');
 end;
 
 procedure TfrmCopiloto.FormDestroy(Sender: TObject);
@@ -93,6 +99,7 @@ begin
   edtPergunta.Clear;
   try
     R := FService.Responder('COPILOTO', APergunta);
+    FUltimaInteracaoId := R.InteracaoId;
     AdicionarMensagem('Assistente', R.Texto + LineEnding +
       Format('(intencao=%s confianca=%.2f)', [R.Intencao, R.Confianca]));
   except
@@ -155,6 +162,38 @@ procedure TfrmCopiloto.btnAlertasFinancClick(Sender: TObject);
 begin
   mmoChat.Clear;
   AdicionarMensagem('Assistente', 'Chat limpo. Pode perguntar.');
+end;
+
+procedure TfrmCopiloto.btnUtilClick(Sender: TObject);
+begin
+  if FUltimaInteracaoId <= 0 then
+  begin
+    AdicionarMensagem('Assistente', 'Ainda nao ha resposta para avaliar.');
+    Exit;
+  end;
+  try
+    FService.RegistrarFeedback(FUltimaInteracaoId, True);
+    AdicionarMensagem('Assistente', 'Obrigado! Feedback UTIL registrado.');
+  except
+    on E: Exception do
+      AdicionarMensagem('Erro', 'Falha ao registrar feedback: ' + E.Message);
+  end;
+end;
+
+procedure TfrmCopiloto.btnNaoUtilClick(Sender: TObject);
+begin
+  if FUltimaInteracaoId <= 0 then
+  begin
+    AdicionarMensagem('Assistente', 'Ainda nao ha resposta para avaliar.');
+    Exit;
+  end;
+  try
+    FService.RegistrarFeedback(FUltimaInteracaoId, False);
+    AdicionarMensagem('Assistente', 'Feedback NAO UTIL registrado. Vamos melhorar a base.');
+  except
+    on E: Exception do
+      AdicionarMensagem('Erro', 'Falha ao registrar feedback: ' + E.Message);
+  end;
 end;
 
 procedure TfrmCopiloto.btnFecharClick(Sender: TObject);

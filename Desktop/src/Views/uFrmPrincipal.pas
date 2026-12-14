@@ -11,7 +11,7 @@ interface
 
 uses
   Classes, SysUtils, Forms, Controls, Graphics, Dialogs, Menus,
-  ComCtrls, ExtCtrls, StdCtrls, uSessao, uPermissao;
+  ComCtrls, ExtCtrls, StdCtrls, Buttons, LCLType, uSessao, uPermissao, uAssistenteIAService, uAssistenteWidget;
 
 type
   { TfrmPrincipal }
@@ -158,6 +158,9 @@ begin
   AplicarPermissoesNoMenu;
   AtualizarStatusBar;
   VerificarApiEmBackground;
+  // Assistente IA flutuante (posicao por usuario/tela). Nao bloqueia a tela.
+  if FindComponent('btnAssistenteIAFloat') = nil then
+    AnexarAssistenteIA(Self, 'PRINCIPAL');
 end;
 
 { Confere se a API REST esta no ar sem travar a abertura da tela.

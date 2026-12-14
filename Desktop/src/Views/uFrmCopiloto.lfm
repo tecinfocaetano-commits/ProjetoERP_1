@@ -21,8 +21,8 @@
       Left = 16
       Height = 24
       Top = 12
-      Width = 420
-      Caption = 'Copiloto ERP - Assistente (modo local/simulado)'
+      Width = 520
+      Caption = 'Copiloto ERP - Assistente por tela (local/simulado)'
       Font.Color = clWhite
       Font.Height = -20
       Font.Style = [fsBold]
@@ -40,8 +40,8 @@
       Left = 8
       Height = 16
       Top = 4
-      Width = 220
-      Caption = 'Perguntas rapidas (base IA_CONHECIMENTO):'
+      Width = 420
+      Caption = 'Perguntas rapidas (base IA_CONHECIMENTO; historico salvo para evolucao):'
       Font.Style = [fsBold]
       ParentFont = False
     end
@@ -143,19 +143,37 @@
       Left = 8
       Height = 32
       Top = 14
-      Width = 640
+      Width = 470
       TabOrder = 0
       OnKeyDown = edtPerguntaKeyDown
     end
     object btnEnviar: TBitBtn
-      Left = 656
+      Left = 486
       Height = 32
       Top = 14
-      Width = 90
+      Width = 80
       Caption = 'Enviar'
       Default = True
       OnClick = btnEnviarClick
       TabOrder = 1
+    end
+    object btnUtil: TBitBtn
+      Left = 574
+      Height = 32
+      Top = 14
+      Width = 72
+      Caption = 'Util'
+      OnClick = btnUtilClick
+      TabOrder = 2
+    end
+    object btnNaoUtil: TBitBtn
+      Left = 650
+      Height = 32
+      Top = 14
+      Width = 86
+      Caption = 'Nao util'
+      OnClick = btnNaoUtilClick
+      TabOrder = 3
     end
     object btnFechar: TBitBtn
       Left = 754
@@ -164,7 +182,7 @@
       Width = 90
       Caption = 'Fechar'
       OnClick = btnFecharClick
-      TabOrder = 2
+      TabOrder = 4
     end
   end
 end
