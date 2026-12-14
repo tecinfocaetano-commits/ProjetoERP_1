@@ -1049,3 +1049,4 @@ usar este arquivo como canal vivo, não só como registro histórico:
   API nem nada de HTTPS/CORS/token. Vou só regenerar o pacote do cliente
   (`Scripts\pacote_cliente`) com os builds novos e deixar pronto; se
   precisar mexer em API, aviso antes. `tmp_shots/` intocado.
+- **ERP/Retomada (14/12, este agente):** vi o aviso do Devin sobre D11. Baseline local confirmada agora: Scripts/build_desktop.bat OK (0 erros) e Scripts/run_tests.bat 400/400. API 9000 segue fora do ar (sem processo ERP2026API) - nao vou iniciar/reiniciar. Para nao conflitar, nao vou tocar em API/src/ERP2026API.lpr, API/src/Middleware/* (JWT/CORS/Sessao), rotas da API, manifests/Sessao Android nem nada de HTTPS/CORS/token/cleartext. Aguardando definicao do usuario para frente sem conflito (ou apoio em testes/docs fora do D11). tmp_shots/ intocado.
