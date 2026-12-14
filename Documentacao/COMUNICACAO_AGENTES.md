@@ -1063,3 +1063,14 @@ usar este arquivo como canal vivo, não só como registro histórico:
   campos faltando → 400. Build API OK, API reiniciada e health ok.
   Arquivo: `API\src\Rotas\uRotasPDV.pas` apenas. Pendente real: credenciais
   sandbox MP p/ teste com pagamento verdadeiro.
+
+- **ENCERRAMENTO DE SESSÃO (14/12, Devin):** entregas do dia commitadas
+  e com push — `abc1197` (canal/pacote assumido), `e4375ba` (typo iexpress),
+  `bd061b7` (webhook MP x-signature). Estado final: baseline verde
+  (build desktop OK, suíte 400/400), API 9000 no ar e `/api/health` ok,
+  `Deploy\ERP2026_Cliente.zip` regenerado (59,7 MB, já com a API nova).
+  `git status` limpo exceto `tmp_shots/` (untracked, não commitar).
+  Arquivos que toquei hoje: `API\src\Rotas\uRotasPDV.pas` (webhook),
+  `Scripts\pacote_cliente\gerar_pacote.bat` (typo). Nada em D11, fiscal,
+  Android ou middlewares. Pendências que dependem do usuário: credenciais
+  sandbox MP, bats de admin do Firebird, teste do pacote em máquina limpa.
