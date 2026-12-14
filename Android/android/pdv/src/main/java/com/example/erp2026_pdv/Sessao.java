@@ -4,6 +4,9 @@ import android.app.Activity;
 import android.content.Context;
 import android.content.Intent;
 import android.content.SharedPreferences;
+import android.util.Base64;
+
+import org.json.JSONObject;
 
 /**
  * Sessão do operador do PDV: URL do servidor, token JWT e nome —
@@ -17,6 +20,7 @@ public final class Sessao {
     private static final String K_NOME = "nome";
     private static final String K_USUARIO = "usuario";
     private static final String K_EMPRESA = "empresa_id";
+    private static final String K_EXP = "exp";
 
     private Sessao() { }
 
@@ -44,12 +48,14 @@ public final class Sessao {
     public static void guardar(Context contexto, String token,
                                String usuario, String nome, long empresaId) {
         ApiClient.setToken(token);
-        prefs(contexto).edit()
+        long exp = extrairExp(token);
+        SharedPreferences.Editor ed = prefs(contexto).edit()
                 .putString(K_TOKEN, token)
                 .putString(K_USUARIO, usuario)
                 .putString(K_NOME, nome)
-                .putLong(K_EMPRESA, empresaId)
-                .apply();
+                .putLong(K_EMPRESA, empresaId);
+        if (exp > 0) ed.putLong(K_EXP, exp); else ed.remove(K_EXP);
+        ed.apply();
     }
 
     public static long empresaIdSalvo(Context contexto) {
@@ -62,13 +68,41 @@ public final class Sessao {
                 .remove(K_TOKEN)
                 .remove(K_NOME)
                 .remove(K_USUARIO)
+                .remove(K_EXP)
                 .apply();
     }
 
     public static boolean ativa(Context contexto) {
         restaurar(contexto);
         String token = ApiClient.getToken();
-        return token != null && !token.isEmpty();
+        if (token == null || token.isEmpty()) return false;
+        if (tokenExpirado(contexto, token)) {
+            encerrar(contexto);
+            return false;
+        }
+        return true;
+    }
+
+    private static boolean tokenExpirado(Context contexto, String token) {
+        long exp = prefs(contexto).getLong(K_EXP, 0);
+        if (exp <= 0) exp = extrairExp(token);
+        if (exp <= 0) return false; // token sem exp: deixa o servidor validar
+        long agora = System.currentTimeMillis() / 1000L;
+        return agora >= (exp - 30); // margem de 30s
+    }
+
+    /** Lê o claim "exp" (epoch seconds) do payload JWT; 0 se ausente/inválido. */
+    private static long extrairExp(String token) {
+        try {
+            if (token == null) return 0;
+            String[] partes = token.split("\\.");
+            if (partes.length < 2) return 0;
+            byte[] json = Base64.decode(partes[1], Base64.URL_SAFE | Base64.NO_WRAP | Base64.NO_PADDING);
+            JSONObject payload = new JSONObject(new String(json, "UTF-8"));
+            return payload.optLong("exp", 0);
+        } catch (Exception e) {
+            return 0;
+        }
     }
 
     public static String nome(Context contexto) {

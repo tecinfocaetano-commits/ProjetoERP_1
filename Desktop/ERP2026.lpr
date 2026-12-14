@@ -58,7 +58,7 @@ uses
   uPaisService,
   uEstadoService,
   uCidadeService,
-  uGradeService,
+  uGradeService, uAssistenteIAService,
   uACBrHelper,
   // Utils
   uValidacoes,

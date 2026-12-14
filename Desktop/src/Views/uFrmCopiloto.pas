@@ -1,21 +1,20 @@
-unit uFrmCopiloto;
+﻿unit uFrmCopiloto;
 
 {$mode objfpc}{$H+}
 
-{ ============================================================
-  ERP 2026 - FASE 9 - Formulário do Copiloto IA
-  Descrição: Interface de chat com o Copiloto ERP
-  ============================================================ }
+{ ERP 2026 - Assistente IA por tela (Copiloto)
+  MVP local/simulado: responde por base IA_CONHECIMENTO + consultas SQL
+  whitelisted (sem token externo). Registra interacoes para evolucao.
+}
 
 interface
 
 uses
   Classes, SysUtils, Forms, Controls, Graphics, Dialogs, StdCtrls,
-  ExtCtrls, Buttons, ComCtrls,
-  uConexao;
+  ExtCtrls, Buttons, LCLType,
+  uConexao, uAssistenteIAService;
 
 type
-  { TfrmCopiloto }
   TfrmCopiloto = class(TForm)
     pnlTopo: TPanel;
     lblTitulo: TLabel;
@@ -49,8 +48,10 @@ type
     procedure btnAlertasFinancClick(Sender: TObject);
     procedure btnFecharClick(Sender: TObject);
   private
-    procedure EnviarPergunta(const APergunta: string);
-    procedure AdicionarMensagem(const ARemetente, AMensagem: string);
+    FService: TAssistenteIAService;
+    procedure AdicionarMensagem(const AAutor, AMensagem: string);
+    procedure ProcessarPergunta(const APergunta: string);
+  public
   end;
 
 var
@@ -62,86 +63,98 @@ implementation
 
 procedure TfrmCopiloto.FormCreate(Sender: TObject);
 begin
+  FService := TAssistenteIAService.Create;
   mmoChat.Clear;
-  AdicionarMensagem('COPILOTO',
-    'Olá! Sou o Copiloto ERP. Módulo de Inteligência Artificial em desenvolvimento.' + #13#10 +
-    'Em breve você poderá fazer perguntas como: "Qual meu faturamento do mês?", "Quais clientes inadimplentes?"');
+  AdicionarMensagem('Assistente', 'Ola! Sou o assistente do ERP (modo local/simulado, sem token externo).' + LineEnding +
+    'Pergunte em linguagem natural. Exemplos: "quanto vendi hoje", "orcamentos pendentes", "produtos do mapa 12".' + LineEnding +
+    'As perguntas ficam registradas para melhorar a base de respostas.');
 end;
 
 procedure TfrmCopiloto.FormDestroy(Sender: TObject);
 begin
-  // Nada a destruir
+  FService.Free;
 end;
 
-procedure TfrmCopiloto.AdicionarMensagem(const ARemetente, AMensagem: string);
+procedure TfrmCopiloto.AdicionarMensagem(const AAutor, AMensagem: string);
 begin
-  mmoChat.Lines.Add('');
-  mmoChat.Lines.Add('[' + ARemetente + '] ' + FormatDateTime('hh:nn:ss', Now));
+  mmoChat.Lines.Add('[' + FormatDateTime('hh:nn', Now) + '] ' + AAutor + ':');
   mmoChat.Lines.Add(AMensagem);
-  mmoChat.Lines.Add('─────────────────────────────────');
-  // Scroll para o final
+  mmoChat.Lines.Add('');
   mmoChat.SelStart := Length(mmoChat.Text);
 end;
 
-procedure TfrmCopiloto.EnviarPergunta(const APergunta: string);
+procedure TfrmCopiloto.ProcessarPergunta(const APergunta: string);
+var
+  R: TIAResposta;
 begin
-  AdicionarMensagem('VOCÊ', APergunta);
-  AdicionarMensagem('COPILOTO', 'Módulo de IA em desenvolvimento. Esta funcionalidade estará disponível em breve.');
+  if Trim(APergunta) = '' then
+    Exit;
+  AdicionarMensagem('Voce', APergunta);
+  edtPergunta.Clear;
+  try
+    R := FService.Responder('COPILOTO', APergunta);
+    AdicionarMensagem('Assistente', R.Texto + LineEnding +
+      Format('(intencao=%s confianca=%.2f)', [R.Intencao, R.Confianca]));
+  except
+    on E: Exception do
+      AdicionarMensagem('Erro', 'Nao consegui responder: ' + E.Message);
+  end;
 end;
 
 procedure TfrmCopiloto.btnEnviarClick(Sender: TObject);
 begin
-  if Trim(edtPergunta.Text) = '' then Exit;
-  EnviarPergunta(edtPergunta.Text);
-  edtPergunta.Clear;
-  edtPergunta.SetFocus;
+  ProcessarPergunta(edtPergunta.Text);
 end;
 
-procedure TfrmCopiloto.edtPerguntaKeyDown(Sender: TObject; var Key: Word; Shift: TShiftState);
+procedure TfrmCopiloto.edtPerguntaKeyDown(Sender: TObject; var Key: Word;
+  Shift: TShiftState);
 begin
-  if Key = 13 then btnEnviarClick(nil);
+  if Key = VK_RETURN then
+  begin
+    Key := 0;
+    ProcessarPergunta(edtPergunta.Text);
+  end;
 end;
 
 procedure TfrmCopiloto.btnFaturamentoClick(Sender: TObject);
 begin
-  EnviarPergunta('Qual meu faturamento do mês?');
+  ProcessarPergunta('qual o faturamento do mes');
 end;
 
 procedure TfrmCopiloto.btnInadimplentesClick(Sender: TObject);
 begin
-  EnviarPergunta('Quais clientes estão inadimplentes?');
+  ProcessarPergunta('quais clientes estao inadimplentes');
 end;
 
 procedure TfrmCopiloto.btnEstoqueBaixoClick(Sender: TObject);
 begin
-  EnviarPergunta('Quais produtos estão abaixo do estoque mínimo?');
+  ProcessarPergunta('quais produtos estao com estoque baixo');
 end;
 
 procedure TfrmCopiloto.btnTopProdutosClick(Sender: TObject);
 begin
-  EnviarPergunta('Quais são os produtos mais vendidos?');
+  ProcessarPergunta('quais orcamentos estao pendentes');
 end;
 
 procedure TfrmCopiloto.btnTopClientesClick(Sender: TObject);
 begin
-  EnviarPergunta('Quais são os top 10 clientes?');
+  ProcessarPergunta('quanto vendi hoje');
 end;
 
 procedure TfrmCopiloto.btnFluxoCaixaClick(Sender: TObject);
 begin
-  EnviarPergunta('Qual o fluxo de caixa dos próximos 30 dias?');
+  ProcessarPergunta('quais produtos do mapa 1');
 end;
 
 procedure TfrmCopiloto.btnSugestaoCompraClick(Sender: TObject);
 begin
-  AdicionarMensagem('VOCÊ', 'Sugestão de compras');
-  AdicionarMensagem('COPILOTO', 'Módulo de IA em desenvolvimento. Esta funcionalidade estará disponível em breve.');
+  ProcessarPergunta('ajuda');
 end;
 
 procedure TfrmCopiloto.btnAlertasFinancClick(Sender: TObject);
 begin
-  AdicionarMensagem('VOCÊ', 'Alertas financeiros');
-  AdicionarMensagem('COPILOTO', 'Módulo de IA em desenvolvimento. Esta funcionalidade estará disponível em breve.');
+  mmoChat.Clear;
+  AdicionarMensagem('Assistente', 'Chat limpo. Pode perguntar.');
 end;
 
 procedure TfrmCopiloto.btnFecharClick(Sender: TObject);

@@ -1,0 +1,380 @@
+﻿unit uAssistenteIAService;
+
+{$mode objfpc}{$H+}
+
+{ ERP 2026 - Assistente IA por tela (MVP local/simulado)
+  - Sem dependencia externa/token: matching local por similaridade de tokens.
+  - Consultas SOMENTE por whitelist (sem SQL vindo do usuario).
+  - Registra historico em IA_INTERACAO para evolucao da base.
+}
+
+interface
+
+uses
+  Classes, SysUtils, SQLDB, StrUtils, Math, uConexao, uSessao;
+
+type
+  TIAResposta = record
+    Intencao: string;
+    Confianca: Double;
+    Texto: string;
+  end;
+
+  TAssistenteIAService = class
+  private
+    FConexao: TConexao;
+    function Normalizar(const ATexto: string): string;
+    function Tokens(const ATexto: string): TStringList;
+    function Similaridade(const A, B: string): Double;
+    function ExtrairNumero(const ATexto: string; APadrao: Int64): Int64;
+    function FormatarMoeda(AValor: Double): string;
+    function ExecutarIntencao(const AIntencao: string; const APergunta: string): string;
+    procedure RegistrarInteracao(const ATela, APergunta, AIntencao: string;
+      AConfianca: Double; const AResposta: string);
+  public
+    constructor Create;
+    function Responder(const ATela, APergunta: string): TIAResposta;
+  end;
+
+implementation
+
+constructor TAssistenteIAService.Create;
+begin
+  inherited Create;
+  FConexao := TConexao.GetInstance;
+end;
+
+function TAssistenteIAService.Normalizar(const ATexto: string): string;
+var
+  S: string;
+  I: Integer;
+begin
+  S := LowerCase(Trim(ATexto));
+  // remove acentos comuns PT-BR
+  S := StringReplace(S, 'á', 'a', [rfReplaceAll]);
+  S := StringReplace(S, 'à', 'a', [rfReplaceAll]);
+  S := StringReplace(S, 'ã', 'a', [rfReplaceAll]);
+  S := StringReplace(S, 'â', 'a', [rfReplaceAll]);
+  S := StringReplace(S, 'é', 'e', [rfReplaceAll]);
+  S := StringReplace(S, 'ê', 'e', [rfReplaceAll]);
+  S := StringReplace(S, 'í', 'i', [rfReplaceAll]);
+  S := StringReplace(S, 'ó', 'o', [rfReplaceAll]);
+  S := StringReplace(S, 'ô', 'o', [rfReplaceAll]);
+  S := StringReplace(S, 'õ', 'o', [rfReplaceAll]);
+  S := StringReplace(S, 'ú', 'u', [rfReplaceAll]);
+  S := StringReplace(S, 'ç', 'c', [rfReplaceAll]);
+  for I := 1 to Length(S) do
+    if not (S[I] in ['a'..'z','0'..'9',' ']) then
+      S[I] := ' ';
+  while Pos('  ', S) > 0 do
+    S := StringReplace(S, '  ', ' ', [rfReplaceAll]);
+  Result := Trim(S);
+end;
+
+function TAssistenteIAService.Tokens(const ATexto: string): TStringList;
+var
+  S: string;
+  P: Integer;
+  T: string;
+begin
+  Result := TStringList.Create;
+  Result.Sorted := True;
+  Result.Duplicates := dupIgnore;
+  S := Normalizar(ATexto) + ' ';
+  while S <> '' do
+  begin
+    P := Pos(' ', S);
+    if P <= 0 then Break;
+    T := Trim(Copy(S, 1, P - 1));
+    Delete(S, 1, P);
+    if Length(T) >= 2 then
+      Result.Add(T);
+  end;
+end;
+
+function TAssistenteIAService.Similaridade(const A, B: string): Double;
+var
+  TA, TB: TStringList;
+  I, Inter, Uniao: Integer;
+begin
+  Result := 0;
+  TA := Tokens(A);
+  TB := Tokens(B);
+  try
+    if (TA.Count = 0) or (TB.Count = 0) then Exit(0);
+    Inter := 0;
+    for I := 0 to TA.Count - 1 do
+      if TB.IndexOf(TA[I]) >= 0 then
+        Inc(Inter);
+    Uniao := TA.Count + TB.Count - Inter;
+    if Uniao > 0 then
+      Result := Inter / Uniao;
+    // bonus por contem a frase exemplo normalizada
+    if (Length(Normalizar(B)) >= 4) and (Pos(Normalizar(B), Normalizar(A)) > 0) then
+      Result := Max(Result, 0.90);
+    if (Length(Normalizar(A)) >= 4) and (Pos(Normalizar(A), Normalizar(B)) > 0) then
+      Result := Max(Result, 0.90);
+  finally
+    TA.Free;
+    TB.Free;
+  end;
+end;
+
+function TAssistenteIAService.ExtrairNumero(const ATexto: string; APadrao: Int64): Int64;
+var
+  S, Dig: string;
+  I: Integer;
+begin
+  Result := APadrao;
+  S := ATexto;
+  Dig := '';
+  for I := 1 to Length(S) do
+  begin
+    if S[I] in ['0'..'9'] then
+      Dig := Dig + S[I]
+    else if Dig <> '' then
+      Break; // primeiro numero
+  end;
+  if Dig <> '' then
+    Result := StrToInt64Def(Dig, APadrao);
+end;
+
+function TAssistenteIAService.FormatarMoeda(AValor: Double): string;
+begin
+  Result := 'R$ ' + FormatFloat('#,##0.00', AValor);
+end;
+
+function TAssistenteIAService.ExecutarIntencao(const AIntencao: string; const APergunta: string): string;
+var
+  Q: TSQLQuery;
+  EmpresaId: Int64;
+  MapaId: Int64;
+  Total: Double;
+  Qtde: Int64;
+begin
+  Result := '';
+  EmpresaId := TSessao.GetInstance.EmpresaId;
+  Q := TSQLQuery.Create(nil);
+  try
+    Q.DataBase := FConexao.Connection;
+    Q.Transaction := FConexao.Transaction;
+
+    if AIntencao = 'VENDAS_HOJE' then
+    begin
+      Q.SQL.Text := 'SELECT COUNT(*) AS QTDE, COALESCE(SUM(TOTAL),0) AS TOTAL ' +
+        'FROM PEDIDO_VENDA WHERE EMPRESA_ID = :EMP AND CAST(DATA_EMISSAO AS DATE) = CURRENT_DATE ' +
+        'AND COALESCE(STATUS,''A'') <> ''C''';
+      Q.ParamByName('EMP').AsLargeInt := EmpresaId;
+      Q.Open;
+      Qtde := Q.FieldByName('QTDE').AsLargeInt;
+      Total := Q.FieldByName('TOTAL').AsFloat;
+      Result := Format('Vendas de hoje: %d venda(s), total %s.', [Qtde, FormatarMoeda(Total)]);
+      Exit;
+    end;
+
+    if AIntencao = 'FATURAMENTO_MES' then
+    begin
+      Q.SQL.Text := 'SELECT COUNT(*) AS QTDE, COALESCE(SUM(TOTAL),0) AS TOTAL ' +
+        'FROM PEDIDO_VENDA WHERE EMPRESA_ID = :EMP ' +
+        'AND EXTRACT(MONTH FROM DATA_EMISSAO)=EXTRACT(MONTH FROM CURRENT_DATE) ' +
+        'AND EXTRACT(YEAR FROM DATA_EMISSAO)=EXTRACT(YEAR FROM CURRENT_DATE) ' +
+        'AND COALESCE(STATUS,''A'') <> ''C''';
+      Q.ParamByName('EMP').AsLargeInt := EmpresaId;
+      Q.Open;
+      Qtde := Q.FieldByName('QTDE').AsLargeInt;
+      Total := Q.FieldByName('TOTAL').AsFloat;
+      Result := Format('Faturamento do mes: %d venda(s), total %s.', [Qtde, FormatarMoeda(Total)]);
+      Exit;
+    end;
+
+    if AIntencao = 'ORCAMENTOS_PENDENTES' then
+    begin
+      Q.SQL.Text := 'SELECT COUNT(*) AS QTDE, COALESCE(SUM(TOTAL),0) AS TOTAL ' +
+        'FROM PEDIDO_VENDA WHERE EMPRESA_ID = :EMP AND STATUS = ''O''';
+      Q.ParamByName('EMP').AsLargeInt := EmpresaId;
+      Q.Open;
+      Qtde := Q.FieldByName('QTDE').AsLargeInt;
+      Total := Q.FieldByName('TOTAL').AsFloat;
+      Result := Format('Orcamentos pendentes: %d, valor total %s. (Status O = orcamento)', [Qtde, FormatarMoeda(Total)]);
+      Exit;
+    end;
+
+    if AIntencao = 'INADIMPLENTES' then
+    begin
+      Q.SQL.Text := 'SELECT COUNT(*) AS QTDE, COALESCE(SUM(VALOR - COALESCE(VALOR_PAGO,0)),0) AS TOTAL ' +
+        'FROM FINANCEIRO WHERE EMPRESA_ID = :EMP AND TIPO = ''R'' ' +
+        'AND DATA_VENCIMENTO < CURRENT_DATE AND COALESCE(STATUS,''A'') = ''A''';
+      Q.ParamByName('EMP').AsLargeInt := EmpresaId;
+      Q.Open;
+      Qtde := Q.FieldByName('QTDE').AsLargeInt;
+      Total := Q.FieldByName('TOTAL').AsFloat;
+      Result := Format('Inadimplentes: %d titulo(s) vencido(s), saldo %s.', [Qtde, FormatarMoeda(Total)]);
+      Exit;
+    end;
+
+    if AIntencao = 'ESTOQUE_BAIXO' then
+    begin
+      Q.SQL.Text := 'SELECT FIRST 10 p.NOME, COALESCE(e.QUANTIDADE,0) AS QTD, COALESCE(p.ESTOQUE_MINIMO,0) AS MINIMO ' +
+        'FROM PRODUTO p LEFT JOIN ESTOQUE e ON e.PRODUTO_ID = p.ID AND e.EMPRESA_ID = p.EMPRESA_ID ' +
+        'WHERE p.EMPRESA_ID = :EMP AND COALESCE(p.ATIVO,''S'') = ''S'' ' +
+        'AND COALESCE(e.QUANTIDADE,0) <= COALESCE(p.ESTOQUE_MINIMO,0) ' +
+        'ORDER BY COALESCE(e.QUANTIDADE,0) ASC';
+      Q.ParamByName('EMP').AsLargeInt := EmpresaId;
+      Q.Open;
+      if Q.EOF then
+      begin
+        Result := 'Nenhum produto com estoque baixo no momento.';
+        Exit;
+      end;
+      Result := 'Produtos com estoque baixo:' + LineEnding;
+      while not Q.EOF do
+      begin
+        Result := Result + Format('- %s (qtd %.2f / min %.2f)', [
+          Trim(Q.FieldByName('NOME').AsString),
+          Q.FieldByName('QTD').AsFloat,
+          Q.FieldByName('MINIMO').AsFloat]) + LineEnding;
+        Q.Next;
+      end;
+      Exit;
+    end;
+
+    if AIntencao = 'MAPA_PRODUTOS' then
+    begin
+      MapaId := ExtrairNumero(APergunta, 0);
+      if MapaId <= 0 then
+      begin
+        Result := 'Informe o numero do mapa. Exemplo: "produtos do mapa 12".';
+        Exit;
+      end;
+      Q.SQL.Text := 'SELECT p.NOME, i.QUANTIDADE ' +
+        'FROM MAPA_PRODUCAO_ITEM i ' +
+        'JOIN PRODUTO p ON p.ID = i.PRODUTO_ID ' +
+        'WHERE i.MAPA_ID = :MAPA AND i.EMPRESA_ID = :EMP ' +
+        'ORDER BY p.NOME';
+      Q.ParamByName('MAPA').AsLargeInt := MapaId;
+      Q.ParamByName('EMP').AsLargeInt := EmpresaId;
+      Q.Open;
+      if Q.EOF then
+      begin
+        Result := Format('Nao encontrei itens para o mapa %d (ou mapa de outra empresa/inexistente).', [MapaId]);
+        Exit;
+      end;
+      Result := Format('Produtos do mapa %d:', [MapaId]) + LineEnding;
+      while not Q.EOF do
+      begin
+        Result := Result + Format('- %s (qtd %.2f)', [
+          Trim(Q.FieldByName('NOME').AsString),
+          Q.FieldByName('QUANTIDADE').AsFloat]) + LineEnding;
+        Q.Next;
+      end;
+      Exit;
+    end;
+
+    if AIntencao = 'AJUDA' then
+    begin
+      Result := 'Posso responder (modo local/simulado, dados da sua empresa):' + LineEnding +
+        '- "quanto vendi hoje"' + LineEnding +
+        '- "faturamento do mes"' + LineEnding +
+        '- "orcamentos pendentes"' + LineEnding +
+        '- "inadimplentes"' + LineEnding +
+        '- "estoque baixo"' + LineEnding +
+        '- "produtos do mapa 12"' + LineEnding +
+        'Vou aprendendo com as perguntas registradas na base IA_CONHECIMENTO.';
+      Exit;
+    end;
+
+    Result := 'Nao entendi ainda. Tente: "vendas hoje", "faturamento do mes", "orcamentos pendentes", "estoque baixo" ou "produtos do mapa 12".';
+  finally
+    Q.Free;
+  end;
+end;
+
+procedure TAssistenteIAService.RegistrarInteracao(const ATela, APergunta,
+  AIntencao: string; AConfianca: Double; const AResposta: string);
+var
+  Q: TSQLQuery;
+begin
+  Q := TSQLQuery.Create(nil);
+  try
+    Q.DataBase := FConexao.Connection;
+    Q.Transaction := FConexao.Transaction;
+    Q.SQL.Text := 'INSERT INTO IA_INTERACAO (EMPRESA_ID, USUARIO_ID, TELA, PERGUNTA, INTENCAO, CONFIANCA, RESPOSTA) ' +
+      'VALUES (:EMP, :USU, :TELA, :PERG, :INTENCAO, :CONF, :RESP)';
+    Q.ParamByName('EMP').AsLargeInt := TSessao.GetInstance.EmpresaId;
+    Q.ParamByName('USU').AsLargeInt := TSessao.GetInstance.UsuarioId;
+    Q.ParamByName('TELA').AsString := Copy(ATela, 1, 100);
+    Q.ParamByName('PERG').AsString := Copy(APergunta, 1, 4000);
+    Q.ParamByName('INTENCAO').AsString := Copy(AIntencao, 1, 100);
+    Q.ParamByName('CONF').AsFloat := AConfianca;
+    Q.ParamByName('RESP').AsString := Copy(AResposta, 1, 4000);
+    Q.ExecSQL;
+    FConexao.Transaction.CommitRetaining;
+  except
+    // log de IA nao pode quebrar a resposta ao usuario
+    try FConexao.Transaction.RollbackRetaining; except end;
+  end;
+  Q.Free;
+end;
+
+function TAssistenteIAService.Responder(const ATela, APergunta: string): TIAResposta;
+var
+  Q: TSQLQuery;
+  MelhorIntencao, MelhorChave, Frase: string;
+  MelhorScore, Score: Double;
+  EmpresaId: Int64;
+  Tela: string;
+begin
+  Result.Intencao := 'DESCONHECIDA';
+  Result.Confianca := 0;
+  Result.Texto := '';
+  MelhorIntencao := 'AJUDA';
+  MelhorChave := 'AJUDA';
+  MelhorScore := 0;
+  EmpresaId := TSessao.GetInstance.EmpresaId;
+  Tela := UpperCase(Trim(ATela));
+
+  Q := TSQLQuery.Create(nil);
+  try
+    Q.DataBase := FConexao.Connection;
+    Q.Transaction := FConexao.Transaction;
+    Q.SQL.Text := 'SELECT TELA, FRASE_EXEMPLO, INTENCAO, CHAVE_CONSULTA, PRIORIDADE ' +
+      'FROM IA_CONHECIMENTO WHERE ATIVO = ''S'' ' +
+      'AND (EMPRESA_ID = :EMP OR EMPRESA_ID IS NULL) ' +
+      'AND (UPPER(TELA) = :TELA OR UPPER(TELA) = ''*'' OR UPPER(TELA) = ''COPILOTO'') ' +
+      'ORDER BY PRIORIDADE DESC, ID';
+    Q.ParamByName('EMP').AsLargeInt := EmpresaId;
+    Q.ParamByName('TELA').AsString := Tela;
+    Q.Open;
+    while not Q.EOF do
+    begin
+      Frase := Q.FieldByName('FRASE_EXEMPLO').AsString;
+      Score := Similaridade(APergunta, Frase);
+      // pequeno bonus por mesma tela
+      if UpperCase(Trim(Q.FieldByName('TELA').AsString)) = Tela then
+        Score := Score + 0.02;
+      if Score > MelhorScore then
+      begin
+        MelhorScore := Score;
+        MelhorIntencao := Trim(Q.FieldByName('INTENCAO').AsString);
+        MelhorChave := Trim(Q.FieldByName('CHAVE_CONSULTA').AsString);
+      end;
+      Q.Next;
+    end;
+  finally
+    Q.Free;
+  end;
+
+  if MelhorScore < 0.12 then
+  begin
+    MelhorIntencao := 'AJUDA';
+    MelhorChave := 'AJUDA';
+    MelhorScore := 0;
+  end;
+
+  Result.Intencao := MelhorIntencao;
+  Result.Confianca := MelhorScore;
+  Result.Texto := ExecutarIntencao(MelhorChave, APergunta);
+  RegistrarInteracao(Tela, APergunta, Result.Intencao, Result.Confianca, Result.Texto);
+end;
+
+end.

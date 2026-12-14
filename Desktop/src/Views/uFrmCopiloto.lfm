@@ -1,8 +1,8 @@
-object frmCopiloto: TfrmCopiloto
+﻿object frmCopiloto: TfrmCopiloto
   Left = 0
-  Height = 600
+  Height = 640
   Top = 0
-  Width = 800
+  Width = 860
   Caption = 'Copiloto ERP - Assistente Inteligente'
   Position = poScreenCenter
   OnCreate = FormCreate
@@ -12,7 +12,7 @@ object frmCopiloto: TfrmCopiloto
     Left = 0
     Height = 50
     Top = 0
-    Width = 800
+    Width = 860
     Align = alTop
     Color = 4194304
     ParentColor = False
@@ -21,8 +21,8 @@ object frmCopiloto: TfrmCopiloto
       Left = 16
       Height = 24
       Top = 12
-      Width = 350
-      Caption = 'Copiloto ERP - Assistente Inteligente'
+      Width = 420
+      Caption = 'Copiloto ERP - Assistente (modo local/simulado)'
       Font.Color = clWhite
       Font.Height = -20
       Font.Style = [fsBold]
@@ -33,15 +33,15 @@ object frmCopiloto: TfrmCopiloto
     Left = 0
     Height = 100
     Top = 50
-    Width = 800
+    Width = 860
     Align = alTop
     TabOrder = 1
     object lblAtalhos: TLabel
       Left = 8
       Height = 16
       Top = 4
-      Width = 120
-      Caption = 'Perguntas rápidas:'
+      Width = 220
+      Caption = 'Perguntas rapidas (base IA_CONHECIMENTO):'
       Font.Style = [fsBold]
       ParentFont = False
     end
@@ -50,122 +50,121 @@ object frmCopiloto: TfrmCopiloto
       Height = 28
       Top = 24
       Width = 140
-      Caption = 'Faturamento Mês'
+      Caption = 'Faturamento Mes'
       OnClick = btnFaturamentoClick
     end
     object btnInadimplentes: TBitBtn
       Left = 156
       Height = 28
       Top = 24
-      Width = 120
+      Width = 140
       Caption = 'Inadimplentes'
       OnClick = btnInadimplentesClick
     end
     object btnEstoqueBaixo: TBitBtn
-      Left = 284
+      Left = 304
       Height = 28
       Top = 24
-      Width = 120
+      Width = 140
       Caption = 'Estoque Baixo'
       OnClick = btnEstoqueBaixoClick
     end
     object btnTopProdutos: TBitBtn
-      Left = 412
+      Left = 452
       Height = 28
       Top = 24
-      Width = 120
-      Caption = 'Top Produtos'
+      Width = 160
+      Caption = 'Orcamentos Pendentes'
       OnClick = btnTopProdutosClick
     end
     object btnTopClientes: TBitBtn
-      Left = 8
+      Left = 620
       Height = 28
-      Top = 58
+      Top = 24
       Width = 120
-      Caption = 'Top Clientes'
+      Caption = 'Vendas Hoje'
       OnClick = btnTopClientesClick
     end
     object btnFluxoCaixa: TBitBtn
-      Left = 136
+      Left = 8
       Height = 28
-      Top = 58
-      Width = 120
-      Caption = 'Fluxo de Caixa'
+      Top = 60
+      Width = 160
+      Caption = 'Produtos do Mapa 1'
       OnClick = btnFluxoCaixaClick
     end
     object btnSugestaoCompra: TBitBtn
-      Left = 264
+      Left = 176
       Height = 28
-      Top = 58
+      Top = 60
       Width = 140
-      Caption = 'Sugestão Compra'
+      Caption = 'Ajuda'
       OnClick = btnSugestaoCompraClick
     end
     object btnAlertasFinanc: TBitBtn
-      Left = 412
+      Left = 324
       Height = 28
-      Top = 58
+      Top = 60
       Width = 140
-      Caption = 'Alertas Financeiros'
+      Caption = 'Limpar Chat'
       OnClick = btnAlertasFinancClick
     end
   end
   object pnlChat: TPanel
     Left = 0
-    Height = 400
+    Height = 430
     Top = 150
-    Width = 800
+    Width = 860
     Align = alClient
     TabOrder = 2
     object mmoChat: TMemo
-      Left = 0
-      Height = 400
-      Top = 0
-      Width = 800
+      Left = 8
+      Height = 414
+      Top = 8
+      Width = 844
       Align = alClient
+      BorderSpacing.Around = 8
       Font.Name = 'Consolas'
-      Font.Height = -13
+      Font.Size = 10
       ParentFont = False
       ReadOnly = True
-      ScrollBars = ssVertical
+      ScrollBars = ssAutoVertical
       TabOrder = 0
     end
   end
   object pnlInput: TPanel
     Left = 0
-    Height = 40
-    Top = 550
-    Width = 800
+    Height = 60
+    Top = 580
+    Width = 860
     Align = alBottom
     TabOrder = 3
     object edtPergunta: TEdit
       Left = 8
-      Height = 28
-      Top = 6
-      Width = 620
-      Font.Height = -14
-      ParentFont = False
+      Height = 32
+      Top = 14
+      Width = 640
       TabOrder = 0
-      TextHint = 'Faça sua pergunta ao Copiloto...'
       OnKeyDown = edtPerguntaKeyDown
     end
     object btnEnviar: TBitBtn
-      Left = 636
-      Height = 30
-      Top = 5
-      Width = 80
+      Left = 656
+      Height = 32
+      Top = 14
+      Width = 90
       Caption = 'Enviar'
-      Font.Style = [fsBold]
-      ParentFont = False
+      Default = True
       OnClick = btnEnviarClick
+      TabOrder = 1
     end
     object btnFechar: TBitBtn
-      Left = 724
-      Height = 30
-      Top = 5
-      Width = 70
+      Left = 754
+      Height = 32
+      Top = 14
+      Width = 90
       Caption = 'Fechar'
       OnClick = btnFecharClick
+      TabOrder = 2
     end
   end
 end

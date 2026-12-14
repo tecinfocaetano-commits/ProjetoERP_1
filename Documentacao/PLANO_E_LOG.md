@@ -2989,3 +2989,42 @@ encoding) para **12** — o UTF-8 correto — e o build continuou com
   middlewares/JWT, manifests/Sessao Android e politica de CORS com cuidado e
   aviso previo) ou homologacao NFS-e com protocolo (bloqueada por credenciais/
   ambiente fiscal real).
+
+### 3.95 D11 parcial (14/12) - CORS configuravel + exp local no app
+
+- **API/CORS:** uMiddlewareCORS.pas passou a ler ERP_CORS_ORIGEM.
+  Default * preserva comportamento atual; quando houver origem especifica,
+  envia Vary: Origin e Access-Control-Allow-Credentials: true. Sem segredo/
+  token novo (simulacao por env/config).
+- **Android (sem dependencia nova):** Sessao.java de :app, :bipe e :pdv
+  agora extrai e valida exp do JWT localmente (margem 30s). Token expirado
+  limpa sessao local; token sem exp segue validado pelo servidor (compat).
+- **Nao feito por seguranca operacional:** nao removi usesCleartextTraffic
+  (rede local HTTP ainda depende). Fica como pendencia ao adotar HTTPS.
+- **Validacao:** un_tests_android.bat **BUILD SUCCESSFUL**. uild_api.bat
+  compilou o PAS, mas o link falhou porque ERP2026API.exe estava em uso
+  (PID 3476); **API nao foi parada/reiniciada**. Para aplicar o CORS novo na
+  API em execucao, precisa restart autorizado.
+- **Proximo passo D11:** restart autorizado da API para carregar CORS; depois
+  definir origem de producao (ERP_CORS_ORIGEM) e plano de HTTPS (remover
+  cleartext por build de producao).
+
+### 3.96 MVP Assistente IA por tela (14/12) - base local/simulado
+
+- **Pedido do usuario:** assistente de IA em cada tela (inclusive app vendas), com
+  icone posicionavel, base de frases/perguntas/resultados evolutiva por uso.
+- **Entregue (MVP local, sem token externo):** migration  25_assistente_ia.sql
+  (+ rollback) com IA_CONHECIMENTO (frases/intencoes/consulta whitelist),
+  IA_INTERACAO (log de perguntas/respostas/confianca) e IA_UI_PREF
+  (posicao/visibilidade por usuario+tela). schema_canonico.sql atualizado.
+- **Desktop/Copiloto:** uAssistenteIAService faz normalizacao PT-BR + matching
+  por similaridade de tokens (Jaccard/contencao) sobre IA_CONHECIMENTO, executa
+  apenas consultas SQL whitelisted (vendas hoje, faturamento mes, orcamentos
+  pendentes, inadimplentes, estoque baixo, produtos do mapa N) filtradas por
+  EMPRESA_ID, e registra interacao. uFrmCopiloto passou a usar o service
+  (modo local/simulado, sem dependencia externa). .lpi/.lpr/.lfm/.pas atualizados.
+- **Nao feito (proximos marcos):** icone flutuante posicionavel em TODAS as telas;
+  tela de administracao da base de conhecimento; feedback util/nao util na UI;
+  endpoint API para o app PDV/vendas; provedor LLM externo (apenas quando houver
+  token/configuracao aprovada). Dados sempre isolados por empresa.
+- **Validacao:** uild_desktop.bat 0 erros, un_tests.bat 400/400.
