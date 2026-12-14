@@ -26,6 +26,16 @@ begin
   Result := StringReplace(Result, #10, '\n', [rfReplaceAll]);
 end;
 
+{ Formata numero com ponto decimal (JSON nao aceita virgula). }
+function FloatJSON(const AValor: Double): string;
+var
+  LFS: TFormatSettings;
+begin
+  LFS := DefaultFormatSettings;
+  LFS.DecimalSeparator := '.';
+  Result := FormatFloat('0.0000', AValor, LFS);
+end;
+
 procedure RotaPerguntar(Req: THorseRequest; Res: THorseResponse);
 var
   LBody: TJSONData;
@@ -63,8 +73,8 @@ begin
     try
       LResp := LService.Responder(LTela, LPergunta);
       Res.ContentType('application/json; charset=UTF-8')
-        .Send(Format('{"intencao":"%s","confianca":%.4f,"resposta":"%s"}',
-          [JsonEscape(LResp.Intencao), LResp.Confianca, JsonEscape(LResp.Texto)]))
+        .Send(Format('{"intencao":"%s","confianca":%s,"resposta":"%s"}',
+          [JsonEscape(LResp.Intencao), FloatJSON(LResp.Confianca), JsonEscape(LResp.Texto)]))
         .Status(THTTPStatus.OK);
     except
       on E: Exception do
