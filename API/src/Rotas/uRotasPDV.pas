@@ -29,9 +29,9 @@ procedure RegistrarRotasPDV;
 implementation
 
 uses
-  SysUtils, DateUtils, fpjson, jsonparser, SQLDB, uConexao,
+  SysUtils, Classes, DateUtils, fpjson, jsonparser, SQLDB, uConexao,
   uMiddlewareJWT, uPDVService, uPagamentoService, uPagamentoTipos,
-  uSessao, uConfiguracaoService;
+  uSessao, uConfiguracaoService, uHMAC;
 
 const
   LIMITE_PRODUTOS = 60;
@@ -1007,12 +1007,67 @@ begin
     Result := spProcessando;
 end;
 
+{ Extrai "chave=valor" de uma lista separada por virgula
+  (cabecalho x-signature do Mercado Pago: "ts=...,v1=..."). }
+function ValorDoPar(const ALista, AChave: string): string;
+var
+  LPartes: TStringList;
+  I: Integer;
+  LPar: string;
+begin
+  Result := '';
+  LPartes := TStringList.Create;
+  try
+    LPartes.Delimiter := ',';
+    LPartes.StrictDelimiter := True;
+    LPartes.DelimitedText := ALista;
+    for I := 0 to LPartes.Count - 1 do
+    begin
+      LPar := Trim(LPartes[I]);
+      if Pos(AChave + '=', LPar) = 1 then
+        Exit(Copy(LPar, Length(AChave) + 2, MaxInt));
+    end;
+  finally
+    LPartes.Free;
+  end;
+end;
+
+{ Validacao x-signature do Mercado Pago:
+    manifesto = "id:<data.id>;request-id:<x-request-id>;ts:<ts>;"
+    v1 = HMAC-SHA256(manifesto, PAG_WEBHOOK_SECRET) em hex minusculo.
+  Fonte: documentacao de webhooks do Mercado Pago. }
+function AssinaturaMercadoPagoValida(Req: THorseRequest;
+  const ADataId, ASecret: string): Boolean;
+var
+  LSignature, LTs, LV1, LRequestId, LManifesto, LV1Calc: string;
+begin
+  Result := False;
+  LSignature := Trim(Req.Headers['x-signature']);
+  if LSignature = '' then
+    LSignature := Trim(Req.Headers['X-Signature']);
+  if LSignature = '' then
+    Exit;
+  LRequestId := Trim(Req.Headers['x-request-id']);
+  if LRequestId = '' then
+    LRequestId := Trim(Req.Headers['X-Request-Id']);
+  LTs := ValorDoPar(LSignature, 'ts');
+  LV1 := LowerCase(ValorDoPar(LSignature, 'v1'));
+  if (LTs = '') or (LV1 = '') or (LRequestId = '') or (ADataId = '') then
+    Exit;
+  LManifesto := 'id:' + ADataId + ';request-id:' + LRequestId +
+    ';ts:' + LTs + ';';
+  LV1Calc := LowerCase(HMAC_SHA256_Hex(LManifesto, ASecret));
+  Result := LV1Calc = LV1;
+end;
+
 { ------------------------------------------------------------------
   POST /api/pdv/pagamentos/webhook  (PUBLICA - sem JWT)
-  Body: { provedor, txid, status, assinatura? }
-  O PSP nao tem token: a autenticidade e pela assinatura
-  configurada em PAG_WEBHOOK_SECRET (CONFIGURACAO da empresa).
-  Quando a cobranca consta APROVADO, finaliza a venda.
+  Formato simples: { provedor, txid, status, assinatura? }
+  Formato Mercado Pago: query "?data.id=<id>" + body
+    {"action":"payment.*","data":{"id":"<id>"}} + headers
+    x-signature/x-request-id. Nesse caso o status NAO vem no body:
+    consultamos o provedor (ConsultarStatus) e ele decide.
+  Autenticidade: PAG_WEBHOOK_SECRET (CONFIGURACAO da empresa).
   ------------------------------------------------------------------ }
 procedure PostPagamentoWebhook(Req: THorseRequest; Res: THorseResponse);
 var
@@ -1028,19 +1083,39 @@ var
   LTotal: Double;
   LObj: TJSONObject;
   LAplicado: Boolean;
+  LDataJson: TJSONData;
+  LMPDataId: string;
 begin
   if not CorpoJSON(Req, Res, LBody) then
     Exit;
   try
-    LProvider := Trim(LBody.Get('provedor', ''));
-    LTxId := Trim(LBody.Get('txid', ''));
-    LStatusTxt := Trim(LBody.Get('status', ''));
-    LAssinatura := Trim(LBody.Get('assinatura', ''));
-    if (LProvider = '') or (LTxId = '') or (LStatusTxt = '') then
+    { Mercado Pago notifica com body {"data":{"id":...}} e/ou query
+      ?data.id=... — sem provedor/txid/status no formato simples. }
+    LMPDataId := '';
+    LDataJson := LBody.Find('data');
+    if (LDataJson <> nil) and (LDataJson.JSONType = jtObject) then
+      LMPDataId := Trim(TJSONObject(LDataJson).Get('id', ''));
+    if LMPDataId = '' then
+      LMPDataId := Trim(Req.Query['data.id']);
+
+    if LMPDataId <> '' then
     begin
-      EnviarErro(Res, 'provedor, txid e status são obrigatórios.',
-        THTTPStatus.BadRequest);
-      Exit;
+      LProvider := 'MERCADOPAGO';
+      LTxId := LMPDataId;
+      LStatusTxt := '';   { status real e consultado no provedor }
+    end
+    else
+    begin
+      LProvider := Trim(LBody.Get('provedor', ''));
+      LTxId := Trim(LBody.Get('txid', ''));
+      LStatusTxt := Trim(LBody.Get('status', ''));
+      LAssinatura := Trim(LBody.Get('assinatura', ''));
+      if (LProvider = '') or (LTxId = '') or (LStatusTxt = '') then
+      begin
+        EnviarErro(Res, 'provedor, txid e status são obrigatórios.',
+          THTTPStatus.BadRequest);
+        Exit;
+      end;
     end;
 
     { localiza a cobranca pelo par provedor+txid (sem empresa ainda) }
@@ -1088,24 +1163,50 @@ begin
       finally
         LConfig.Free;
       end;
-      if (LSecret <> '') and not SameText(LAssinatura, LSecret) then
+      if LMPDataId <> '' then
       begin
+        { Mercado Pago: x-signature e OBRIGATORIA e o secret precisa
+          estar configurado — sem ele nao ha como autenticar. }
+        if (LSecret = '') or
+           not AssinaturaMercadoPagoValida(Req, LMPDataId, LSecret) then
+        begin
+          EnviarErro(Res, 'Assinatura de webhook inválida.',
+            THTTPStatus.Unauthorized);
+          Exit;
+        end;
+      end
+      else if (LSecret <> '') and not SameText(LAssinatura, LSecret) then
+      begin
+        { formato simples: secret configurado exige correspondencia;
+          sem secret aceita (desenvolvimento — configurar em producao) }
         EnviarErro(Res, 'Assinatura de webhook inválida.',
           THTTPStatus.Unauthorized);
         Exit;
       end;
 
-      LStatus := StatusDoWebhook(LStatusTxt);
       LServico := TPagamentoService.Create;
       try
-        LAplicado := LServico.AplicarStatusExterno(LPagamentoId, LStatus,
-          'Webhook ' + LProvider + ': ' + LStatusTxt);
-
-        { se ficou aprovado e ainda nao gerou venda, finaliza agora }
-        if LAplicado and (LStatus = spAprovado) then
-          LServico.ConsultarStatus(LPagamentoId, LVendaId, LNumero, LTotal)
+        if LMPDataId <> '' then
+        begin
+          { status real vem do proprio Mercado Pago via ConsultarStatus
+            (que tambem finaliza a venda se aprovado — idempotente) }
+          LStatus := LServico.ConsultarStatus(LPagamentoId, LVendaId,
+            LNumero, LTotal);
+          LAplicado := True;
+        end
         else
-          LVendaId := 0;
+        begin
+          LStatus := StatusDoWebhook(LStatusTxt);
+          LAplicado := LServico.AplicarStatusExterno(LPagamentoId, LStatus,
+            'Webhook ' + LProvider + ': ' + LStatusTxt);
+
+          { se ficou aprovado e ainda nao gerou venda, finaliza agora }
+          if LAplicado and (LStatus = spAprovado) then
+            LServico.ConsultarStatus(LPagamentoId, LVendaId, LNumero,
+              LTotal)
+          else
+            LVendaId := 0;
+        end;
       finally
         LServico.Free;
       end;

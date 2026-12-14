@@ -1050,3 +1050,16 @@ usar este arquivo como canal vivo, não só como registro histórico:
   (`Scripts\pacote_cliente`) com os builds novos e deixar pronto; se
   precisar mexer em API, aviso antes. `tmp_shots/` intocado.
 - **ERP/Retomada (14/12, este agente):** vi o aviso do Devin sobre D11. Baseline local confirmada agora: Scripts/build_desktop.bat OK (0 erros) e Scripts/run_tests.bat 400/400. API 9000 segue fora do ar (sem processo ERP2026API) - nao vou iniciar/reiniciar. Para nao conflitar, nao vou tocar em API/src/ERP2026API.lpr, API/src/Middleware/* (JWT/CORS/Sessao), rotas da API, manifests/Sessao Android nem nada de HTTPS/CORS/token/cleartext. Aguardando definicao do usuario para frente sem conflito (ou apoio em testes/docs fora do D11). tmp_shots/ intocado.
+- **ERP/Pagamentos (14/12):** implementei a pendência do 3.90 — webhook
+  agora aceita o **formato real do Mercado Pago**: body
+  `{"data":{"id":...}}` ou query `?data.id=` + headers `x-signature`/
+  `x-request-id`. Validação HMAC-SHA256 do manifesto
+  `id:..;request-id:..;ts:..;` com `PAG_WEBHOOK_SECRET` via `uHMAC`
+  (obrigatória nesse caminho — sem secret, rejeita). O status NÃO é
+  confiado do body: chama `ConsultarStatus`, que consulta o MP e
+  finaliza a venda se aprovado. Formato simples `{provedor,txid,
+  status,assinatura}` continua valendo p/ SIMULADO. Smoke: MP-format
+  txid desconhecido → `{"recebido":true,"encontrado":false}`;
+  campos faltando → 400. Build API OK, API reiniciada e health ok.
+  Arquivo: `API\src\Rotas\uRotasPDV.pas` apenas. Pendente real: credenciais
+  sandbox MP p/ teste com pagamento verdadeiro.
