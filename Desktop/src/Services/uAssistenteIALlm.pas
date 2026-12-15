@@ -79,7 +79,7 @@ function ClassificarPerguntaLLM(const AConfig: TIALLMConfig;
 implementation
 
 uses
-  StrUtils;
+  StrUtils, opensslsockets, openssl;
 
 function LerValorConfigIA(const AChave, AEnv: string): string;
 var
@@ -421,4 +421,17 @@ begin
   end;
 end;
 
+initialization
+{$IFDEF MSWINDOWS}
+  { O FPC 3.2.2 procura libssl-1_1.dll por padrao, mas o pacote do ERP
+    distribui OpenSSL 3 (libssl-3.dll/libcrypto-3.dll) ao lado do exe.
+    Apontar os nomes permite HTTPS (fphttpclient + opensslsockets) sem
+    depender de DLL extra instalada no Windows. }
+  if FileExists(ExtractFilePath(ParamStr(0)) + 'libssl-3.dll') and
+     FileExists(ExtractFilePath(ParamStr(0)) + 'libcrypto-3.dll') then
+  begin
+    DLLSSLName := 'libssl-3.dll';
+    DLLUtilName := 'libcrypto-3.dll';
+  end;
+{$ENDIF}
 end.
