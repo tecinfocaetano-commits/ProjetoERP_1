@@ -228,9 +228,10 @@ begin
 
     if AIntencao = 'ESTOQUE_BAIXO' then
     begin
-      Q.SQL.Text := 'SELECT FIRST 10 p.NOME, COALESCE(e.QUANTIDADE,0) AS QTD, COALESCE(p.ESTOQUE_MINIMO,0) AS MINIMO ' +
+      Q.SQL.Text := 'SELECT FIRST 10 p.DESCRICAO AS NOME, COALESCE(e.QUANTIDADE,0) AS QTD, COALESCE(p.ESTOQUE_MINIMO,0) AS MINIMO ' +
         'FROM PRODUTO p LEFT JOIN ESTOQUE e ON e.PRODUTO_ID = p.ID AND e.EMPRESA_ID = p.EMPRESA_ID ' +
         'WHERE p.EMPRESA_ID = :EMP AND COALESCE(p.ATIVO,''S'') = ''S'' ' +
+        'AND COALESCE(p.ESTOQUE_MINIMO,0) > 0 ' +
         'AND COALESCE(e.QUANTIDADE,0) <= COALESCE(p.ESTOQUE_MINIMO,0) ' +
         'ORDER BY COALESCE(e.QUANTIDADE,0) ASC';
       Q.ParamByName('EMP').AsLargeInt := EmpresaId;
@@ -260,11 +261,12 @@ begin
         Result := 'Informe o numero do mapa. Exemplo: "produtos do mapa 12".';
         Exit;
       end;
-      Q.SQL.Text := 'SELECT p.NOME, i.QUANTIDADE ' +
+      Q.SQL.Text := 'SELECT p.DESCRICAO AS NOME, i.QUANTIDADE ' +
         'FROM MAPA_PRODUCAO_ITEM i ' +
-        'JOIN PRODUTO p ON p.ID = i.PRODUTO_ID ' +
-        'WHERE i.MAPA_ID = :MAPA AND i.EMPRESA_ID = :EMP ' +
-        'ORDER BY p.NOME';
+        'JOIN MAPA_PRODUCAO m ON m.ID = i.MAPA_PRODUCAO_ID ' +
+        'JOIN PRODUTO p ON p.ID = i.PRODUTO_ID AND p.EMPRESA_ID = m.EMPRESA_ID ' +
+        'WHERE m.NUMERO = :MAPA AND m.EMPRESA_ID = :EMP ' +
+        'ORDER BY p.DESCRICAO';
       Q.ParamByName('MAPA').AsLargeInt := MapaId;
       Q.ParamByName('EMP').AsLargeInt := EmpresaId;
       Q.Open;

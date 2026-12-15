@@ -58,6 +58,22 @@ var
     LConfig.Gravar(AChave, AValorAnterior, 'restauro teste IA');
   end;
 
+  procedure TestarIntencaoLocal(const ANome, AFrase, AIntencao: string);
+  var
+    LR: TIAResposta;
+  begin
+    try
+      LR := LService.Responder('TESTE_IA', AFrase);
+      Testar(ANome,
+        (LR.Intencao = AIntencao) and (LR.Modo = IA_MODO_SIMULADO) and
+        (Trim(LR.Texto) <> '') and (Pos('Nao entendi', LR.Texto) = 0),
+        'intencao=' + LR.Intencao + ' modo=' + LR.Modo + ' texto=' + LR.Texto);
+    except
+      on E: Exception do
+        Testar(ANome, False, 'excecao: ' + E.Message);
+    end;
+  end;
+
 begin
   LConfig := TConfiguracaoService.Create;
   LService := nil;
@@ -147,6 +163,19 @@ begin
         (LResp.Intencao = 'VENDAS_HOJE') and (LResp.Modo = IA_MODO_SIMULADO) and
         (Trim(LResp.Texto) <> ''),
         'intencao=' + LResp.Intencao + ' modo=' + LResp.Modo);
+
+      // 8.1 Todas as intencoes whitelisted executam SQL valido no banco real
+      TestarIntencaoLocal('IA local: FATURAMENTO_MES executa consulta',
+        'faturamento do mes', 'FATURAMENTO_MES');
+      TestarIntencaoLocal('IA local: ORCAMENTOS_PENDENTES executa consulta',
+        'orcamentos pendentes', 'ORCAMENTOS_PENDENTES');
+      TestarIntencaoLocal('IA local: INADIMPLENTES executa consulta',
+        'contas a receber vencidas', 'INADIMPLENTES');
+      TestarIntencaoLocal('IA local: ESTOQUE_BAIXO executa consulta',
+        'estoque baixo', 'ESTOQUE_BAIXO');
+      TestarIntencaoLocal('IA local: MAPA_PRODUTOS executa consulta',
+        'produtos do mapa 1', 'MAPA_PRODUTOS');
+
       LService.Free;
       LService := nil;
 
