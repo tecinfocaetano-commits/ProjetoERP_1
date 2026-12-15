@@ -27,6 +27,18 @@ uses
   uRotasPDV,
   uRotasAssistente;
 
+function PortaAPI: Integer;
+var
+  LTexto: string;
+begin
+  Result := 9000;
+  LTexto := Trim(GetEnvironmentVariable('ERP_API_PORTA'));
+  if LTexto <> '' then
+    Result := StrToIntDef(LTexto, 9000);
+  if (Result < 1) or (Result > 65535) then
+    Result := 9000;
+end;
+
 function JsonTexto(const ATexto: string): string;
 begin
   Result := StringReplace(ATexto, '\', '\\', [rfReplaceAll]);
@@ -63,11 +75,13 @@ end;
 
 var
   LBanco: string;
+  LPorta: Integer;
 
 begin
   // Em producao, recusa subir com o segredo JWT padrao de desenvolvimento.
   try
     ValidarConfiguracaoJWT;
+    ValidarConfiguracaoCORS;
   except
     on E: Exception do
     begin
@@ -75,6 +89,8 @@ begin
       Halt(2);
     end;
   end;
+
+  LPorta := PortaAPI;
 
   // Middleware global
   THorse.Use(@MiddlewareCORS);
@@ -102,7 +118,7 @@ begin
   RegistrarRotasAssistente;
 
   WriteLn('=== ERP 2026 API REST ===');
-  WriteLn('Servidor iniciado na porta 9000');
+  WriteLn('Servidor iniciado na porta ', LPorta);
   WriteLn('Endpoints disponíveis:');
   WriteLn('  GET  /api/health');
   WriteLn('  POST /api/login');
@@ -133,5 +149,5 @@ begin
       WriteLn('ATENCAO - falha ao conectar no banco: ', E.Message);
   end;
 
-  THorse.Listen(9000);
+  THorse.Listen(LPorta);
 end.

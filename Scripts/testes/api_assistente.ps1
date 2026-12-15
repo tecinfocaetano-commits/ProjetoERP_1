@@ -49,4 +49,7 @@ $vazio = Chamada 'POST' '/api/assistente/perguntar' '{ "tela":"SMOKE", "pergunta
 if ($vazio.Status -ne 400) { throw "pergunta vazia deveria dar 400, veio $($vazio.Status)" }
 
 $cors = $ok.Headers['Access-Control-Allow-Origin']
-Write-Host "API-ASSISTENTE CONCLUIDO: intencao=$($json.intencao), modo=$($json.modo), confianca=$($json.confianca), CORS=$cors, 400 para pergunta vazia."
+if ([string]::IsNullOrWhiteSpace([string]$cors)) { throw 'CORS Access-Control-Allow-Origin ausente' }
+$vary = [string]$ok.Headers['Vary']
+if ($vary -notmatch 'Origin') { throw "Vary deveria conter Origin: $vary" }
+Write-Host "API-ASSISTENTE CONCLUIDO: intencao=$($json.intencao), modo=$($json.modo), confianca=$($json.confianca), CORS=$cors, Vary=$vary, 400 para pergunta vazia."
