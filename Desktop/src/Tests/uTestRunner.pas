@@ -36,6 +36,7 @@ uses
   uProducaoFluxoTest,
   uNFeTest,
   uNFSeTest,
+  uAssistenteIATest,
   uConexao,
   uSessao;
 
@@ -160,6 +161,10 @@ begin
 
     // Executar testes da NFS-e Nacional (22/11/2026)
     TNFSeTest.RunAllTests(LSuite);
+    WriteLn('');
+
+    // Executar testes do Assistente IA / provedor LLM opcional (15/12/2026)
+    TAssistenteIATest.RunAllTests(LSuite);
     WriteLn('');
 
     // Imprimir resultados finais

@@ -43,9 +43,10 @@ $json = $ok.Body | ConvertFrom-Json
 if ($json.intencao -ne 'VENDAS_HOJE') { throw "intencao inesperada: $($json.intencao)" }
 if ([string]::IsNullOrWhiteSpace($json.resposta)) { throw 'resposta vazia' }
 if ($null -eq $json.confianca) { throw 'confianca ausente' }
+if ($json.modo -ne 'SIMULADO') { throw "modo padrao deveria ser SIMULADO: $($json.modo)" }
 
 $vazio = Chamada 'POST' '/api/assistente/perguntar' '{ "tela":"SMOKE", "pergunta":"   " }' $token
 if ($vazio.Status -ne 400) { throw "pergunta vazia deveria dar 400, veio $($vazio.Status)" }
 
 $cors = $ok.Headers['Access-Control-Allow-Origin']
-Write-Host "API-ASSISTENTE CONCLUIDO: intencao=$($json.intencao), confianca=$($json.confianca), CORS=$cors, 400 para pergunta vazia."
+Write-Host "API-ASSISTENTE CONCLUIDO: intencao=$($json.intencao), modo=$($json.modo), confianca=$($json.confianca), CORS=$cors, 400 para pergunta vazia."

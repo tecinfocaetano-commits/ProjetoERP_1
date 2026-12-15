@@ -73,8 +73,9 @@ begin
     try
       LResp := LService.Responder(LTela, LPergunta);
       Res.ContentType('application/json; charset=UTF-8')
-        .Send(Format('{"intencao":"%s","confianca":%s,"resposta":"%s"}',
-          [JsonEscape(LResp.Intencao), FloatJSON(LResp.Confianca), JsonEscape(LResp.Texto)]))
+        .Send(Format('{"intencao":"%s","confianca":%s,"resposta":"%s","modo":"%s"}',
+          [JsonEscape(LResp.Intencao), FloatJSON(LResp.Confianca),
+           JsonEscape(LResp.Texto), JsonEscape(LResp.Modo)]))
         .Status(THTTPStatus.OK);
     except
       on E: Exception do

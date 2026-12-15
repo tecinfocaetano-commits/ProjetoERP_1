@@ -76,6 +76,9 @@ public class BipagemActivity extends AppCompatActivity {
             return;
         }
 
+        // Icone IA flutuante (arrastavel; posicao salva por tela).
+        AssistenteFlutuante.instalar(this, "BIPE");
+
         editCodigo = findViewById(R.id.editCodigoBarras);
         txtResultado = findViewById(R.id.txtResultado);
         txtOperador = findViewById(R.id.txtOperador);

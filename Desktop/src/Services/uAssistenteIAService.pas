@@ -11,7 +11,7 @@ unit uAssistenteIAService;
 interface
 
 uses
-  Classes, SysUtils, SQLDB, StrUtils, Math, uConexao, uSessao;
+  Classes, SysUtils, SQLDB, StrUtils, Math, uConexao, uSessao, uAssistenteIALlm;
 
 type
   TIAResposta = record
@@ -19,6 +19,7 @@ type
     Intencao: string;
     Confianca: Double;
     Texto: string;
+    Modo: string; // SIMULADO (local) ou LLM (classificado pelo provedor externo)
   end;
 
   TIAUIPref = record
@@ -469,11 +470,15 @@ var
   Tela: string;
   P, FraseNova, ChaveNova, IntencaoNova: string;
   PPos: Integer;
+  LConfigLLM: TIALLMConfig;
+  LClassLLM: TIALLMClassificacao;
+  LUsouLLM: Boolean;
 begin
   Result.InteracaoId := 0;
   Result.Intencao := 'DESCONHECIDA';
   Result.Confianca := 0;
   Result.Texto := '';
+  Result.Modo := IA_MODO_SIMULADO;
   MelhorIntencao := 'AJUDA';
   MelhorChave := 'AJUDA';
   MelhorScore := 0;
@@ -555,7 +560,21 @@ begin
     Q.Free;
   end;
 
-  if MelhorScore < 0.12 then
+  LUsouLLM := False;
+  LConfigLLM := CarregarConfigLLM;
+  if LLMAtivo(LConfigLLM) then
+  begin
+    LClassLLM := ClassificarPerguntaLLM(LConfigLLM, APergunta);
+    if LClassLLM.UsouLLM then
+    begin
+      LUsouLLM := True;
+      MelhorIntencao := LClassLLM.Intencao;
+      MelhorChave := LClassLLM.Intencao;
+      MelhorScore := LClassLLM.Confianca;
+    end;
+  end;
+
+  if (not LUsouLLM) and (MelhorScore < 0.12) then
   begin
     MelhorIntencao := 'AJUDA';
     MelhorChave := 'AJUDA';
@@ -565,6 +584,8 @@ begin
   Result.Intencao := MelhorIntencao;
   Result.Confianca := MelhorScore;
   Result.Texto := ExecutarIntencao(MelhorChave, APergunta);
+  if LUsouLLM then
+    Result.Modo := IA_MODO_LLM;
   Result.InteracaoId := RegistrarInteracao(Tela, APergunta, Result.Intencao, Result.Confianca, Result.Texto);
 end;
 

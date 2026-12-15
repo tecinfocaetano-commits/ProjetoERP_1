@@ -416,6 +416,10 @@
         <Filename Value="src/Services/uAssistenteIAService.pas"/>
         <IsPartOfProject Value="True"/>
       </Unit>
+      <Unit>
+        <Filename Value="src/Services/uAssistenteIALlm.pas"/>
+        <IsPartOfProject Value="True"/>
+      </Unit>
 
       <Unit>
         <Filename Value="src/Views/uFrmCopiloto.pas"/>

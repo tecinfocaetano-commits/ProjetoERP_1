@@ -1,4 +1,4 @@
-# CHECKPOINT - último ponto de parada (14/12/2026)
+# CHECKPOINT - último ponto de parada (15/12/2026)
 
 > Documento de retomada. **Leia só este arquivo para continuar.**
 > O log vivo (decisões + backlog + executado) fica em
@@ -15,9 +15,10 @@
    este texto pode estar um passo atrás.
 3. Ler "Estado atual" abaixo e abrir os arquivos citados.
 4. `Scripts\build_desktop.bat` (deve linkar) e `Scripts\run_tests.bat`
-   (deve dar **400/400**). Ruído conhecido: `InitializeFppkg failed`.
+   (deve dar **410/410**). Ruído conhecido: `InitializeFppkg failed`.
    Para o Android: `Scripts\run_tests_android.bat` (**9/9**, cobre `:app`,
-   `:bipe` e `:pdv`) e `Scripts\build_pdv.bat` (APK do PDV).
+   `:bipe` e `:pdv`), `Scripts\build_pdv.bat` (APK do PDV) e
+   `Scripts\build_bipe.bat` (APK do Bipe).
 4.1. Para validar o XML da NF-e **sem SEFAZ**:
    `powershell -ExecutionPolicy Bypass -File Scripts\gerar_certificado_teste.ps1`
    (uma vez, gera `C:\certificados\teste.pfx`) e `Scripts\validar_nfe.bat 1003`
@@ -34,34 +35,65 @@ Firebird: **31 chars** por identificador e `DEFAULT` **antes** de `NOT NULL`;
 
 ---
 
-## PONTO DE PARADA — save para retomada (14/12/2026)
+## PONTO DE PARADA — save para retomada (15/12/2026)
 
-- **ESTADO ATUAL (14/12/2026, fim do dia): HEAD = c347ee9** (`origin/master`)
-  sincronizado. Arvore limpa: so `tmp_shots/` untracked (nunca commitar).
+- **ESTADO ATUAL (15/12/2026): HEAD = commit deste bloco** (pai `3981b11`,
+  ver `git log -1`), sincronizado com `origin/master`. Arvore limpa: so
+  `tmp_shots/` untracked (nunca commitar).
 - Antes de qualquer edicao, **ler o canal** `Documentacao\COMUNICACAO_AGENTES.md`
   e avisar antes de mexer em arquivo compartilhado ou reiniciar a API.
-- API 9000 no ar (PID **16456**), `/api/health` ok/banco=ok (pool 8).
+- API 9000 no ar (PID **11544**), `/api/health` ok/banco=ok (pool 8).
   **Nao parar/recompilar/reiniciar sem aviso previo no canal.**
 - Baseline ao voltar: `Scripts\build_desktop.bat` **0/0**,
-  `Scripts\run_tests.bat` **400/400**, `Scripts\run_tests_android.bat`
-  **BUILD SUCCESSFUL**, `Scripts\testes\api_todos.ps1` **7/7 OK**
-  (inclui `api_assistente.ps1`), `schema_roundtrip.ps1`/`banco_fresco.ps1` OK
-  (55 tabelas/54 generators).
-- Assistente IA MVP (local/simulado, sem token externo): endpoint
-  `POST /api/assistente/perguntar` (JWT/sessao, JSON decimal ponto, CORS por
-  `ERP_CORS_ORIGEM`); migration 025 aplicada em `Banco\DADOS.FDB`; desktop com
-  widget IA flutuante automatico em todas as telas (posicao em `IA_UI_PREF`),
-  feedback util/nao util, comando `ensinar: frase = INTENCAO` e tela
-  `uFrmIAConhecimento` (Copiloto > Base de Conhecimento); Android (app + PDV)
-  com icone IA flutuante/arrastavel (posicao em SharedPreferences).
-- Pendente imediato (amanha): provedor LLM externo **opcional por config**
-  (manter SIMULADO como default); avaliar icone tambem no app Bipe; D11
-  producao (HTTPS, `ERP_CORS_ORIGEM` real, remover cleartext por build).
+  `Scripts\run_tests.bat` **410/410**, `Scripts\run_tests_android.bat`
+  **BUILD SUCCESSFUL**, `Scripts\build_bipe.bat` **BUILD SUCCESSFUL**,
+  `Scripts\testes\api_todos.ps1` **7/7 OK** (inclui `api_assistente.ps1`).
+  `schema_roundtrip.ps1`/`banco_fresco.ps1` nao foram reexecutados neste
+  bloco (sem mudanca de schema); ultimo OK: 55 tabelas/54 generators.
+- Assistente IA: modo **SIMULADO/local e o padrao**; provedor **LLM externo
+  OPCIONAL** por config (`uAssistenteIALlm`, endpoint OpenAI-compativel;
+  `IA_MODO=LLM` + `IA_LLM_URL` + `IA_LLM_MODELO` + opcional `IA_LLM_CHAVE`
+  em `CONFIGURACAO` ou env `ERP_IA_*`; chave nunca commitada/logada). O LLM
+  so classifica intencao da whitelist; falha cai no matching local. Resposta
+  de `POST /api/assistente/perguntar` ganhou `"modo":"SIMULADO"|"LLM"`.
+  Icone IA flutuante presente no desktop, app Android, PDV e agora tambem no
+  Bipe (`BipagemActivity` tela `BIPE`, `HistoricoActivity` `BIPE_HISTORICO`).
+- Testes: `uAssistenteIATest` (10 testes) cobre parsing/whitelist/chave fora
+  do corpo/default SIMULADO/fallback local. Mock local OpenAI-compativel
+  validou o caminho ponta a ponta na API (intencao=INADIMPLENTES modo=LLM).
+- Pendente imediato: D11 producao (HTTPS, `ERP_CORS_ORIGEM` real, remover
+  cleartext por build); testar provedor LLM real quando o usuario fornecer
+  a chave (nunca commitar); homologacao NFS-e/MP seguem bloqueadas.
 - Bloqueios externos: credenciais sandbox MP + `PAG_WEBHOOK_SECRET` (nunca
   commitar), homologacao NFS-e real (CNPJ/IE/e-CNPJ/prefeitura/CSC), bats admin
   Firebird, teste do pacote `Deploy\ERP2026_Cliente.zip` em maquina limpa.
 
 ---
+
+## Atualizacao 15/12/2026 (LLM externo opcional + icone IA no Bipe)
+
+- **Bipe:** `AssistenteFlutuante.java` no pacote `erp2026_bipe`, instalado em
+  `BipagemActivity` (tela BIPE) e `HistoricoActivity` (BIPE_HISTORICO); login
+  sem icone; posicao por tela em SharedPreferences; chama
+  `POST /api/assistente/perguntar`. `build_bipe.bat` BUILD SUCCESSFUL;
+  `run_tests_android.bat` BUILD SUCCESSFUL.
+- **LLM externo opcional:** `Desktop\src\Services\uAssistenteIALlm.pas`
+  (OpenAI-compativel/chat completions; fphttpclient; timeout 500..30000ms;
+  default `IA_MODO=SIMULADO`). Config por `CONFIGURACAO` ou env `ERP_IA_*`
+  (env tem precedencia). Apenas classifica a pergunta em intencao
+  whitelisted; SQL continua no `ExecutarIntencao` filtrado por `EMPRESA_ID`;
+  falha/timeout/resposta invalida/fora da whitelist -> fallback local
+  (`modo=SIMULADO`). Chave somente no header `Authorization`; corpo/erros/logs
+  nao expoem a chave.
+- **API:** `uRotasAssistente.pas` devolve `modo`; smoke valida
+  `modo=SIMULADO`. API 9000 reiniciada com aviso previo no canal (PID 11544);
+  `api_todos.ps1` 7/7 OK.
+- **Validacao:** build desktop 0/0; suite 410/410 (novo
+  `uAssistenteIATest.pas`); teste E2E com mock local OpenAI-compativel
+  (sem token externo): API enviou Authorization/modelo corretos, retornou
+  INADIMPLENTES/LLM e, apos limpar config, voltou a SIMULADO.
+- **Docs:** `CONFIGURACAO_AMBIENTE.md` (secao Assistente de IA opcional),
+  `PLANO_E_LOG.md` 3.100 e `COMUNICACAO_AGENTES.md`.
 
 ---
 

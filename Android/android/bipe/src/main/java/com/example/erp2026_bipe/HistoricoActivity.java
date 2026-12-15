@@ -35,6 +35,9 @@ public class HistoricoActivity extends AppCompatActivity {
             return;
         }
 
+        // Icone IA flutuante (arrastavel; posicao salva por tela).
+        AssistenteFlutuante.instalar(this, "BIPE_HISTORICO");
+
         txtStatus = findViewById(R.id.txtStatusHistorico);
         lista = findViewById(R.id.listaHistoricoServidor);
         adaptador = new ArrayAdapter<>(this,
