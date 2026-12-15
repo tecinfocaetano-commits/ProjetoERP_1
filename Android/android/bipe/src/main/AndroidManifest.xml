@@ -11,7 +11,7 @@
         android:label="ERP 2026 Bipe"
         android:theme="@style/Theme.Erp2026Bipe"
         android:windowSoftInputMode="adjustResize"
-        android:usesCleartextTraffic="true">
+        android:usesCleartextTraffic="${usesCleartextTraffic}">
 
         <activity
             android:name=".LoginActivity"

@@ -7,7 +7,7 @@
         android:label="ERP 2026"
         android:theme="@style/Theme.Erp2026"
         android:windowSoftInputMode="adjustResize"
-        android:usesCleartextTraffic="true">
+        android:usesCleartextTraffic="${usesCleartextTraffic}">
         
         <activity
             android:name=".MainActivity"

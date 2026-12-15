@@ -12,11 +12,17 @@ android {
         targetSdk 34
         versionCode 1
         versionName "1.0"
+        // D11: debug aceita HTTP na rede local (emulador/LAN); release exige HTTPS.
+        manifestPlaceholders = [usesCleartextTraffic: "true"]
     }
 
     buildTypes {
+        debug {
+            manifestPlaceholders = [usesCleartextTraffic: "true"]
+        }
         release {
             minifyEnabled false
+            manifestPlaceholders = [usesCleartextTraffic: "false"]
             proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
         }
     }

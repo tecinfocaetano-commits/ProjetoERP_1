@@ -10,7 +10,7 @@
         android:label="ERP 2026 PDV"
         android:theme="@style/Theme.Erp2026Pdv"
         android:windowSoftInputMode="adjustResize"
-        android:usesCleartextTraffic="true">
+        android:usesCleartextTraffic="${usesCleartextTraffic}">
 
         <activity
             android:name=".LoginActivity"
