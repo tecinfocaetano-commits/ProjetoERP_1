@@ -63,6 +63,12 @@ public class DashboardActivity extends BaseActivity {
         textViewUltimasVendas = findViewById(R.id.textViewUltimasVendas);
         textViewStatusResumo = findViewById(R.id.textViewStatusResumo);
 
+        findViewById(R.id.cardFaturamento).setOnClickListener(
+                v -> abrir(FinanceiroActivity.class));
+        findViewById(R.id.cardAReceber).setOnClickListener(
+                v -> abrir(FinanceiroActivity.class));
+        findViewById(R.id.cardAPagar).setOnClickListener(
+                v -> abrir(FinanceiroActivity.class));
         findViewById(R.id.cardOrcamentos).setOnClickListener(
                 v -> abrir(OrcamentosActivity.class));
         findViewById(R.id.cardClientes).setOnClickListener(
@@ -107,6 +113,10 @@ public class DashboardActivity extends BaseActivity {
         }
         if (id == R.id.action_sincronizar) {
             abrir(SincronizacaoActivity.class);
+            return true;
+        }
+        if (id == R.id.action_consultar_clientes) {
+            abrir(ConsultarClientesActivity.class);
             return true;
         }
         if (id == R.id.action_configuracao) {

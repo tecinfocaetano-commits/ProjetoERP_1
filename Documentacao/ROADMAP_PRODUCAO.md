@@ -50,7 +50,7 @@ polimento/dívida.
 | F3 | M | Vendas, estoque e financeiro somente leitura; sem baixa de título nem movimento de estoque. | `VendasActivity`, `EstoqueActivity`, `FinanceiroActivity` |
 | F2 | M | Sem espelho de caixa, PDV, produção e notas fiscais na API. | `API\src\Rotas\*` |
 | F9 | M | **CONCLUÍDO (marco 3.78):** outbox com status/backoff/dead-letter, tela de diagnóstico e botões "Tentar novamente"/"Limpar falhas"; 4xx vai direto para dead-letter. | `BancoLocal.java`, `Sincronizacao.java`, `SincronizacaoActivity.java` |
-| F8 | B | Tela órfã `ConsultarClientesActivity` e card de faturamento inerte. | `AndroidManifest.xml`, `DashboardActivity` |
+| F8 | B | **CONCLUÍDO (marco 3.102):** `ConsultarClientesActivity` deixou de ser órfã (item "Consulta de clientes (online)" no menu do Dashboard); `cardFaturamento`, `cardAReceber` e `cardAPagar` agora abrem o `FinanceiroActivity`; 3 testes Robolectric em `DashboardActivityTest`. | `AndroidManifest.xml`, `DashboardActivity`, `menu_dashboard.xml`, `activity_dashboard.xml` |
 
 ## 5. Banco e operação
 
@@ -83,8 +83,8 @@ polimento/dívida.
 3. **D3 + F4 + D9 + D4 + D5 + F5** — API com Services e auditoria concluída (D3 no 3.70; F4+D9 no 3.72; D4 no 3.74; D5+F5 no 3.76).
 4. **D7 + D8** — banco novo confiável a partir do repositório (concluído no 3.77).
 5. **F6 + F9 + F1 + bipe + preferência de homologação** — paginação no 3.77; F9 no 3.78; F1 no 3.79; app `:bipe` fechado e testado no 3.80; interruptor único de NF-e/NFC-e e PDV em homologação no 3.81. `:bipe` agora entra na bateria padrão.
-6. **D10 (concluído 3.83), app `:pdv` (3.82, outro agente), D11 (concluído 3.101), F3/F2/F8 (Android), F5/F6/F9 + F4/F13 + F7 (relatórios)/F15** — HTTPS/CORS/token, ciclo de vida de pedidos, cadastros estruturantes, relatórios, deploy e backup pela aplicação.
-7. **F8, F10, F11, F12, F14, T5** — completudes e dívida (D11 fechado no 3.101).
+6. **D10 (concluído 3.83), app `:pdv` (3.82, outro agente), D11 (concluído 3.101), F3/F2/F8 (Android - F8 concluído 3.102), F5/F6/F9 + F4/F13 + F7 (relatórios)/F15** — HTTPS/CORS/token, ciclo de vida de pedidos, cadastros estruturantes, relatórios, deploy e backup pela aplicação.
+7. **F8 (desktop), F10, F11, F12, F14, T5** — completudes e dívida (D11 fechado no 3.101; F8 Android no 3.102).
 8. **D13 — CONCLUÍDO (3.86)** — estabilidade da API (pool/health), pedido
    explícito do usuário. **F16/F17** — NFS-e e nota de entrada de serviços:
    apenas plano registrado no `PROMPT_TESTES_FISCAIS_GRATUITOS.md`, aguardando

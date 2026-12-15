@@ -16,9 +16,9 @@
 3. Ler "Estado atual" abaixo e abrir os arquivos citados.
 4. `Scripts\build_desktop.bat` (deve linkar) e `Scripts\run_tests.bat`
    (deve dar **415/415**). Ruído conhecido: `InitializeFppkg failed`.
-   Para o Android: `Scripts\run_tests_android.bat` (**9/9**, cobre `:app`,
-   `:bipe` e `:pdv`), `Scripts\build_pdv.bat` (APK do PDV) e
-   `Scripts\build_bipe.bat` (APK do Bipe).
+   Para o Android: `Scripts\run_tests_android.bat` (**12/12** no `:app`,
+   `:bipe`/`:pdv` sem testes JVM; cobre `:app`, `:bipe` e `:pdv`),
+   `Scripts\build_pdv.bat` (APK do PDV) e `Scripts\build_bipe.bat` (APK do Bipe).
 4.1. Para validar o XML da NF-e **sem SEFAZ**:
    `powershell -ExecutionPolicy Bypass -File Scripts\gerar_certificado_teste.ps1`
    (uma vez, gera `C:\certificados\teste.pfx`) e `Scripts\validar_nfe.bat 1003`
@@ -77,12 +77,34 @@ Firebird: **31 chars** por identificador e `DEFAULT` **antes** de `NOT NULL`;
   gratuito ficou instavel no provedor e caiu corretamente em SIMULADO; config
   temporaria limpa e API de volta em `modo=SIMULADO` (nenhuma config externa
   ativa no banco).
+- **F8 Android CONCLUIDO (marco 3.102):** `ConsultarClientesActivity`
+  acessivel pelo menu do Dashboard ("Consulta de clientes (online)");
+  `cardFaturamento`/`cardAReceber`/`cardAPagar` abrem o `FinanceiroActivity`;
+  3 testes novos `DashboardActivityTest` (Android 12/12 no `:app`).
 - Proximo: operacao/HTTPS real (proxy reverso na frente da API) e itens
-  restantes do roadmap (F8, F10, F15 etc.); provedor LLM externo pago segue
-  opcional quando o usuario fornecer chave (nunca commitar).
+  restantes do roadmap (F8 desktop, F10, F15 etc.); provedor LLM externo pago
+  segue opcional quando o usuario fornecer chave (nunca commitar).
 - Bloqueios externos: credenciais sandbox MP + `PAG_WEBHOOK_SECRET` (nunca
   commitar), homologacao NFS-e real (CNPJ/IE/e-CNPJ/prefeitura/CSC), bats admin
   Firebird, teste do pacote `Deploy\ERP2026_Cliente.zip` em maquina limpa.
+
+---
+
+## Atualizacao 15/12/2026 (F8 Android: dashboard navegavel + consulta de clientes)
+
+- **F8 Android (marco 3.102):** `DashboardActivity` agora abre
+  `FinanceiroActivity` ao tocar no card de faturamento (e nos cards A receber
+  e A pagar, que ganharam ids `cardAReceber`/`cardAPagar` e ripple);
+  `ConsultarClientesActivity` deixou de ser orfa e virou o item de menu
+  "Consulta de clientes (online)" (`action_consultar_clientes`).
+- **Testes:** novo `DashboardActivityTest` (Robolectric, 3 casos: card
+  faturamento -> Financeiro, cards A receber/A pagar -> Financeiro, item de
+  menu -> ConsultarClientesActivity). `Scripts\run_tests_android.bat`
+  BUILD SUCCESSFUL (app 12/12, 0 falhas); `Scripts\build_android.bat` OK.
+- **Escopo:** so app Android (`DashboardActivity.java`, `menu_dashboard.xml`,
+  `activity_dashboard.xml` e o teste novo); sem mudanca de API/banco/desktop.
+- **Docs:** `ROADMAP_PRODUCAO.md` (F8 Android concluido), `PLANO_E_LOG.md`
+  3.102 e `COMUNICACAO_AGENTES.md`.
 
 ---
 
