@@ -28,11 +28,26 @@ o caminho absoluto de uma máquina específica.
 | `ERP_AMBIENTE` | vazio | `producao` ou `production` ativa as travas de produção. |
 | `ERP_PRODUCAO` | vazio | `1` é equivalente a `ERP_AMBIENTE=producao`. |
 | `ERP_API_POOL` | `8` | Conexões simultâneas com o Firebird, limitada a 2..64. |
+| `ERP_API_PORTA` | `9000` | Porta HTTP da API (1..65535). Útil para subir uma instância temporária de teste sem derrubar a 9000. |
+| `ERP_CORS_ORIGEM` | vazio | Origem única, lista separada por vírgula (ex.: `https://app.empresa.com.br,https://pdv.empresa.com.br`) ou `*` (libera qualquer origem em desenvolvimento). |
 
 Com `ERP_AMBIENTE=producao` (ou `ERP_PRODUCAO=1`) e sem
 `ERP_JWT_SECRET` forte, a API **não inicia**: imprime o erro e sai com
 código 2. Em desenvolvimento, sem a variável, ela sobe com o segredo
 padrão e imprime um aviso no `stderr`.
+
+### CORS (D11)
+
+- `ERP_CORS_ORIGEM=*` ou vazio em desenvolvimento: libera qualquer origem
+  (comportamento de desenvolvimento, mantém os apps e testes locais).
+- `ERP_CORS_ORIGEM` com lista: só devolve `Access-Control-Allow-Origin`
+  quando o `Origin` da requisição está na lista; envia `Vary: Origin` e
+  `Access-Control-Allow-Credentials: true`. Origem fora da lista não recebe
+  os headers de CORS. Preflight `OPTIONS` de origem permitida responde `204`.
+- Em produção (`ERP_AMBIENTE=producao`/`ERP_PRODUCAO=1`) com
+  `ERP_CORS_ORIGEM` vazio: **CORS fica fechado** (nenhum
+  `Access-Control-Allow-Origin` é emitido) e a API imprime um aviso no
+  `stderr`. Configure a lista de origens permitidas no servidor.
 
 ## Emissão fiscal (Desktop)
 
@@ -105,8 +120,10 @@ Como funciona (seguro por desenho):
   whitelist) faz o assistente cair automaticamente no matching local
   (`modo` da resposta volta a `SIMULADO`), sem quebrar a tela.
 - Chamadas HTTPS usam OpenSSL (`libssl-3.dll`/`libcrypto-3.dll` presentes em
-  `API\bin` e `Desktop\bin`). Para servidor local (ex.: Ollama) pode-se usar
-  `http://127.0.0.1:.../v1/chat/completions` sem chave.
+  `API\bin` e `Desktop\bin`); a unit aponta automaticamente esses nomes
+  quando as DLLs estão ao lado do executável. Para servidor local (ex.:
+  Ollama) pode-se usar `http://127.0.0.1:.../v1/chat/completions` sem chave.
+  `IA_LLM_CHAVE` é opcional para servidores locais/gratuitos sem autenticação.
 
 Exemplo (provedor externo OpenAI-compatível; nunca commitar a chave):
 
@@ -129,6 +146,44 @@ setx ERP_IA_LLM_CHAVE "sua-chave-aqui"
 
 Sem essas chaves (ou apagando `IA_MODO`) o assistente continua 100% local/simulado.
 
+### Exemplos gratuitos/locais (sem token)
+
+Ollama na própria máquina (validado ponta a ponta com `llama3.2:3b`; o
+modelo só classifica a intenção, os dados continuam no ERP):
+
+```sql
+INSERT INTO CONFIGURACAO (EMPRESA_ID, CHAVE, VALOR, DESCRICAO)
+VALUES (1, 'IA_MODO', 'LLM', 'Assistente IA: LLM local'),
+       (1, 'IA_LLM_URL', 'http://127.0.0.1:11434/v1/chat/completions', 'Ollama local'),
+       (1, 'IA_LLM_MODELO', 'llama3.2:3b', 'Modelo local'),
+       (1, 'IA_LLM_TIMEOUT_MS', '30000', 'Timeout (ms)');
+```
+
+Endpoint público gratuito compatível com OpenAI (sem chave; sujeito a
+limite de uso/instabilidade do provedor — se falhar, o assistente cai no
+modo local):
+
+```sql
+INSERT INTO CONFIGURACAO (EMPRESA_ID, CHAVE, VALOR, DESCRICAO)
+VALUES (1, 'IA_MODO', 'LLM', 'Assistente IA: provedor gratuito'),
+       (1, 'IA_LLM_URL', 'https://text.pollinations.ai/openai', 'Endpoint gratuito'),
+       (1, 'IA_LLM_MODELO', 'openai', 'Modelo/alias'),
+       (1, 'IA_LLM_TIMEOUT_MS', '30000', 'Timeout (ms)');
+```
+
+Apague as chaves (ou use `IA_MODO=SIMULADO`) para voltar ao modo local.
+
+## Android: debug x release (D11)
+
+Os três apps (`app`, `bipe`, `pdv`) usam o placeholder
+`usesCleartextTraffic` no `AndroidManifest.xml`:
+
+- **Debug:** `usesCleartextTraffic="true"` — mantém HTTP na rede local
+  (`http://10.0.2.2:9000`, IPs da LAN) para desenvolvimento e testes.
+- **Release:** `usesCleartextTraffic="false"` — o Android bloqueia HTTP
+  sem TLS; o servidor precisa ser acessado por **HTTPS** (proxy reverso na
+  frente da API).
+
 ## Exemplo de produção (Windows)
 
 Em um prompt de administrador, uma vez por máquina:
@@ -141,10 +196,13 @@ setx ERP_DB_USER ERP_APP
 setx ERP_DB_PASSWORD "senha-forte-do-banco"
 setx ERP_DB_PORT 3050
 setx ERP_JWT_SECRET "uma-chave-aleatoria-com-32-caracteres-ou-mais"
+setx ERP_CORS_ORIGEM "https://app.empresa.com.br,https://pdv.empresa.com.br"
+setx ERP_API_PORTA 9000
 ```
 
 Abra um prompt novo depois do `setx` (ele não altera o ambiente atual) e
-inicie `API\bin\ERP2026API.exe`.
+inicie `API\bin\ERP2026API.exe`. Em produção o APK release só conecta por
+HTTPS; publique a API atrás de um proxy reverso (IIS, nginx ou similar).
 
 Para uma sessão apenas, use `set` em vez de `setx`.
 
@@ -155,4 +213,6 @@ Para uma sessão apenas, use `set` em vez de `setx`.
 - O segredo JWT é a chave de todos os tokens: trocá-lo invalida as sessões
   ativas dos aplicativos Android.
 - A API continua usando HTTP simples; para publicar fora da rede local,
-  coloque-a atrás de um proxy HTTPS (IIS, nginx ou similar).
+  coloque-a atrás de um proxy HTTPS (IIS, nginx ou similar). Os builds
+  **release** do Android exigem HTTPS (cleartext bloqueado); os builds
+  **debug** continuam aceitando HTTP local.

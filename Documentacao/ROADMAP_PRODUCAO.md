@@ -40,7 +40,7 @@ polimento/dívida.
 | F6 | M | **CONCLUÍDO (marco 3.77):** paginação opcional com `total`/`total_paginas` em vendas e financeiro; sem parâmetros o array de até 100 é mantido. | `uPaginacao.pas`, rotas de vendas/financeiro |
 | D10 | M | **CONCLUÍDO (marco 3.83):** `.github\workflows\bateria.yml` (self-hosted) e `Scripts\testes\api_todos.ps1` com os 6 smokes e checagem de `/api/health`. | repositório |
 | D13 | A | **CONCLUÍDO (marco 3.86):** instabilidade da API eliminada — pool devolve a conexão viva (não destrói a `TIBConnection` por request), ping real ao retirar a vaga, renovação do socket e `/api/health` com 503 quando o banco falha. 60/60 logins concorrentes, 0 exceções. | `uConexao.pas`, `ERP2026API.lpr` |
-| D11 | B | App: `usesCleartextTraffic`, token sem checar `exp`, CORS `*`. | `AndroidManifest.xml`, `Sessao.java`, `uMiddlewareCORS.pas` |
+| D11 | B | **CONCLUÍDO (marco 3.101):** token valida `exp` localmente nos 3 apps; `usesCleartextTraffic` só em debug (`true`) e bloqueado em release (`false`, exige HTTPS); CORS por origem via `ERP_CORS_ORIGEM` (lista ou fechado em produção sem a env); `ERP_API_PORTA`; documentação de HTTPS/proxy e do teste `api_cors.ps1`. | `AndroidManifest.xml`, `build.gradle`, `Sessao.java`, `uMiddlewareCORS.pas`, `ERP2026API.lpr` |
 | F10 | B | `DELETE /api/clientes` físico (a auditoria `PESSOA/D` já foi fechada em 3.74; falta decidir exclusão lógica). | `uRotasClientes.pas` |
 
 ## 4. Android
@@ -83,8 +83,8 @@ polimento/dívida.
 3. **D3 + F4 + D9 + D4 + D5 + F5** — API com Services e auditoria concluída (D3 no 3.70; F4+D9 no 3.72; D4 no 3.74; D5+F5 no 3.76).
 4. **D7 + D8** — banco novo confiável a partir do repositório (concluído no 3.77).
 5. **F6 + F9 + F1 + bipe + preferência de homologação** — paginação no 3.77; F9 no 3.78; F1 no 3.79; app `:bipe` fechado e testado no 3.80; interruptor único de NF-e/NFC-e e PDV em homologação no 3.81. `:bipe` agora entra na bateria padrão.
-6. **D10 (concluído 3.83), app `:pdv` (3.82, outro agente), D11, F3/F2/F8 (Android), F5/F6/F9 + F4/F13 + F7 (relatórios)/F15** — HTTPS/CORS/token, ciclo de vida de pedidos, cadastros estruturantes, relatórios, deploy e backup pela aplicação.
-7. **F8, F10, F11, F12, F14, T5, D11** — completudes e dívida.
+6. **D10 (concluído 3.83), app `:pdv` (3.82, outro agente), D11 (concluído 3.101), F3/F2/F8 (Android), F5/F6/F9 + F4/F13 + F7 (relatórios)/F15** — HTTPS/CORS/token, ciclo de vida de pedidos, cadastros estruturantes, relatórios, deploy e backup pela aplicação.
+7. **F8, F10, F11, F12, F14, T5** — completudes e dívida (D11 fechado no 3.101).
 8. **D13 — CONCLUÍDO (3.86)** — estabilidade da API (pool/health), pedido
    explícito do usuário. **F16/F17** — NFS-e e nota de entrada de serviços:
    apenas plano registrado no `PROMPT_TESTES_FISCAIS_GRATUITOS.md`, aguardando

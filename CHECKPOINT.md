@@ -15,7 +15,7 @@
    este texto pode estar um passo atrás.
 3. Ler "Estado atual" abaixo e abrir os arquivos citados.
 4. `Scripts\build_desktop.bat` (deve linkar) e `Scripts\run_tests.bat`
-   (deve dar **410/410**). Ruído conhecido: `InitializeFppkg failed`.
+   (deve dar **415/415**). Ruído conhecido: `InitializeFppkg failed`.
    Para o Android: `Scripts\run_tests_android.bat` (**9/9**, cobre `:app`,
    `:bipe` e `:pdv`), `Scripts\build_pdv.bat` (APK do PDV) e
    `Scripts\build_bipe.bat` (APK do Bipe).
@@ -35,38 +35,82 @@ Firebird: **31 chars** por identificador e `DEFAULT` **antes** de `NOT NULL`;
 
 ---
 
-## PONTO DE PARADA — save para retomada (15/12/2026)
+## PONTO DE PARADA — save para retomada (15/12/2026, fim do bloco D11 + LLM)
 
-- **ESTADO ATUAL (15/12/2026): HEAD = commit deste bloco** (pai `3981b11`,
-  ver `git log -1`), sincronizado com `origin/master`. Arvore limpa: so
-  `tmp_shots/` untracked (nunca commitar).
+- **ESTADO ATUAL (15/12/2026): HEAD = commit deste bloco** (ver `git log -1`),
+  sincronizado com `origin/master`. Arvore limpa: so `tmp_shots/` untracked
+  (nunca commitar).
 - Antes de qualquer edicao, **ler o canal** `Documentacao\COMUNICACAO_AGENTES.md`
   e avisar antes de mexer em arquivo compartilhado ou reiniciar a API.
-- API 9000 no ar (PID **11544**), `/api/health` ok/banco=ok (pool 8).
+- API 9000 no ar (PID **7616**), `/api/health` ok/banco=ok (pool 8).
   **Nao parar/recompilar/reiniciar sem aviso previo no canal.**
+- Ollama local em `127.0.0.1:11434` (opcional para testes de LLM gratuito;
+  modelos `llama3.2:3b` e `nomic-embed-text:latest`).
 - Baseline ao voltar: `Scripts\build_desktop.bat` **0/0**,
-  `Scripts\run_tests.bat` **410/410**, `Scripts\run_tests_android.bat`
+  `Scripts\run_tests.bat` **415/415**, `Scripts\run_tests_android.bat`
   **BUILD SUCCESSFUL**, `Scripts\build_bipe.bat` **BUILD SUCCESSFUL**,
-  `Scripts\testes\api_todos.ps1` **7/7 OK** (inclui `api_assistente.ps1`).
-  `schema_roundtrip.ps1`/`banco_fresco.ps1` nao foram reexecutados neste
-  bloco (sem mudanca de schema); ultimo OK: 55 tabelas/54 generators.
+  `Scripts\testes\api_todos.ps1` **7/7 OK** (inclui `api_assistente.ps1`),
+  `Scripts\testes\api_cors.ps1` **OK**. `schema_roundtrip.ps1`/
+  `banco_fresco.ps1` reexecutados OK: 688 campos, 55 tabelas, 54 generators.
+- **D11 producao CONCLUIDO:** Android com `usesCleartextTraffic` por build
+  type (debug=true, release=false; release exige HTTPS) nos 3 apps e lint
+  release corrigido (`b486b99`); API com CORS por `ERP_CORS_ORIGEM`
+  (lista/`*`/fechado em producao sem a env; `Vary: Origin`; preflight 204) e
+  `ERP_API_PORTA` (`d4b9762`); token com `exp` local nos 3 apps (bloco
+  anterior). Documentacao em `CONFIGURACAO_AMBIENTE.md`.
 - Assistente IA: modo **SIMULADO/local e o padrao**; provedor **LLM externo
   OPCIONAL** por config (`uAssistenteIALlm`, endpoint OpenAI-compativel;
   `IA_MODO=LLM` + `IA_LLM_URL` + `IA_LLM_MODELO` + opcional `IA_LLM_CHAVE`
   em `CONFIGURACAO` ou env `ERP_IA_*`; chave nunca commitada/logada). O LLM
-  so classifica intencao da whitelist; falha cai no matching local. Resposta
-  de `POST /api/assistente/perguntar` ganhou `"modo":"SIMULADO"|"LLM"`.
-  Icone IA flutuante presente no desktop, app Android, PDV e agora tambem no
-  Bipe (`BipagemActivity` tela `BIPE`, `HistoricoActivity` `BIPE_HISTORICO`).
-- Testes: `uAssistenteIATest` (10 testes) cobre parsing/whitelist/chave fora
-  do corpo/default SIMULADO/fallback local. Mock local OpenAI-compativel
-  validou o caminho ponta a ponta na API (intencao=INADIMPLENTES modo=LLM).
-- Pendente imediato: D11 producao (HTTPS, `ERP_CORS_ORIGEM` real, remover
-  cleartext por build); testar provedor LLM real quando o usuario fornecer
-  a chave (nunca commitar); homologacao NFS-e/MP seguem bloqueadas.
+  so classifica intencao da whitelist; falha cai no matching local. HTTPS
+  habilitado com `opensslsockets` + DLLs OpenSSL 3 do pacote (`57089da`).
+  Resposta de `POST /api/assistente/perguntar` tem `"modo":"SIMULADO"|"LLM"`.
+  Icone IA flutuante no desktop, app Android, PDV e Bipe.
+- **Bugs SQL corrigidos no assistente** (`80653a9`): `ESTOQUE_BAIXO`
+  (`p.DESCRICAO`, filtro minimo > 0) e `MAPA_PRODUTOS` (join em
+  `MAPA_PRODUCAO` por `MAPA_PRODUCAO_ID`/`NUMERO`/`EMPRESA_ID`). Testes
+  novos cobrindo as 6 intencoes; suite **415/415**.
+- **Validacao LLM real gratuito/local:** Ollama (`llama3.2:3b`, sem chave/
+  token, sem chamada externa) retornou `modo=LLM` via API em VENDAS_HOJE,
+  INADIMPLENTES, ESTOQUE_BAIXO e MAPA_PRODUTOS. HTTPS validado contra
+  api.openai.com sem chave (TLS ok, fallback SIMULADO ~0,3s); Pollinations
+  gratuito ficou instavel no provedor e caiu corretamente em SIMULADO; config
+  temporaria limpa e API de volta em `modo=SIMULADO` (nenhuma config externa
+  ativa no banco).
+- Proximo: operacao/HTTPS real (proxy reverso na frente da API) e itens
+  restantes do roadmap (F8, F10, F15 etc.); provedor LLM externo pago segue
+  opcional quando o usuario fornecer chave (nunca commitar).
 - Bloqueios externos: credenciais sandbox MP + `PAG_WEBHOOK_SECRET` (nunca
   commitar), homologacao NFS-e real (CNPJ/IE/e-CNPJ/prefeitura/CSC), bats admin
   Firebird, teste do pacote `Deploy\ERP2026_Cliente.zip` em maquina limpa.
+
+---
+
+## Atualizacao 15/12/2026 (D11 concluido + LLM local/HTTPS + bugs SQL)
+
+- **D11 Android (`b486b99`):** `usesCleartextTraffic` como placeholder nos 3
+  manifests (debug=true/release=false) no `build.gradle`; `values-night`
+  corrigido para o lint release; `assembleDebug`/`assembleRelease` OK nos 3
+  modulos; manifests mesclados conferidos; APKs release unsigned gerados.
+- **D11 API (`d4b9762`):** `uMiddlewareCORS` com `ERP_CORS_ORIGEM` (lista
+  ecoa so origem permitida com credentials e `Vary: Origin`; `*` em dev;
+  vazio em producao fecha o CORS com aviso); `OPTIONS` 204;
+  `ValidarConfiguracaoCORS`; `ERP_API_PORTA` (default 9000);
+  `Scripts\testes\api_cors.ps1` (instancia temporaria 9001) OK;
+  `api_assistente.ps1` valida `Vary`/origem; API 9000 reiniciada com aviso
+  previo (PID 7616); `api_todos.ps1` 7/7.
+- **IA (`80653a9`, `57089da`):** SQL de `ESTOQUE_BAIXO`/`MAPA_PRODUTOS`
+  corrigido (`DESCRICAO`/`MAPA_PRODUCAO`); 5 testes novos (suite 415/415);
+  HTTPS com `opensslsockets` e `DLLSSLName`/`DLLUtilName` apontando para
+  `libssl-3.dll`/`libcrypto-3.dll` do pacote. Validado E2E com Ollama local
+  (4 intencoes em `modo=LLM`), TLS contra api.openai.com sem chave (fallback
+  por 401) e fallback com Pollinations; config temporaria removida.
+- **Bateria final:** desktop 0/0; suite 415/415; Android BUILD SUCCESSFUL;
+  api_todos 7/7; api_cors OK; schema_roundtrip/banco_fresco OK; API 7616
+  health ok/pool 8.
+- **Docs:** `CONFIGURACAO_AMBIENTE.md` (CORS, `ERP_API_PORTA`, Android
+  debug/release, exemplos Ollama/Pollinations), `PLANO_E_LOG.md` 3.101,
+  `ROADMAP_PRODUCAO.md` (D11 concluido), `COMUNICACAO_AGENTES.md`.
 
 ---
 
