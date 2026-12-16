@@ -7,14 +7,16 @@ unit uPedidoVendaTest;
   ------------------------------------------------------------
   Cobre TPedidoVendaService (extraído de uFrmPedidoVenda):
 
-    - totais: item = quantidade * valor - desconto (nunca
-      negativo) e pedido = subtotal - desconto (nunca negativo);
+    - totais: item = quantidade * valor - desconto + acréscimo
+      (nunca negativo) e pedido = subtotal - desconto + acréscimo
+      (nunca negativo);
     - numeração: maior NUMERO numérico da empresa + 1, ignorando
       textos como "PV-TESTE-5" e pedidos de outra empresa;
     - gravação: cabeçalho (empresa, cliente, usuário, status 'P',
-      subtotal, desconto, total, forma/condição, observações e
-      entrega opcionais) e itens (PRECO_UNITARIO e VALOR_UNITARIO,
-      CFOP padrão 5102) na MESMA transação, com auditoria INSERT;
+      subtotal, desconto, acréscimo, total, forma/condição,
+      observações e entrega opcionais) e itens (PRECO_UNITARIO,
+      VALOR_UNITARIO, DESCONTO, ACRESCIMO, CFOP padrão 5102) na
+      MESMA transação, com auditoria INSERT incluindo o acréscimo;
     - grade: a quantidade do item passa a ser a soma das
       quantidades por tamanho e a grade efetiva é gravada em
       ITEM_PEDIDO_GRADE;
@@ -122,6 +124,7 @@ var
     Result.Quantidade := AQtd;
     Result.ValorUnitario := AVlr;
     Result.Desconto := ADesc;
+    Result.Acrescimo := 0;
     Result.Cfop := ACfop;
     Result.Tamanhos := nil;
   end;
@@ -270,6 +273,20 @@ var
     LQuery.Close;
   end;
 
+  function DadosNovosLog(AId: Int64): string;
+  begin
+    Result := '';
+    LQuery.Close;
+    LQuery.SQL.Text :=
+      'SELECT DADOS_NOVOS FROM LOG_SISTEMA WHERE TABELA = ''PEDIDO_VENDA'' ' +
+      '  AND OPERACAO = ''INSERT'' AND REGISTRO_ID = :REG';
+    LQuery.ParamByName('REG').AsLargeInt := AId;
+    LQuery.Open;
+    if not LQuery.IsEmpty then
+      Result := LQuery.FieldByName('DADOS_NOVOS').AsString;
+    LQuery.Close;
+  end;
+
   function InserirPedidoDireto(AEmpresaId, AClienteId: Int64;
     const ANumero: string): Int64;
   begin
@@ -290,12 +307,12 @@ var
 
   function RecusouSalvar(AClienteId: Int64;
     const AItens: TItensPedidoEntrada; ADesconto: Double;
-    const ANumero, AObs, AStatus: string): Boolean;
+    const ANumero, AObs, AStatus: string; AAcrescimo: Double = 0): Boolean;
   begin
     Result := False;
     try
       LPedido.SalvarPedido(AClienteId, ANumero, AItens, ADesconto, 0, 0,
-        AObs, AStatus);
+        AObs, AStatus, 0, AAcrescimo);
     except
       on E: Exception do
         Result := True;
@@ -317,6 +334,14 @@ var
         'pedido: 10 - 3 = 7');
       AssertTrue(QuaseIgual(0, TotalDoPedidoVenda(10, 15)),
         'desconto maior que o subtotal zera o pedido');
+      AssertTrue(QuaseIgual(23, TotalItemPedido(2, 10, 1, 4)),
+        'item: 2 * 10 - 1 + 4 = 23');
+      AssertTrue(QuaseIgual(0, TotalItemPedido(2, 10, 25, 4)),
+        'desconto maior que o valor zera o item mesmo com acréscimo');
+      AssertTrue(QuaseIgual(12, TotalDoPedidoVenda(10, 3, 5)),
+        'pedido: 10 - 3 + 5 = 12');
+      AssertTrue(QuaseIgual(5, TotalDoPedidoVenda(0, 0, 5)),
+        'pedido: acréscimo entra no total');
 
       ASuite.AddResult('TestPedidoTotais', True, '');
     except
@@ -338,6 +363,12 @@ var
         'subtotal deve somar os itens (inclusive pela grade)');
       AssertTrue(QuaseIgual(40, LPedido.TotalDoPedido(LItens, 4)),
         'total do pedido deve descontar do subtotal');
+
+      LItens[0].Acrescimo := 3;
+      AssertTrue(QuaseIgual(47, LPedido.SubtotalDosItens(LItens)),
+        'subtotal deve somar o acréscimo do item');
+      AssertTrue(QuaseIgual(48, LPedido.TotalDoPedido(LItens, 4, 5)),
+        'total do pedido deve somar o acréscimo e descontar do subtotal');
 
       ASuite.AddResult('TestPedidoTotaisDosItensNoService', True, '');
     except
@@ -544,6 +575,81 @@ var
     except
       on E: Exception do
         ASuite.AddResult('TestPedidoSalvarMultiplosItens', False, E.Message);
+    end;
+  end;
+
+  procedure TestSalvarPedidoComAcrescimo;
+  var
+    LId, LItemId: Int64;
+    LItens: TItensPedidoEntrada;
+  begin
+    try
+      SetLength(LItens, 2);
+      LItens[0] := ItemSimples(LProdutoA, 2, 10, 1, '5102');
+      LItens[0].Acrescimo := 3;                               // 2*10 - 1 + 3 = 22
+      LItens[1] := ItemSimples(LProdutoB, 1, 5, 0, '6102');
+      LItens[1].Acrescimo := 2;                               // 1*5 + 2 = 7
+      LId := LPedido.SalvarPedido(LCliente, 'R' + Copy(LSufixo, 1, 12),
+        LItens, 4, 0, 0, '', 'P', 0, 6);
+
+      AssertTrue(LId > 0, 'pedido com acréscimo deve ser gravado');
+      AssertTrue(QuaseIgual(29, FloatPedido('SUBTOTAL', LId)),
+        'subtotal deve somar os totais dos itens com acréscimo (22 + 7)');
+      AssertTrue(QuaseIgual(4, FloatPedido('DESCONTO', LId)),
+        'desconto do pedido deve ser gravado');
+      AssertTrue(QuaseIgual(6, FloatPedido('ACRESCIMO', LId)),
+        'acréscimo do pedido deve ser gravado');
+      AssertTrue(QuaseIgual(31, FloatPedido('TOTAL', LId)),
+        'total deve ser subtotal - desconto + acréscimo (29 - 4 + 6 = 31)');
+
+      LItemId := PrimeiroItem(LId);
+      AssertTrue(QuaseIgual(3, FloatItem('ACRESCIMO', LItemId)),
+        'acréscimo do item deve ser gravado');
+      AssertTrue(QuaseIgual(22, FloatItem('VALOR_TOTAL', LItemId)),
+        'total do item deve incluir o acréscimo');
+      AssertTrue(Pos('ACRESCIMO=6', DadosNovosLog(LId)) > 0,
+        'auditoria INSERT deve incluir o acréscimo do pedido');
+      AssertTrue(ContarLog(LId) = 1, 'o pedido deve gerar auditoria INSERT');
+
+      ASuite.AddResult('TestPedidoSalvarComAcrescimo', True, '');
+    except
+      on E: Exception do
+        ASuite.AddResult('TestPedidoSalvarComAcrescimo', False, E.Message);
+    end;
+  end;
+
+  procedure TestSalvarPedidoAcrescimoComGrade;
+  var
+    LId, LItemId: Int64;
+    LItens: TItensPedidoEntrada;
+  begin
+    try
+      SetLength(LItens, 1);
+      LItens[0] := ItemComGrade(LProdutoA, 10, 2, 3);         // qtd 5 => 50
+      LItens[0].Quantidade := 1;                              // ignorada: vale a grade
+      LItens[0].Acrescimo := 7;                               // 50 + 7 = 57
+      LId := LPedido.SalvarPedido(LCliente, 'H' + Copy(LSufixo, 1, 12),
+        LItens, 0, 0, 0, '', 'P', 0, 4);
+
+      LItemId := PrimeiroItem(LId);
+      AssertTrue(QuaseIgual(5, FloatItem('QUANTIDADE', LItemId)),
+        'a quantidade do item deve ser a soma da grade');
+      AssertTrue(QuaseIgual(7, FloatItem('ACRESCIMO', LItemId)),
+        'acréscimo do item com grade deve ser gravado');
+      AssertTrue(QuaseIgual(57, FloatItem('VALOR_TOTAL', LItemId)),
+        'total do item com grade deve incluir o acréscimo (5 * 10 + 7)');
+      AssertTrue(QuaseIgual(57, FloatPedido('SUBTOTAL', LId)),
+        'subtotal do pedido deve incluir o item com grade e acréscimo');
+      AssertTrue(QuaseIgual(4, FloatPedido('ACRESCIMO', LId)),
+        'acréscimo do pedido deve ser gravado');
+      AssertTrue(QuaseIgual(61, FloatPedido('TOTAL', LId)),
+        'total do pedido com grade deve somar o acréscimo (57 + 4 = 61)');
+
+      ASuite.AddResult('TestPedidoSalvarAcrescimoComGrade', True, '');
+    except
+      on E: Exception do
+        ASuite.AddResult('TestPedidoSalvarAcrescimoComGrade', False,
+          E.Message);
     end;
   end;
 
@@ -803,6 +909,15 @@ var
       AssertTrue(RecusouSalvar(LCliente, LItens, -1, 'X', '', 'P'),
         'desconto negativo no pedido deve ser recusado');
 
+      LItens[0] := ItemSimples(LProdutoA, 1, 10, 0, '5102');
+      LItens[0].Acrescimo := -1;
+      AssertTrue(RecusouSalvar(LCliente, LItens, 0, 'X', '', 'P'),
+        'acréscimo negativo no item deve ser recusado');
+
+      LItens[0] := ItemSimples(LProdutoA, 1, 10, 0, '5102');
+      AssertTrue(RecusouSalvar(LCliente, LItens, 0, 'X', '', 'P', -1),
+        'acréscimo negativo no pedido deve ser recusado');
+
       ASuite.AddResult('TestPedidoRecusarValoresNegativos', True, '');
     except
       on E: Exception do
@@ -1000,6 +1115,8 @@ begin
     TestProximoNumeroPorEmpresa;
     TestSalvarPedidoComGrade;
     TestSalvarPedidoMultiplosItens;
+    TestSalvarPedidoComAcrescimo;
+    TestSalvarPedidoAcrescimoComGrade;
     TestSalvarPedidoDescontoMaior;
     TestSalvarPedidoDataEntrega;
     TestSalvarPedidoSemFormaCondicao;

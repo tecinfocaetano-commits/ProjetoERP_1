@@ -129,6 +129,7 @@ var
     Result.Quantidade := AQtd;
     Result.ValorUnitario := AVlr;
     Result.Desconto := ADesc;
+    Result.Acrescimo := 0;
     Result.Cfop := '';
     Result.Tamanhos := nil;
   end;

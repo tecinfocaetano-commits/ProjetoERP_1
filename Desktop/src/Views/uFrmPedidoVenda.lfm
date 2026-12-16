@@ -172,78 +172,94 @@ object frmPedidoVenda: TfrmPedidoVenda
       Left = 8
       Height = 16
       Top = 10
-      Width = 50
+      Width = 48
       Caption = 'Produto:'
     end
     object edtProduto: TEdit
-      Left = 66
+      Left = 60
       Height = 25
       Top = 7
-      Width = 100
+      Width = 90
       TabOrder = 0
     end
     object btnBuscarProd: TBitBtn
-      Left = 172
+      Left = 152
       Height = 27
       Top = 7
-      Width = 30
+      Width = 28
       Caption = '...'
       OnClick = btnBuscarProdClick
     end
     object lblProdutoDesc: TLabel
-      Left = 210
+      Left = 186
       Height = 16
       Top = 12
-      Width = 200
+      Width = 150
       Font.Style = [fsBold]
       ParentFont = False
     end
     object lblQtd: TLabel
-      Left = 450
+      Left = 342
       Height = 16
       Top = 10
-      Width = 25
+      Width = 24
       Caption = 'Qtd:'
     end
     object edtQtd: TEdit
-      Left = 480
+      Left = 368
       Height = 25
       Top = 7
-      Width = 60
+      Width = 55
       Alignment = taRightJustify
       TabOrder = 1
       Text = '1'
     end
     object lblVlrUnit: TLabel
-      Left = 550
+      Left = 428
       Height = 16
       Top = 10
-      Width = 30
+      Width = 26
       Caption = 'Vlr:'
     end
     object edtVlrUnit: TEdit
-      Left = 584
+      Left = 456
       Height = 25
       Top = 7
-      Width = 80
+      Width = 72
       Alignment = taRightJustify
       TabOrder = 2
       Text = '0,00'
     end
     object lblDescItem: TLabel
-      Left = 674
+      Left = 534
       Height = 16
       Top = 10
-      Width = 30
+      Width = 32
       Caption = 'Desc:'
     end
     object edtDescItem: TEdit
-      Left = 710
+      Left = 568
       Height = 25
       Top = 7
-      Width = 60
+      Width = 58
       Alignment = taRightJustify
       TabOrder = 3
+      Text = '0,00'
+    end
+    object lblAcrescItem: TLabel
+      Left = 632
+      Height = 16
+      Top = 10
+      Width = 44
+      Caption = 'Acresc:'
+    end
+    object edtAcrescItem: TEdit
+      Left = 678
+      Height = 25
+      Top = 7
+      Width = 68
+      Alignment = taRightJustify
+      TabOrder = 4
       Text = '0,00'
     end
     object btnAddItem: TBitBtn
@@ -269,7 +285,7 @@ object frmPedidoVenda: TfrmPedidoVenda
     Top = 210
     Width = 900
     Align = alClient
-    ColCount = 7
+    ColCount = 9
     FixedCols = 0
     Options = [goFixedVertLine, goFixedHorzLine, goVertLine, goHorzLine, goRowSelect]
     TabOrder = 4
@@ -282,38 +298,55 @@ object frmPedidoVenda: TfrmPedidoVenda
     Align = alBottom
     TabOrder = 5
     object lblSubtotal: TLabel
-      Left = 400
+      Left = 280
       Height = 16
       Top = 12
       Width = 50
       Caption = 'Subtotal:'
     end
     object edtSubtotal: TEdit
-      Left = 460
+      Left = 336
       Height = 25
       Top = 8
-      Width = 100
+      Width = 80
       Alignment = taRightJustify
       ReadOnly = True
       TabOrder = 0
       Text = '0,00'
     end
     object lblDesconto: TLabel
-      Left = 576
+      Left = 430
       Height = 16
       Top = 12
       Width = 60
       Caption = 'Desconto:'
     end
     object edtDesconto: TEdit
-      Left = 640
+      Left = 496
       Height = 25
       Top = 8
-      Width = 80
+      Width = 70
       Alignment = taRightJustify
       TabOrder = 1
       Text = '0,00'
       OnExit = edtDescontoExit
+    end
+    object lblAcrescimo: TLabel
+      Left = 574
+      Height = 16
+      Top = 12
+      Width = 70
+      Caption = 'Acréscimo:'
+    end
+    object edtAcrescimo: TEdit
+      Left = 650
+      Height = 25
+      Top = 8
+      Width = 68
+      Alignment = taRightJustify
+      TabOrder = 2
+      Text = '0,00'
+      OnExit = edtAcrescimoExit
     end
     object lblTotal: TLabel
       Left = 734
@@ -334,7 +367,7 @@ object frmPedidoVenda: TfrmPedidoVenda
       Font.Height = -14
       ParentFont = False
       ReadOnly = True
-      TabOrder = 2
+      TabOrder = 3
       Text = '0,00'
     end
   end

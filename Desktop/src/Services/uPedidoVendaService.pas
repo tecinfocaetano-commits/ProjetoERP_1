@@ -9,16 +9,17 @@ unit uPedidoVendaService;
 
     - numeração: maior NUMERO numérico da empresa da sessão + 1
       (valores não numéricos, como "PV-TESTE-5", são ignorados);
-    - item: total = quantidade * valor unitário - desconto, nunca
-      negativo; quando o item tem grade, a quantidade passa a ser a
-      soma das quantidades por tamanho;
+    - item: total = quantidade * valor unitário - desconto + acréscimo,
+      nunca negativo; quando o item tem grade, a quantidade passa a ser
+      a soma das quantidades por tamanho;
     - pedido: subtotal = soma dos itens, total = subtotal - desconto
-      (nunca negativo);
+      + acréscimo (nunca negativo);
     - gravação: cliente ativo do tipo 'C' da empresa, pelo menos um
-      item, produto da empresa, quantidade > 0, valor unitário e
-      desconto não negativos, CFOP até 5 caracteres, observações até
-      255; cabeçalho e itens na MESMA transação, com a grade efetiva
-      de cada item (ITEM_PEDIDO_GRADE) e auditoria INSERT;
+      item, produto da empresa, quantidade > 0, valor unitário,
+      desconto e acréscimo não negativos, CFOP até 5 caracteres,
+      observações até 255; cabeçalho (ACRESCIMO) e itens (ACRESCIMO)
+      na MESMA transação, com a grade efetiva de cada item
+      (ITEM_PEDIDO_GRADE) e auditoria INSERT;
     - status 'P' por padrão (pedido pendente), como a tela já fazia.
 
   Diferente da tela antiga, a numeração é por empresa e o
@@ -39,6 +40,7 @@ type
     Quantidade: Double;
     ValorUnitario: Double;
     Desconto: Double;
+    Acrescimo: Double;
     Cfop: string;
     Tamanhos: TGradeTamanhos;
   end;
@@ -64,7 +66,7 @@ type
     { Subtotal e total a partir dos itens informados. }
     function SubtotalDosItens(const AItens: TItensPedidoEntrada): Double;
     function TotalDoPedido(const AItens: TItensPedidoEntrada;
-      ADesconto: Double): Double;
+      ADesconto: Double; AAcrescimo: Double = 0): Double;
 
     { Grava cabeçalho e itens (com grade) na mesma transação e
       devolve o ID do pedido. ANumero vazio ou '0' usa ProximoNumero. }
@@ -72,19 +74,20 @@ type
       const AItens: TItensPedidoEntrada; ADesconto: Double;
       AFormaPagamentoId: Int64 = 0; ACondicaoPagamentoId: Int64 = 0;
       const AObservacoes: string = ''; const AStatus: string = 'P';
-      ADataEntrega: TDateTime = 0): Int64;
+      ADataEntrega: TDateTime = 0; AAcrescimo: Double = 0): Int64;
 
     { Quantidade de itens do pedido. }
     function QuantidadeItens(APedidoId: Int64): Integer;
   end;
 
-{ Total de um item: quantidade * valor unitário - desconto, nunca
-  negativo. Exportado para a tela usar a mesma regra no grid. }
+{ Total de um item: quantidade * valor unitário - desconto + acréscimo,
+  nunca negativo. Exportado para a tela usar a mesma regra no grid. }
 function TotalItemPedido(AQuantidade, AValorUnitario,
-  ADesconto: Double): Double;
+  ADesconto: Double; AAcrescimo: Double = 0): Double;
 
-{ Total do pedido: subtotal - desconto, nunca negativo. }
-function TotalDoPedidoVenda(ASubtotal, ADesconto: Double): Double;
+{ Total do pedido: subtotal - desconto + acréscimo, nunca negativo. }
+function TotalDoPedidoVenda(ASubtotal, ADesconto: Double;
+  AAcrescimo: Double = 0): Double;
 
 implementation
 
@@ -98,16 +101,17 @@ const
   CFOP_PADRAO = '5102';
 
 function TotalItemPedido(AQuantidade, AValorUnitario,
-  ADesconto: Double): Double;
+  ADesconto: Double; AAcrescimo: Double): Double;
 begin
-  Result := (AQuantidade * AValorUnitario) - ADesconto;
+  Result := (AQuantidade * AValorUnitario) - ADesconto + AAcrescimo;
   if Result < 0 then
     Result := 0;
 end;
 
-function TotalDoPedidoVenda(ASubtotal, ADesconto: Double): Double;
+function TotalDoPedidoVenda(ASubtotal, ADesconto: Double;
+  AAcrescimo: Double): Double;
 begin
-  Result := ASubtotal - ADesconto;
+  Result := ASubtotal - ADesconto + AAcrescimo;
   if Result < 0 then
     Result := 0;
 end;
@@ -166,14 +170,16 @@ begin
     if Length(AItens[I].Tamanhos) > 0 then
       LQtd := SomarQuantidades(AItens[I].Tamanhos);
     Result := Result + TotalItemPedido(LQtd, AItens[I].ValorUnitario,
-      AItens[I].Desconto);
+      AItens[I].Desconto, AItens[I].Acrescimo);
   end;
 end;
 
 function TPedidoVendaService.TotalDoPedido(
-  const AItens: TItensPedidoEntrada; ADesconto: Double): Double;
+  const AItens: TItensPedidoEntrada; ADesconto: Double;
+  AAcrescimo: Double): Double;
 begin
-  Result := TotalDoPedidoVenda(SubtotalDosItens(AItens), ADesconto);
+  Result := TotalDoPedidoVenda(SubtotalDosItens(AItens), ADesconto,
+    AAcrescimo);
 end;
 
 function TPedidoVendaService.ClienteValido(AClienteId: Int64): Boolean;
@@ -242,6 +248,8 @@ begin
       raise Exception.Create('O valor unitário do item não pode ser negativo.');
     if AItens[I].Desconto < 0 then
       raise Exception.Create('O desconto do item não pode ser negativo.');
+    if AItens[I].Acrescimo < 0 then
+      raise Exception.Create('O acréscimo do item não pode ser negativo.');
     if Length(AItens[I].Cfop) > TAMANHO_CFOP then
       raise Exception.CreateFmt('O CFOP do item deve ter no máximo %d caracteres.',
         [TAMANHO_CFOP]);
@@ -285,7 +293,7 @@ function TPedidoVendaService.SalvarPedido(AClienteId: Int64;
   const ANumero: string; const AItens: TItensPedidoEntrada;
   ADesconto: Double; AFormaPagamentoId, ACondicaoPagamentoId: Int64;
   const AObservacoes: string; const AStatus: string;
-  ADataEntrega: TDateTime): Int64;
+  ADataEntrega: TDateTime; AAcrescimo: Double): Int64;
 var
   LQuery: TSQLQuery;
   LNumero, LStatus: string;
@@ -298,6 +306,8 @@ begin
   ValidarItens(AItens);
   if ADesconto < 0 then
     raise Exception.Create('O desconto do pedido não pode ser negativo.');
+  if AAcrescimo < 0 then
+    raise Exception.Create('O acréscimo do pedido não pode ser negativo.');
   if Length(AObservacoes) > TAMANHO_OBSERVACOES then
     raise Exception.CreateFmt('As observações devem ter no máximo %d caracteres.',
       [TAMANHO_OBSERVACOES]);
@@ -309,7 +319,7 @@ begin
 
   LNumero := ResolverNumero(ANumero);
   LSubtotal := SubtotalDosItens(AItens);
-  LTotal := TotalDoPedidoVenda(LSubtotal, ADesconto);
+  LTotal := TotalDoPedidoVenda(LSubtotal, ADesconto, AAcrescimo);
 
   FConexao.IniciarTransacao;
   LQuery := TSQLQuery.Create(nil);
@@ -320,10 +330,11 @@ begin
 
       LQuery.SQL.Text :=
         'INSERT INTO PEDIDO_VENDA (EMPRESA_ID, CLIENTE_ID, USUARIO_ID, ' +
-        '  NUMERO, STATUS, SUBTOTAL, DESCONTO, TOTAL, FORMA_PAGAMENTO_ID, ' +
-        '  CONDICAO_PAGAMENTO_ID, OBSERVACOES, DATA_ENTREGA) ' +
-        'VALUES (:EMP, :CLI, :USR, :NUM, :STS, :SUB, :DESC, :TOT, :FP, ' +
-        '  :CP, :OBS, :ENTREGA) RETURNING ID';
+        '  NUMERO, STATUS, SUBTOTAL, DESCONTO, ACRESCIMO, TOTAL, ' +
+        '  FORMA_PAGAMENTO_ID, CONDICAO_PAGAMENTO_ID, OBSERVACOES, ' +
+        '  DATA_ENTREGA) ' +
+        'VALUES (:EMP, :CLI, :USR, :NUM, :STS, :SUB, :DESC, :ACR, :TOT, ' +
+        '  :FP, :CP, :OBS, :ENTREGA) RETURNING ID';
       LQuery.ParamByName('EMP').AsLargeInt := TSessao.GetInstance.EmpresaId;
       LQuery.ParamByName('CLI').AsLargeInt := AClienteId;
       LQuery.ParamByName('USR').AsLargeInt := TSessao.GetInstance.UsuarioId;
@@ -331,6 +342,7 @@ begin
       LQuery.ParamByName('STS').AsString := LStatus;
       LQuery.ParamByName('SUB').AsFloat := LSubtotal;
       LQuery.ParamByName('DESC').AsFloat := ADesconto;
+      LQuery.ParamByName('ACR').AsFloat := AAcrescimo;
       LQuery.ParamByName('TOT').AsFloat := LTotal;
       if AFormaPagamentoId > 0 then
         LQuery.ParamByName('FP').AsLargeInt := AFormaPagamentoId
@@ -355,19 +367,21 @@ begin
         if Length(AItens[I].Tamanhos) > 0 then
           LQtd := SomarQuantidades(AItens[I].Tamanhos);
         LTotalItem := TotalItemPedido(LQtd, AItens[I].ValorUnitario,
-          AItens[I].Desconto);
+          AItens[I].Desconto, AItens[I].Acrescimo);
 
         LQuery.SQL.Text :=
           'INSERT INTO ITEM_PEDIDO (PEDIDO_VENDA_ID, PRODUTO_ID, QUANTIDADE, ' +
-          '  PRECO_UNITARIO, VALOR_UNITARIO, DESCONTO, VALOR_TOTAL, CFOP) ' +
-          'VALUES (:PED, :PROD, :QTD, :PRECO, :VLR, :DESC, :TOT, :CFOP) ' +
-          'RETURNING ID';
+          '  PRECO_UNITARIO, VALOR_UNITARIO, DESCONTO, ACRESCIMO, ' +
+          '  VALOR_TOTAL, CFOP) ' +
+          'VALUES (:PED, :PROD, :QTD, :PRECO, :VLR, :DESC, :ACR, :TOT, ' +
+          '  :CFOP) RETURNING ID';
         LQuery.ParamByName('PED').AsLargeInt := Result;
         LQuery.ParamByName('PROD').AsLargeInt := AItens[I].ProdutoId;
         LQuery.ParamByName('QTD').AsFloat := LQtd;
         LQuery.ParamByName('PRECO').AsFloat := AItens[I].ValorUnitario;
         LQuery.ParamByName('VLR').AsFloat := AItens[I].ValorUnitario;
         LQuery.ParamByName('DESC').AsFloat := AItens[I].Desconto;
+        LQuery.ParamByName('ACR').AsFloat := AItens[I].Acrescimo;
         LQuery.ParamByName('TOT').AsFloat := LTotalItem;
         if Trim(AItens[I].Cfop) <> '' then
           LQuery.ParamByName('CFOP').AsString := Trim(AItens[I].Cfop)
@@ -389,6 +403,7 @@ begin
           'ITENS=' + IntToStr(Length(AItens)),
           'SUBTOTAL=' + FloatToStr(LSubtotal),
           'DESCONTO=' + FloatToStr(ADesconto),
+          'ACRESCIMO=' + FloatToStr(AAcrescimo),
           'TOTAL=' + FloatToStr(LTotal)]));
 
       FConexao.Confirmar;

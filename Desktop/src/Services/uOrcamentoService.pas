@@ -236,10 +236,13 @@ begin
         raise Exception.Create('O valor unitário do item não pode ser negativo.');
       if AItens[I].Desconto < 0 then
         raise Exception.Create('O desconto do item não pode ser negativo.');
+      if AItens[I].Acrescimo < 0 then
+        raise Exception.Create('O acréscimo do item não pode ser negativo.');
       if Length(Trim(AItens[I].Cfop)) > TAMANHO_MAX_CFOP then
         raise Exception.CreateFmt('O CFOP do item deve ter no máximo %d caracteres.',
           [TAMANHO_MAX_CFOP]);
-      if (AItens[I].Quantidade * AItens[I].ValorUnitario) - AItens[I].Desconto < 0 then
+      if (AItens[I].Quantidade * AItens[I].ValorUnitario) -
+         AItens[I].Desconto + AItens[I].Acrescimo < 0 then
         raise Exception.Create('Desconto maior que o valor do item.');
     end;
   finally
@@ -459,16 +462,18 @@ begin
       begin
         LQuery.SQL.Text :=
           'INSERT INTO ITEM_PEDIDO (PEDIDO_VENDA_ID, PRODUTO_ID, QUANTIDADE, ' +
-          'PRECO_UNITARIO, VALOR_UNITARIO, DESCONTO, VALOR_TOTAL, CFOP) ' +
-          'VALUES (:PED, :PROD, :QTD, :PRECO, :VLR, :DESC, :TOT, :CFOP)';
+          'PRECO_UNITARIO, VALOR_UNITARIO, DESCONTO, ACRESCIMO, VALOR_TOTAL, ' +
+          'CFOP) ' +
+          'VALUES (:PED, :PROD, :QTD, :PRECO, :VLR, :DESC, :ACR, :TOT, :CFOP)';
         LQuery.ParamByName('PED').AsLargeInt := AOrcamentoId;
         LQuery.ParamByName('PROD').AsLargeInt := AItens[I].ProdutoId;
         LQuery.ParamByName('QTD').AsFloat := AItens[I].Quantidade;
         LQuery.ParamByName('PRECO').AsFloat := AItens[I].ValorUnitario;
         LQuery.ParamByName('VLR').AsFloat := AItens[I].ValorUnitario;
         LQuery.ParamByName('DESC').AsFloat := AItens[I].Desconto;
-        LValorItem := (AItens[I].Quantidade * AItens[I].ValorUnitario) -
-          AItens[I].Desconto;
+        LQuery.ParamByName('ACR').AsFloat := AItens[I].Acrescimo;
+        LValorItem := TotalItemPedido(AItens[I].Quantidade,
+          AItens[I].ValorUnitario, AItens[I].Desconto, AItens[I].Acrescimo);
         LQuery.ParamByName('TOT').AsFloat := LValorItem;
         if Trim(AItens[I].Cfop) <> '' then
           LQuery.ParamByName('CFOP').AsString := Trim(AItens[I].Cfop)

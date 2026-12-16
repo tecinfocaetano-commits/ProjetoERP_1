@@ -505,6 +505,7 @@ begin
     LItens[I - 1].Quantidade := StrToFloatDef(sgItens.Cells[2, I], 0);
     LItens[I - 1].ValorUnitario := StrToFloatDef(sgItens.Cells[3, I], 0);
     LItens[I - 1].Desconto := StrToFloatDef(sgItens.Cells[4, I], 0);
+    LItens[I - 1].Acrescimo := 0;
     LItens[I - 1].Cfop := '';
     LItens[I - 1].Tamanhos := nil;
   end;

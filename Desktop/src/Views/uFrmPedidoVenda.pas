@@ -47,6 +47,8 @@ type
     edtVlrUnit: TEdit;
     lblDescItem: TLabel;
     edtDescItem: TEdit;
+    lblAcrescItem: TLabel;
+    edtAcrescItem: TEdit;
     btnAddItem: TBitBtn;
     sgItens: TStringGrid;
     btnRemoverItem: TBitBtn;
@@ -56,6 +58,8 @@ type
     edtSubtotal: TEdit;
     lblDesconto: TLabel;
     edtDesconto: TEdit;
+    lblAcrescimo: TLabel;
+    edtAcrescimo: TEdit;
     lblTotal: TLabel;
     edtTotal: TEdit;
     pnlBotoes: TPanel;
@@ -74,6 +78,7 @@ type
     procedure btnCancelarClick(Sender: TObject);
     procedure btnFecharClick(Sender: TObject);
     procedure edtDescontoExit(Sender: TObject);
+    procedure edtAcrescimoExit(Sender: TObject);
   private
     FConexao: TConexao;
     FGradeService: TGradeService;
@@ -142,7 +147,7 @@ end;
 
 procedure TfrmPedidoVenda.ConfigurarGridItens;
 begin
-  sgItens.ColCount := 8;
+  sgItens.ColCount := 9;
   sgItens.RowCount := 1;
   sgItens.FixedRows := 1;
   sgItens.Cells[0, 0] := 'Prod.ID';
@@ -150,23 +155,25 @@ begin
   sgItens.Cells[2, 0] := 'Qtd';
   sgItens.Cells[3, 0] := 'Vlr Unit.';
   sgItens.Cells[4, 0] := 'Desconto';
-  sgItens.Cells[5, 0] := 'Total';
-  sgItens.Cells[6, 0] := 'CFOP';
-  sgItens.Cells[7, 0] := 'Grade';
-  sgItens.ColWidths[0] := 60;
-  sgItens.ColWidths[1] := 220;
-  sgItens.ColWidths[2] := 70;
-  sgItens.ColWidths[3] := 90;
-  sgItens.ColWidths[4] := 70;
-  sgItens.ColWidths[5] := 90;
-  sgItens.ColWidths[6] := 60;
-  sgItens.ColWidths[7] := 180;
+  sgItens.Cells[5, 0] := 'Acresc.';
+  sgItens.Cells[6, 0] := 'Total';
+  sgItens.Cells[7, 0] := 'CFOP';
+  sgItens.Cells[8, 0] := 'Grade';
+  sgItens.ColWidths[0] := 55;
+  sgItens.ColWidths[1] := 190;
+  sgItens.ColWidths[2] := 65;
+  sgItens.ColWidths[3] := 85;
+  sgItens.ColWidths[4] := 65;
+  sgItens.ColWidths[5] := 65;
+  sgItens.ColWidths[6] := 85;
+  sgItens.ColWidths[7] := 55;
+  sgItens.ColWidths[8] := 190;
 
   { USA_GRADE desmarcada: a coluna da grade não aparece }
   if not FUsaGrade then
   begin
-    sgItens.Cells[7, 0] := '';
-    sgItens.ColWidths[7] := 0;
+    sgItens.Cells[8, 0] := '';
+    sgItens.ColWidths[8] := 0;
   end;
 end;
 
@@ -214,7 +221,7 @@ end;
 procedure TfrmPedidoVenda.AplicarGradeNaLinha(ARow: Integer;
   const ATamanhos: TGradeTamanhos);
 var
-  LQtd, LVlr, LDesc, LTotal: Double;
+  LQtd, LVlr, LDesc, LAcresc, LTotal: Double;
   LResumo: string;
   I: Integer;
 begin
@@ -228,10 +235,11 @@ begin
   LQtd := SomarQuantidades(ATamanhos);
   LVlr := StrToFloatDef(sgItens.Cells[3, ARow], 0);
   LDesc := StrToFloatDef(sgItens.Cells[4, ARow], 0);
-  LTotal := TotalItemPedido(LQtd, LVlr, LDesc);
+  LAcresc := StrToFloatDef(sgItens.Cells[5, ARow], 0);
+  LTotal := TotalItemPedido(LQtd, LVlr, LDesc, LAcresc);
 
   sgItens.Cells[2, ARow] := FormatFloat('#,##0.####', LQtd);
-  sgItens.Cells[5, ARow] := FormatFloat('#,##0.00', LTotal);
+  sgItens.Cells[6, ARow] := FormatFloat('#,##0.00', LTotal);
 
   LResumo := '';
   for I := 0 to High(ATamanhos) do
@@ -240,7 +248,7 @@ begin
         FormatFloat('0.####', ATamanhos[I].Quantidade)]);
   if LResumo = '' then
     LResumo := Format('%d tamanho(s)', [Length(ATamanhos)]);
-  sgItens.Cells[7, ARow] := Trim(LResumo);
+  sgItens.Cells[8, ARow] := Trim(LResumo);
 
   RecalcularTotais;
 end;
@@ -436,6 +444,7 @@ begin
       edtVlrUnit.Text := FormatFloat('#,##0.0000', LQuery.FieldByName('PRECO_VENDA').AsFloat);
       edtQtd.Text := '1';
       edtDescItem.Text := '0,00';
+      edtAcrescItem.Text := '0,00';
     end
     else
     begin
@@ -451,7 +460,7 @@ end;
 procedure TfrmPedidoVenda.btnAddItemClick(Sender: TObject);
 var
   LRow: Integer;
-  LQtd, LVlr, LDesc, LTotal: Double;
+  LQtd, LVlr, LDesc, LAcresc, LTotal: Double;
   LTamanhos, LTamPadrao: TGradeTamanhos;
 begin
   if FProdutoId <= 0 then
@@ -463,11 +472,18 @@ begin
   LQtd := StrToFloatDef(edtQtd.Text, 0);
   LVlr := StrToFloatDef(edtVlrUnit.Text, 0);
   LDesc := StrToFloatDef(edtDescItem.Text, 0);
-  LTotal := TotalItemPedido(LQtd, LVlr, LDesc);
+  LAcresc := StrToFloatDef(edtAcrescItem.Text, 0);
+  LTotal := TotalItemPedido(LQtd, LVlr, LDesc, LAcresc);
 
   if LQtd <= 0 then
   begin
     MessageDlg('Quantidade deve ser maior que zero.', mtWarning, [mbOK], 0);
+    Exit;
+  end;
+
+  if LAcresc < 0 then
+  begin
+    MessageDlg('Acréscimo não pode ser negativo.', mtWarning, [mbOK], 0);
     Exit;
   end;
 
@@ -483,7 +499,7 @@ begin
         LTamPadrao, LTamanhos, True) then
         Exit;
       LQtd := SomarQuantidades(LTamanhos);
-      LTotal := TotalItemPedido(LQtd, LVlr, LDesc);
+      LTotal := TotalItemPedido(LQtd, LVlr, LDesc, LAcresc);
     end;
   end;
 
@@ -494,9 +510,10 @@ begin
   sgItens.Cells[2, LRow] := FormatFloat('#,##0.0000', LQtd);
   sgItens.Cells[3, LRow] := FormatFloat('#,##0.0000', LVlr);
   sgItens.Cells[4, LRow] := FormatFloat('#,##0.00', LDesc);
-  sgItens.Cells[5, LRow] := FormatFloat('#,##0.00', LTotal);
-  sgItens.Cells[6, LRow] := '5102';
-  sgItens.Cells[7, LRow] := '';
+  sgItens.Cells[5, LRow] := FormatFloat('#,##0.00', LAcresc);
+  sgItens.Cells[6, LRow] := FormatFloat('#,##0.00', LTotal);
+  sgItens.Cells[7, LRow] := '5102';
+  sgItens.Cells[8, LRow] := '';
 
   AjustarGrades;
   if Length(LTamanhos) > 0 then
@@ -508,6 +525,7 @@ begin
   edtQtd.Text := '1';
   edtVlrUnit.Text := '0,00';
   edtDescItem.Text := '0,00';
+  edtAcrescItem.Text := '0,00';
   FProdutoId := 0;
   edtProduto.SetFocus;
 
@@ -531,18 +549,25 @@ end;
 procedure TfrmPedidoVenda.RecalcularTotais;
 var
   I: Integer;
-  LSub, LDesc: Double;
+  LSub, LDesc, LAcresc: Double;
 begin
   LSub := 0;
   for I := 1 to sgItens.RowCount - 1 do
-    LSub := LSub + StrToFloatDef(sgItens.Cells[5, I], 0);
+    LSub := LSub + StrToFloatDef(sgItens.Cells[6, I], 0);
 
   LDesc := StrToFloatDef(edtDesconto.Text, 0);
+  LAcresc := StrToFloatDef(edtAcrescimo.Text, 0);
   edtSubtotal.Text := FormatFloat('#,##0.00', LSub);
-  edtTotal.Text := FormatFloat('#,##0.00', TotalDoPedidoVenda(LSub, LDesc));
+  edtTotal.Text := FormatFloat('#,##0.00',
+    TotalDoPedidoVenda(LSub, LDesc, LAcresc));
 end;
 
 procedure TfrmPedidoVenda.edtDescontoExit(Sender: TObject);
+begin
+  RecalcularTotais;
+end;
+
+procedure TfrmPedidoVenda.edtAcrescimoExit(Sender: TObject);
 begin
   RecalcularTotais;
 end;
@@ -587,7 +612,8 @@ begin
     LItens[I - 1].Quantidade := StrToFloatDef(sgItens.Cells[2, I], 0);
     LItens[I - 1].ValorUnitario := StrToFloatDef(sgItens.Cells[3, I], 0);
     LItens[I - 1].Desconto := StrToFloatDef(sgItens.Cells[4, I], 0);
-    LItens[I - 1].Cfop := sgItens.Cells[6, I];
+    LItens[I - 1].Acrescimo := StrToFloatDef(sgItens.Cells[5, I], 0);
+    LItens[I - 1].Cfop := sgItens.Cells[7, I];
     LItens[I - 1].Tamanhos := GradeDaLinha(I);
   end;
 
@@ -597,7 +623,7 @@ begin
     try
       FPedidoId := LPedido.SalvarPedido(LClienteId, LNumero, LItens,
         StrToFloatDef(edtDesconto.Text, 0), LFormaPagId, LCondPagId,
-        mmoObs.Text, 'P');
+        mmoObs.Text, 'P', 0, StrToFloatDef(edtAcrescimo.Text, 0));
       MessageDlg('Pedido salvo com sucesso! Nº ' + LNumero,
         mtInformation, [mbOK], 0);
       LimparFormulario;
@@ -621,7 +647,9 @@ begin
   sgItens.RowCount := 1;
   edtSubtotal.Text := '0,00';
   edtDesconto.Text := '0,00';
+  edtAcrescimo.Text := '0,00';
   edtTotal.Text := '0,00';
+  edtAcrescItem.Text := '0,00';
   mmoObs.Clear;
   FProdutoId := 0;
   FPedidoId := 0;

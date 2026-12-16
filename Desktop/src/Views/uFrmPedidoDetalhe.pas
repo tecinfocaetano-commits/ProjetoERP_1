@@ -29,6 +29,7 @@ type
     lblStatusValor: TLabel;
     lblSubtotalValor: TLabel;
     lblDescontoValor: TLabel;
+    lblAcrescimoValor: TLabel;
     lblTotalValor: TLabel;
     lblObsValor: TLabel;
     pnlGrade: TPanel;
@@ -112,7 +113,8 @@ begin
   FQueryCab.Close;
   FQueryCab.SQL.Text :=
     'SELECT PV.NUMERO, PV.DATA_EMISSAO, PV.DATA_ENTREGA, PV.STATUS, ' +
-    'PV.SUBTOTAL, PV.DESCONTO, PV.TOTAL, PV.OBSERVACOES, ' +
+    'PV.SUBTOTAL, PV.DESCONTO, COALESCE(PV.ACRESCIMO, 0) AS ACRESCIMO, ' +
+    'PV.TOTAL, PV.OBSERVACOES, ' +
     'C.NOME AS CLIENTE ' +
     'FROM PEDIDO_VENDA PV ' +
     'JOIN PESSOA C ON C.ID = PV.CLIENTE_ID AND C.TIPO = ''C'' ' +
@@ -142,6 +144,8 @@ begin
     FQueryCab.FieldByName('SUBTOTAL').AsFloat);
   lblDescontoValor.Caption := 'Desconto: R$ ' + FormatFloat('#,##0.00',
     FQueryCab.FieldByName('DESCONTO').AsFloat);
+  lblAcrescimoValor.Caption := 'Acréscimo: R$ ' + FormatFloat('#,##0.00',
+    FQueryCab.FieldByName('ACRESCIMO').AsFloat);
   lblTotalValor.Caption := 'Total: R$ ' + FormatFloat('#,##0.00',
     FQueryCab.FieldByName('TOTAL').AsFloat);
   lblObsValor.Caption := 'Observações: ' +
@@ -154,7 +158,8 @@ begin
   FQueryItens.SQL.Text :=
     'SELECT P.DESCRICAO AS PRODUTO, P.CODIGO, I.QUANTIDADE, ' +
     'COALESCE(NULLIF(I.VALOR_UNITARIO, 0), I.PRECO_UNITARIO) AS VALOR_UNIT, ' +
-    'I.DESCONTO, I.VALOR_TOTAL, I.CFOP ' +
+    'I.DESCONTO, COALESCE(I.ACRESCIMO, 0) AS ACRESCIMO, ' +
+    'I.VALOR_TOTAL, I.CFOP ' +
     'FROM ITEM_PEDIDO I ' +
     'JOIN PRODUTO P ON P.ID = I.PRODUTO_ID ' +
     'WHERE I.PEDIDO_VENDA_ID = :PED ' +

@@ -107,7 +107,9 @@ begin
     AItensServico[I].ProdutoId := LItem.Get('produto_id', Int64(0));
     AItensServico[I].Quantidade := LItem.Get('quantidade', Double(0));
     AItensServico[I].Desconto := LItem.Get('desconto', Double(0));
+    AItensServico[I].Acrescimo := 0;
     AItensServico[I].Cfop := LItem.Get('cfop', '');
+    AItensServico[I].Tamanhos := nil;
     LDado := LItem.Find('valor_unitario');
     if LDado <> nil then
       AItensServico[I].ValorUnitario := LDado.AsFloat

@@ -35,19 +35,21 @@ Firebird: **31 chars** por identificador e `DEFAULT` **antes** de `NOT NULL`;
 
 ---
 
-## PONTO DE PARADA — save para retomada (16/12/2026, fim do bloco F11 desktop)
+## PONTO DE PARADA — save para retomada (16/12/2026, fim do bloco F14)
 
 - **ESTADO ATUAL (16/12/2026): HEAD = commit deste bloco** (ver `git log -1`),
   sincronizado com `origin/master`. Arvore limpa: so `tmp_shots/` untracked
   (nunca commitar).
 - Antes de qualquer edicao, **ler o canal** `Documentacao\COMUNICACAO_AGENTES.md`
   e avisar antes de mexer em arquivo compartilhado ou reiniciar a API.
-- API 9000 no ar (PID **8268**), `/api/health` ok/banco=ok (pool 8).
-  **Nao parar/recompilar/reiniciar sem aviso previo no canal.**
+- API 9000 no ar (PID **8268**), `/api/health` ok/banco=ok (pool 8), binario
+  anterior ao F14. O codigo F14 da API foi compilado em diretorio temporario e
+  validado em instancia temporaria na 9001 (`api_f1.ps1` + smoke F14).
+  **Para carregar o F14 na 9000: rebuild + restart com aviso previo no canal.**
 - Ollama local em `127.0.0.1:11434` (opcional para testes de LLM gratuito;
   modelos `llama3.2:3b` e `nomic-embed-text:latest`).
 - Baseline ao voltar: `Scripts\build_desktop.bat` **0/0**,
-  `Scripts\run_tests.bat` **426/426**, `Scripts\run_tests_android.bat`
+  `Scripts\run_tests.bat` **428/428**, `Scripts\run_tests_android.bat`
   **BUILD SUCCESSFUL** (`:app` 12/12), `Scripts\build_bipe.bat`
   **BUILD SUCCESSFUL**, `Scripts\testes\api_todos.ps1` **7/7 OK** (inclui
   `api_assistente.ps1`), `Scripts\testes\api_cors.ps1` **OK**.
@@ -99,8 +101,19 @@ Firebird: **31 chars** por identificador e `DEFAULT` **antes** de `NOT NULL`;
   criado por codigo aceita valor com virgula/ponto; 4 testes novos em
   `uCaixaTest` e limpeza dos caixas de teste corrigida em `uPDVTest`
   (suite **426/426**; E2E de UI temporario OK e banco limpo).
-- Proximo: itens restantes do roadmap (F10 API/exclusao logica, F15 backup
-  pela UI, F12 copiloto, F14, T5 etc.), operacao/HTTPS real (proxy reverso
+- **F14 desktop/API CONCLUIDO (marco 3.106):** desconto/acrescimo
+  (frete/encargos) no pedido e nos itens em `TPedidoVendaService` (totais
+  `qtd*valor - desconto + acrescimo` e `subtotal - desconto + acrescimo`,
+  validacao de negativos, gravacao de `PEDIDO_VENDA.ACRESCIMO`/
+  `ITEM_PEDIDO.ACRESCIMO` e auditoria `ACRESCIMO=`), `uOrcamentoService`,
+  `uFrmPedidoVenda` (campos item/pedido + coluna `Acresc.`), `uFrmPedidoDetalhe`,
+  `uRotasVendas`/`uRotasOrcamentos` (`acrescimo` no POST/GET e 400 para
+  negativos); 2 testes novos em `uPedidoVendaTest` (suite **428/428**; E2E UI
+  temporario OK e banco limpo; API temp na 9001 com api_f1 + smoke F14 OK).
+  API 9000 nao reiniciada (PID 8268, binario anterior); restart pendente.
+- Proximo: itens restantes do roadmap (F12 copiloto - revisar/documentar,
+  F10 API/exclusao logica - definir abordagem, F15 backup pela UI, T5 etc.),
+  operacao/HTTPS real (proxy reverso
   na frente da API); provedor LLM externo pago segue opcional quando o usuario
   fornecer chave (nunca commitar).
 - Bloqueios externos: credenciais sandbox MP + `PAG_WEBHOOK_SECRET` (nunca
@@ -1571,3 +1584,42 @@ em cópia. Build 0 erros · suíte **62/62**. Conteúdo:
 - **Escopo:** só desktop (`uCaixaService.pas`, `uFrmCaixa.pas/.lfm`,
   `uCaixaTest.pas`, `uPDVTest.pas`); sem mudança em API/Android/banco/schema;
   API 9000 não foi reiniciada.
+
+---
+
+## Atualizacao 16/12/2026 (F14: acrescimo no pedido de venda e itens)
+
+- **F14 desktop/API (marco 3.106):** `TPedidoVendaService` passou a aceitar
+  `TItemPedidoEntrada.Acrescimo` e `AAcrescimo = 0` em `TotalItemPedido`,
+  `TotalDoPedidoVenda`, `TotalDoPedido` e `SalvarPedido` (10o arg, apos
+  `ADataEntrega`), mantendo compatibilidade com os chamadores existentes.
+  Totais: item = `qtd*valor - desconto + acrescimo`; pedido =
+  `subtotal - desconto + acrescimo`, nunca negativos; acrescimo negativo do
+  item/pedido e recusado. Gravacao de `PEDIDO_VENDA.ACRESCIMO` e
+  `ITEM_PEDIDO.ACRESCIMO` (colunas ja existentes) e auditoria com
+  `ACRESCIMO=`.
+- **Orcamento/telas:** `uOrcamentoService` valida acrescimo negativo do item e
+  `AtualizarOrcamento` calcula/grava `ACRESCIMO`; `uFrmOrcamento` e
+  `uOrcamentoTest` inicializam `Acrescimo := 0`. `uFrmPedidoVenda` ganhou
+  `edtAcrescItem`, `edtAcrescimo` (OnExit recalcula) e coluna `Acresc.` na grade
+  (9 colunas, indices ajustados); `uFrmPedidoDetalhe` le `PV.ACRESCIMO` e
+  `I.ACRESCIMO` e exibe o acrescimo.
+- **API:** `uRotasVendas` le `acrescimo` do item e do pedido, recusa negativos
+  com 400, calcula os totais com acrescimo, chama `SalvarPedido(..., 'P', 0,
+  LAcrescimo)` e devolve `acrescimo` no POST/GET (e `desconto`/`acrescimo` no
+  item do GET); `uRotasOrcamentos` inicializa `Acrescimo := 0` e
+  `Tamanhos := nil`.
+- **Testes/validacao:** `uPedidoVendaTest` ganhou `TestPedidoSalvarComAcrescimo`
+  e `TestPedidoSalvarAcrescimoComGrade`, alem de asserts de totais/recusas
+  negativas; `build_desktop.bat` **0/0**; `run_tests.bat` **428/428**. Smoke
+  `telas_todas_ui.ps1 -ApenasId 7 -SemEvidencia` 1/1 (29 controles); E2E de UI
+  temporario (fora do repo) salvou pedido com item 2*10-1+3=22 e pedido
+  desconto 2 + acrescimo 5 = 25, conferiu banco (ACRESCIMO 5/3, totais,
+  auditoria ACRESCIMO=5), 0 sobras e `TESTE_TELAS_DESKTOP.md` restaurado.
+  API compilada em diretorio temporario e testada em instancia temporaria na
+  9001: `api_f1.ps1` OK + smoke F14 OK (POST/GET, totais, 400 negativos,
+  auditoria, 0 sobras).
+- **Escopo:** desktop + API (Services/Rotas) + testes; sem mudanca em
+  Android/banco/schema (colunas `ACRESCIMO` ja existiam). API 9000 **nao foi
+  reiniciada** (PID 8268, binario anterior ao F14); rebuild + restart com aviso
+  previo no canal para carregar o F14 na 9000.

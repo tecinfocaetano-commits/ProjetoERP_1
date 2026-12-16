@@ -90,7 +90,9 @@ begin
     AItensServico[I].ProdutoId := LItem.Get('produto_id', Int64(0));
     AItensServico[I].Quantidade := LItem.Get('quantidade', Double(0));
     AItensServico[I].Desconto := LItem.Get('desconto', Double(0));
+    AItensServico[I].Acrescimo := LItem.Get('acrescimo', Double(0));
     AItensServico[I].Cfop := LItem.Get('cfop', '');
+    AItensServico[I].Tamanhos := nil;
     LDado := LItem.Find('valor_unitario');
     if LDado <> nil then
       AItensServico[I].ValorUnitario := LDado.AsFloat
@@ -246,6 +248,7 @@ begin
     LObj.Add('total', LQuery.FieldByName('TOTAL').AsFloat);
     LObj.Add('subtotal', LQuery.FieldByName('SUBTOTAL').AsFloat);
     LObj.Add('desconto', LQuery.FieldByName('DESCONTO').AsFloat);
+    LObj.Add('acrescimo', LQuery.FieldByName('ACRESCIMO').AsFloat);
     LQuery.Close;
 
     // Itens
@@ -262,6 +265,8 @@ begin
       LItem.Add('produto', LQuery.FieldByName('PRODUTO_DESC').AsString);
       LItem.Add('quantidade', LQuery.FieldByName('QUANTIDADE').AsFloat);
       LItem.Add('valor_unitario', LQuery.FieldByName('PRECO_UNITARIO').AsFloat);
+      LItem.Add('desconto', LQuery.FieldByName('DESCONTO').AsFloat);
+      LItem.Add('acrescimo', LQuery.FieldByName('ACRESCIMO').AsFloat);
       LItem.Add('valor_total', LQuery.FieldByName('VALOR_TOTAL').AsFloat);
       LItens.Add(LItem);
       LQuery.Next;
@@ -287,7 +292,7 @@ var
   LResposta: TJSONObject;
   LUsuarioId, LEmpresaId: Int64;
   LClienteId, LId, LFormaId, LCondicaoId: Int64;
-  LDesconto, LSubtotal, LTotal: Double;
+  LDesconto, LAcrescimo, LSubtotal, LTotal: Double;
   LNumero, LMensagem: string;
 begin
   DadosDoToken(Req, LUsuarioId, LEmpresaId);
@@ -331,6 +336,13 @@ begin
           THTTPStatus.BadRequest);
         Exit;
       end;
+      LAcrescimo := LBody.Get('acrescimo', Double(0));
+      if LAcrescimo < 0 then
+      begin
+        EnviarErro(Res, 'O acréscimo da venda não pode ser negativo.',
+          THTTPStatus.BadRequest);
+        Exit;
+      end;
 
       LConexao := TConexao.GetInstance;
       LQuery := TSQLQuery.Create(nil);
@@ -354,12 +366,14 @@ begin
         LFormaId := LBody.Get('forma_pagamento_id', Int64(0));
         LCondicaoId := LBody.Get('condicao_pagamento_id', Int64(0));
         LSubtotal := LServico.SubtotalDosItens(LItensServico);
-        LTotal := LServico.TotalDoPedido(LItensServico, LDesconto);
+        LTotal := LServico.TotalDoPedido(LItensServico, LDesconto, LAcrescimo);
 
         { F1: SalvarPedido valida cliente/itens/totais, usa a empresa e o
-          usuário do JWT via TSessao, grava STATUS 'P' e audita INSERT. }
+          usuário do JWT via TSessao, grava STATUS 'P' e audita INSERT.
+          F14: desconto/acréscimo do pedido e dos itens (frete/encargos). }
         LId := LServico.SalvarPedido(LClienteId, LNumero, LItensServico,
-          LDesconto, LFormaId, LCondicaoId, LBody.Get('observacoes', ''));
+          LDesconto, LFormaId, LCondicaoId, LBody.Get('observacoes', ''),
+          'P', 0, LAcrescimo);
       finally
         LServico.Free;
       end;
@@ -370,6 +384,7 @@ begin
         LResposta.Add('numero', LNumero);
         LResposta.Add('subtotal', LSubtotal);
         LResposta.Add('desconto', LDesconto);
+        LResposta.Add('acrescimo', LAcrescimo);
         LResposta.Add('total', LTotal);
         LResposta.Add('message', 'Venda criada com sucesso');
         Res.Send(LResposta.AsJSON).Status(THTTPStatus.Created);

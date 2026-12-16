@@ -99,6 +99,13 @@ object frmPedidoDetalhe: TfrmPedidoDetalhe
       Width = 120
       Caption = '-'
     end
+    object lblAcrescimoValor: TLabel
+      Left = 490
+      Height = 14
+      Top = 66
+      Width = 130
+      Caption = '-'
+    end
     object lblTotalValor: TLabel
       Left = 620
       Height = 14
