@@ -53,7 +53,7 @@ object frmInventario: TfrmInventario
       TabOrder = 1
     end
     object chkApenasComEstoque: TCheckBox
-      Left = 370
+      Left = 354
       Height = 20
       Top = 10
       Width = 130
@@ -62,7 +62,7 @@ object frmInventario: TfrmInventario
       TabOrder = 2
     end
     object chkAbaixoMinimo: TCheckBox
-      Left = 520
+      Left = 492
       Height = 20
       Top = 10
       Width = 130
@@ -70,14 +70,23 @@ object frmInventario: TfrmInventario
       OnChange = chkAbaixoMinimoChange
       TabOrder = 3
     end
+    object btnContar: TBitBtn
+      Left = 630
+      Height = 30
+      Top = 5
+      Width = 80
+      Caption = 'Contar...'
+      OnClick = btnContarClick
+      TabOrder = 4
+    end
     object btnFechar: TBitBtn
-      Left = 750
+      Left = 718
       Height = 30
       Top = 5
       Width = 90
       Caption = 'Fechar'
       OnClick = btnFecharClick
-      TabOrder = 4
+      TabOrder = 5
     end
   end
   object dbGrid: TDBGrid

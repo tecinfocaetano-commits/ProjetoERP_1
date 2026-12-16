@@ -36,6 +36,18 @@ type
     ValorEstoque: Double;
   end;
 
+  { Resultado de uma contagem de inventario: saldo anterior, quantidade
+    contada, diferenca e os movimentos gerados ('I' da contagem e, quando
+    ha diferenca, 'A' ou 'S' do ajuste). }
+  TResultadoContagemInventario = record
+    ProdutoId: Int64;
+    SaldoAnterior: Double;
+    QuantidadeContada: Double;
+    Diferenca: Double;
+    MovimentoInventarioId: Int64;
+    MovimentoAjusteId: Int64;
+  end;
+
   { TInventarioService }
   TInventarioService = class
   private
@@ -55,6 +67,16 @@ type
 
     { Calcula o valor total do estoque da empresa. }
     function ValorTotalEstoque: Double;
+
+    { Registra a contagem fisica de um produto: grava o movimento 'I' com a
+      quantidade contada (que nao altera o saldo pela trigger) e, se houver
+      diferenca para o saldo atual, grava tambem o ajuste ('A' quando a
+      contagem e maior, 'S' quando menor) na mesma transacao, com auditoria
+      em LOG_SISTEMA. Aceita somente produto ativo, com CONTROLA_ESTOQUE='S'
+      e da empresa da sessao. }
+    function RegistrarContagem(AProdutoId: Int64; AQuantidadeContada: Double;
+      const ADocumento: string = ''; const AObservacao: string = ''):
+      TResultadoContagemInventario;
   end;
 
 implementation
@@ -65,6 +87,9 @@ uses
 const
   { O CAST do parâmetro evita "string right truncation" no filtro. }
   SQL_FILTRO_TEXTO = 'VARCHAR(1000)';
+  { MOVIMENTO_ESTOQUE.DOCUMENTO e OBSERVACAO tem 50 e 255 caracteres. }
+  TAMANHO_DOCUMENTO = 50;
+  TAMANHO_OBSERVACAO = 255;
 
 constructor TInventarioService.Create;
 begin
@@ -151,6 +176,125 @@ begin
     LQuery.ParamByName('EMP').AsLargeInt := TSessao.GetInstance.EmpresaId;
     LQuery.Open;
     Result := LQuery.FieldByName('VALOR').AsFloat;
+  finally
+    LQuery.Free;
+  end;
+end;
+
+function TInventarioService.RegistrarContagem(AProdutoId: Int64;
+  AQuantidadeContada: Double; const ADocumento, AObservacao: string):
+  TResultadoContagemInventario;
+var
+  LQuery: TSQLQuery;
+  LSaldoAnterior, LDiferenca, LCusto: Double;
+  LDocumento, LObservacao: string;
+
+  function InserirMovimento(const ATipo: string; AQuantidade: Double): Int64;
+  begin
+    LQuery.Close;
+    LQuery.SQL.Text :=
+      'INSERT INTO MOVIMENTO_ESTOQUE (EMPRESA_ID, PRODUTO_ID, TIPO, ' +
+      '  QUANTIDADE, CUSTO_UNITARIO, DOCUMENTO, OBSERVACAO, USUARIO_ID) ' +
+      'VALUES (:EMP, :PROD, :TIPO, :QTD, :CUSTO, :DOC, :OBS, :USR) ' +
+      'RETURNING ID';
+    LQuery.ParamByName('EMP').AsLargeInt := TSessao.GetInstance.EmpresaId;
+    LQuery.ParamByName('PROD').AsLargeInt := AProdutoId;
+    LQuery.ParamByName('TIPO').AsString := ATipo;
+    LQuery.ParamByName('QTD').AsFloat := AQuantidade;
+    LQuery.ParamByName('CUSTO').AsFloat := LCusto;
+    LQuery.ParamByName('DOC').AsString := LDocumento;
+    LQuery.ParamByName('OBS').AsString := LObservacao;
+    LQuery.ParamByName('USR').AsLargeInt := TSessao.GetInstance.UsuarioId;
+    LQuery.Open;
+    Result := LQuery.FieldByName('ID').AsLargeInt;
+    LQuery.Close;
+
+    RegistrarAuditoriaSegura('MOVIMENTO_ESTOQUE', 'INSERT', Result, '',
+      ResumoAuditoria([
+        'PRODUTO_ID=' + IntToStr(AProdutoId),
+        'TIPO=' + ATipo,
+        'QUANTIDADE=' + FloatToStr(AQuantidade),
+        'CUSTO_UNITARIO=' + FloatToStr(LCusto),
+        'DOCUMENTO=' + LDocumento,
+        'ORIGEM=INVENTARIO']));
+  end;
+
+begin
+  if AProdutoId <= 0 then
+    raise Exception.Create('Selecione um produto para a contagem.');
+  if AQuantidadeContada < 0 then
+    raise Exception.Create('A quantidade contada nao pode ser negativa.');
+  if Length(ADocumento) > TAMANHO_DOCUMENTO then
+    raise Exception.CreateFmt('O documento deve ter no maximo %d caracteres.',
+      [TAMANHO_DOCUMENTO]);
+  if Length(AObservacao) > TAMANHO_OBSERVACAO then
+    raise Exception.CreateFmt('A observacao deve ter no maximo %d caracteres.',
+      [TAMANHO_OBSERVACAO]);
+
+  LDocumento := Trim(ADocumento);
+  LObservacao := Trim(AObservacao);
+
+  Result.ProdutoId := AProdutoId;
+  Result.SaldoAnterior := 0;
+  Result.QuantidadeContada := AQuantidadeContada;
+  Result.Diferenca := 0;
+  Result.MovimentoInventarioId := 0;
+  Result.MovimentoAjusteId := 0;
+
+  FConexao.IniciarTransacao;
+  LQuery := TSQLQuery.Create(nil);
+  try
+    try
+      LQuery.DataBase := FConexao.Connection;
+      LQuery.Transaction := FConexao.Transaction;
+
+      LQuery.SQL.Text :=
+        'SELECT FIRST 1 ID, CAST(COALESCE(PRECO_CUSTO, 0) AS NUMERIC(15,4)) AS CUSTO ' +
+        'FROM PRODUTO ' +
+        'WHERE ID = :ID AND EMPRESA_ID = :EMP ' +
+        '  AND CONTROLA_ESTOQUE = ''S'' AND ATIVO = ''A''';
+      LQuery.ParamByName('ID').AsLargeInt := AProdutoId;
+      LQuery.ParamByName('EMP').AsLargeInt := TSessao.GetInstance.EmpresaId;
+      LQuery.Open;
+      if LQuery.IsEmpty then
+        raise Exception.Create(
+          'Produto nao encontrado ou nao disponivel para inventario.');
+      LCusto := LQuery.FieldByName('CUSTO').AsFloat;
+      LQuery.Close;
+
+      LQuery.SQL.Text :=
+        'SELECT CAST(COALESCE(SUM(QUANTIDADE), 0) AS NUMERIC(15,4)) AS SALDO ' +
+        'FROM ESTOQUE WHERE EMPRESA_ID = :EMP AND PRODUTO_ID = :PROD';
+      LQuery.ParamByName('EMP').AsLargeInt := TSessao.GetInstance.EmpresaId;
+      LQuery.ParamByName('PROD').AsLargeInt := AProdutoId;
+      LQuery.Open;
+      LSaldoAnterior := LQuery.FieldByName('SALDO').AsFloat;
+      LQuery.Close;
+
+      LDiferenca := AQuantidadeContada - LSaldoAnterior;
+      if Abs(LDiferenca) < 0.00005 then
+        LDiferenca := 0
+      else
+        LDiferenca := Round(LDiferenca * 10000) / 10000;
+
+      Result.SaldoAnterior := LSaldoAnterior;
+      Result.Diferenca := LDiferenca;
+
+      { a contagem 'I' fica registrada mesmo sem diferenca; a trigger
+        TRG_MOVEST_AI nao altera o saldo para 'I' }
+      Result.MovimentoInventarioId :=
+        InserirMovimento('I', AQuantidadeContada);
+
+      if LDiferenca > 0 then
+        Result.MovimentoAjusteId := InserirMovimento('A', LDiferenca)
+      else if LDiferenca < 0 then
+        Result.MovimentoAjusteId := InserirMovimento('S', -LDiferenca);
+
+      FConexao.Confirmar;
+    except
+      FConexao.Cancelar;
+      raise;
+    end;
   finally
     LQuery.Free;
   end;

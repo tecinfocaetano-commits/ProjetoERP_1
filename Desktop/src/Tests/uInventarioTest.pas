@@ -51,6 +51,8 @@ var
   LCount: Integer;
   LValorAntes, LValorDepois, LDelta: Double;
   LDesc: string;
+  LRes: TResultadoContagemInventario;
+  LDeu: Boolean;
 
   function NovoCodigo(const APrefixo: string): string;
   begin
@@ -146,9 +148,22 @@ var
       try
         LQuery.Close;
         LQuery.SQL.Text :=
+          'DELETE FROM LOG_SISTEMA WHERE TABELA = ''MOVIMENTO_ESTOQUE'' ' +
+          '  AND OPERACAO = ''INSERT'' AND REGISTRO_ID IN (' +
+          '  SELECT ID FROM MOVIMENTO_ESTOQUE WHERE PRODUTO_ID = :ID)';
+        LQuery.ParamByName('ID').AsLargeInt := AIds[I];
+        LQuery.ExecSQL;
+        LQuery.Close;
+        LQuery.SQL.Text :=
+          'DELETE FROM MOVIMENTO_ESTOQUE WHERE PRODUTO_ID = :ID';
+        LQuery.ParamByName('ID').AsLargeInt := AIds[I];
+        LQuery.ExecSQL;
+        LQuery.Close;
+        LQuery.SQL.Text :=
           'DELETE FROM ESTOQUE WHERE PRODUTO_ID = :ID';
         LQuery.ParamByName('ID').AsLargeInt := AIds[I];
         LQuery.ExecSQL;
+        LQuery.Close;
         LQuery.SQL.Text :=
           'DELETE FROM PRODUTO WHERE ID = :ID';
         LQuery.ParamByName('ID').AsLargeInt := AIds[I];
@@ -168,6 +183,65 @@ var
       Inc(Result);
       LLista.Next;
     end;
+  end;
+
+  function QuaseIgual(A, B: Double): Boolean;
+  begin
+    Result := Abs(A - B) < 0.0001;
+  end;
+
+  function SaldoEstoque(AProdutoId: Int64): Double;
+  begin
+    LQuery.Close;
+    LQuery.SQL.Text :=
+      'SELECT CAST(COALESCE(SUM(QUANTIDADE), 0) AS NUMERIC(15,4)) AS SALDO ' +
+      'FROM ESTOQUE WHERE EMPRESA_ID = :EMP AND PRODUTO_ID = :PROD';
+    LQuery.ParamByName('EMP').AsLargeInt := LSessao.EmpresaId;
+    LQuery.ParamByName('PROD').AsLargeInt := AProdutoId;
+    LQuery.Open;
+    Result := LQuery.FieldByName('SALDO').AsFloat;
+    LQuery.Close;
+  end;
+
+  function ContarMovimentosProduto(AProdutoId: Int64): Integer;
+  begin
+    LQuery.Close;
+    LQuery.SQL.Text :=
+      'SELECT COUNT(*) FROM MOVIMENTO_ESTOQUE WHERE PRODUTO_ID = :ID';
+    LQuery.ParamByName('ID').AsLargeInt := AProdutoId;
+    LQuery.Open;
+    Result := LQuery.Fields[0].AsInteger;
+    LQuery.Close;
+  end;
+
+  function QuantidadeMovimento(AProdutoId: Int64;
+    const ATipo: string): Double;
+  begin
+    LQuery.Close;
+    LQuery.SQL.Text :=
+      'SELECT FIRST 1 QUANTIDADE FROM MOVIMENTO_ESTOQUE ' +
+      'WHERE PRODUTO_ID = :ID AND TIPO = :TIPO ORDER BY ID DESC';
+    LQuery.ParamByName('ID').AsLargeInt := AProdutoId;
+    LQuery.ParamByName('TIPO').AsString := ATipo;
+    LQuery.Open;
+    if LQuery.IsEmpty then
+      Result := -1
+    else
+      Result := LQuery.FieldByName('QUANTIDADE').AsFloat;
+    LQuery.Close;
+  end;
+
+  function ContarLogMovimento(ARegistroId: Int64): Integer;
+  begin
+    LQuery.Close;
+    LQuery.SQL.Text :=
+      'SELECT COUNT(*) FROM LOG_SISTEMA ' +
+      'WHERE TABELA = ''MOVIMENTO_ESTOQUE'' AND OPERACAO = ''INSERT'' ' +
+      '  AND REGISTRO_ID = :REG';
+    LQuery.ParamByName('REG').AsLargeInt := ARegistroId;
+    LQuery.Open;
+    Result := LQuery.Fields[0].AsInteger;
+    LQuery.Close;
   end;
 
 begin
@@ -341,6 +415,167 @@ begin
     except
       on E: Exception do
         ASuite.AddResult('TestInvValorTotalEstoque', False, E.Message);
+    end;
+
+    // F10 desktop: contagem acima do saldo gera 'I' + 'A' e aumenta o saldo
+    try
+      LId := CriarProduto(NovoCodigo('INVCP'),
+        NovoTexto('INVENTARIO CONTAGEM POSITIVA'), 10, 5);
+      CriarOuAtualizarEstoque(LId, 10);
+      LRes := LService.RegistrarContagem(LId, 15, 'INV-TESTE',
+        'contagem positiva');
+      AssertTrue(QuaseIgual(10, LRes.SaldoAnterior),
+        'saldo anterior deve ser 10');
+      AssertTrue(QuaseIgual(15, LRes.QuantidadeContada),
+        'quantidade contada deve ser 15');
+      AssertTrue(QuaseIgual(5, LRes.Diferenca),
+        'diferenca deve ser +5');
+      AssertTrue(LRes.MovimentoInventarioId > 0,
+        'movimento de inventario deve ser gerado');
+      AssertTrue(LRes.MovimentoAjusteId > 0,
+        'movimento de ajuste deve ser gerado');
+      AssertTrue(QuaseIgual(15, SaldoEstoque(LId)),
+        'saldo deve passar para 15');
+      AssertTrue(QuaseIgual(15, QuantidadeMovimento(LId, 'I')),
+        'movimento I deve guardar a quantidade contada');
+      AssertTrue(QuaseIgual(5, QuantidadeMovimento(LId, 'A')),
+        'movimento A deve guardar a diferenca');
+      AssertEquals('2', IntToStr(ContarMovimentosProduto(LId)),
+        'devem existir 2 movimentos (I e A)');
+      AssertTrue(ContarLogMovimento(LRes.MovimentoInventarioId) = 1,
+        'movimento I deve ser auditado');
+      AssertTrue(ContarLogMovimento(LRes.MovimentoAjusteId) = 1,
+        'movimento A deve ser auditado');
+      ASuite.AddResult('TestInvContagemAjustePositivo', True, '');
+    except
+      on E: Exception do
+        ASuite.AddResult('TestInvContagemAjustePositivo', False, E.Message);
+    end;
+
+    // F10 desktop: contagem abaixo do saldo gera 'I' + 'S' e reduz o saldo
+    try
+      LId := CriarProduto(NovoCodigo('INVCN'),
+        NovoTexto('INVENTARIO CONTAGEM NEGATIVA'), 10, 5);
+      CriarOuAtualizarEstoque(LId, 20);
+      LRes := LService.RegistrarContagem(LId, 8);
+      AssertTrue(QuaseIgual(20, LRes.SaldoAnterior),
+        'saldo anterior deve ser 20');
+      AssertTrue(QuaseIgual(-12, LRes.Diferenca),
+        'diferenca deve ser -12');
+      AssertTrue(LRes.MovimentoAjusteId > 0,
+        'movimento de ajuste deve ser gerado');
+      AssertTrue(QuaseIgual(8, SaldoEstoque(LId)),
+        'saldo deve passar para 8');
+      AssertTrue(QuaseIgual(8, QuantidadeMovimento(LId, 'I')),
+        'movimento I deve guardar a quantidade contada');
+      AssertTrue(QuaseIgual(12, QuantidadeMovimento(LId, 'S')),
+        'movimento S deve guardar a diferenca em modulo');
+      AssertTrue(QuantidadeMovimento(LId, 'A') < 0,
+        'nao deve existir movimento A');
+      AssertEquals('2', IntToStr(ContarMovimentosProduto(LId)),
+        'devem existir 2 movimentos (I e S)');
+      AssertTrue(ContarLogMovimento(LRes.MovimentoInventarioId) = 1,
+        'movimento I deve ser auditado');
+      AssertTrue(ContarLogMovimento(LRes.MovimentoAjusteId) = 1,
+        'movimento S deve ser auditado');
+      ASuite.AddResult('TestInvContagemAjusteNegativo', True, '');
+    except
+      on E: Exception do
+        ASuite.AddResult('TestInvContagemAjusteNegativo', False, E.Message);
+    end;
+
+    // F10 desktop: contagem igual ao saldo so registra 'I'
+    try
+      LId := CriarProduto(NovoCodigo('INVCZ'),
+        NovoTexto('INVENTARIO CONTAGEM ZERADA'), 10, 5);
+      CriarOuAtualizarEstoque(LId, 7);
+      LRes := LService.RegistrarContagem(LId, 7);
+      AssertTrue(QuaseIgual(0, LRes.Diferenca),
+        'sem diferenca o ajuste deve ser zero');
+      AssertEquals('0', IntToStr(LRes.MovimentoAjusteId),
+        'nao deve haver movimento de ajuste');
+      AssertTrue(LRes.MovimentoInventarioId > 0,
+        'movimento de inventario deve ser gerado');
+      AssertTrue(QuaseIgual(7, SaldoEstoque(LId)),
+        'saldo deve permanecer 7');
+      AssertEquals('1', IntToStr(ContarMovimentosProduto(LId)),
+        'deve existir apenas o movimento I');
+      AssertTrue(ContarLogMovimento(LRes.MovimentoInventarioId) = 1,
+        'movimento I deve ser auditado');
+      ASuite.AddResult('TestInvContagemSemDiferenca', True, '');
+    except
+      on E: Exception do
+        ASuite.AddResult('TestInvContagemSemDiferenca', False, E.Message);
+    end;
+
+    // F10 desktop: recusas da contagem (quantidade, produto inativo/outra
+    // empresa/sem controle de estoque, documento longo) sem efeitos
+    try
+      LId := CriarProduto(NovoCodigo('INVCR'),
+        NovoTexto('INVENTARIO CONTAGEM RECUSA'), 10, 5);
+      CriarOuAtualizarEstoque(LId, 5);
+      LId2 := CriarProduto(NovoCodigo('INVRI'),
+        NovoTexto('INVENTARIO INATIVO CONTAGEM'), 10, 5, 'S', 'I');
+
+      LDeu := False;
+      try
+        LService.RegistrarContagem(LId, -1);
+      except
+        on E: Exception do LDeu := True;
+      end;
+      AssertTrue(LDeu, 'quantidade negativa deve ser recusada');
+
+      LDeu := False;
+      try
+        LService.RegistrarContagem(0, 1);
+      except
+        on E: Exception do LDeu := True;
+      end;
+      AssertTrue(LDeu, 'produto invalido deve ser recusado');
+
+      LDeu := False;
+      try
+        LService.RegistrarContagem(LId2, 1);
+      except
+        on E: Exception do LDeu := True;
+      end;
+      AssertTrue(LDeu, 'produto inativo deve ser recusado');
+
+      LDeu := False;
+      try
+        LService.RegistrarContagem(LIdOutra, 1);
+      except
+        on E: Exception do LDeu := True;
+      end;
+      AssertTrue(LDeu, 'produto de outra empresa deve ser recusado');
+
+      LId2 := CriarProduto(NovoCodigo('INVRQ'),
+        NovoTexto('INVENTARIO SEM CONTROLE CONTAGEM'), 10, 5, 'N', 'A');
+      LDeu := False;
+      try
+        LService.RegistrarContagem(LId2, 1);
+      except
+        on E: Exception do LDeu := True;
+      end;
+      AssertTrue(LDeu, 'produto sem controle de estoque deve ser recusado');
+
+      LDeu := False;
+      try
+        LService.RegistrarContagem(LId, 5,
+          StringOfChar('D', 51), 'observacao');
+      except
+        on E: Exception do LDeu := True;
+      end;
+      AssertTrue(LDeu, 'documento acima de 50 caracteres deve ser recusado');
+
+      AssertTrue(QuaseIgual(5, SaldoEstoque(LId)),
+        'saldo nao pode mudar em caso de recusa');
+      AssertEquals('0', IntToStr(ContarMovimentosProduto(LId)),
+        'nenhum movimento deve ser gravado em caso de recusa');
+      ASuite.AddResult('TestInvContagemRecusas', True, '');
+    except
+      on E: Exception do
+        ASuite.AddResult('TestInvContagemRecusas', False, E.Message);
     end;
 
   finally

@@ -15,7 +15,7 @@
    este texto pode estar um passo atrás.
 3. Ler "Estado atual" abaixo e abrir os arquivos citados.
 4. `Scripts\build_desktop.bat` (deve linkar) e `Scripts\run_tests.bat`
-   (deve dar **418/418**). Ruído conhecido: `InitializeFppkg failed`.
+   (deve dar **422/422**). Ruído conhecido: `InitializeFppkg failed`.
    Para o Android: `Scripts\run_tests_android.bat` (**12/12** no `:app`,
    `:bipe`/`:pdv` sem testes JVM; cobre `:app`, `:bipe` e `:pdv`),
    `Scripts\build_pdv.bat` (APK do PDV) e `Scripts\build_bipe.bat` (APK do Bipe).
@@ -35,7 +35,7 @@ Firebird: **31 chars** por identificador e `DEFAULT` **antes** de `NOT NULL`;
 
 ---
 
-## PONTO DE PARADA — save para retomada (16/12/2026, fim do bloco F8 desktop)
+## PONTO DE PARADA — save para retomada (16/12/2026, fim do bloco F10 desktop)
 
 - **ESTADO ATUAL (16/12/2026): HEAD = commit deste bloco** (ver `git log -1`),
   sincronizado com `origin/master`. Arvore limpa: so `tmp_shots/` untracked
@@ -47,7 +47,7 @@ Firebird: **31 chars** por identificador e `DEFAULT` **antes** de `NOT NULL`;
 - Ollama local em `127.0.0.1:11434` (opcional para testes de LLM gratuito;
   modelos `llama3.2:3b` e `nomic-embed-text:latest`).
 - Baseline ao voltar: `Scripts\build_desktop.bat` **0/0**,
-  `Scripts\run_tests.bat` **418/418**, `Scripts\run_tests_android.bat`
+  `Scripts\run_tests.bat` **422/422**, `Scripts\run_tests_android.bat`
   **BUILD SUCCESSFUL** (`:app` 12/12), `Scripts\build_bipe.bat`
   **BUILD SUCCESSFUL**, `Scripts\testes\api_todos.ps1` **7/7 OK** (inclui
   `api_assistente.ps1`), `Scripts\testes\api_cors.ps1` **OK**.
@@ -88,8 +88,13 @@ Firebird: **31 chars** por identificador e `DEFAULT` **antes** de `NOT NULL`;
   `AtualizarOrcamento` sem duplicar e "Gerar Pedido" converte o orcamento
   carregado; 3 testes novos em `uOrcamentoTest` (suite **418/418**; E2E de UI
   temporario OK e banco limpo).
-- Proximo: itens restantes do roadmap (F10 API/exclusao logica, F15 backup pela
-  UI, F11 caixa desktop, F12 copiloto etc.), operacao/HTTPS real (proxy reverso
+- **F10 desktop CONCLUIDO (marco 3.104):** botao "Contar..." em
+  `uFrmInventario` (permissao de insercao) grava a contagem 'I' e o ajuste
+  'A'/'S' pela diferenca via `TInventarioService.RegistrarContagem`
+  (transacao + auditoria em `LOG_SISTEMA`); 4 testes novos (suite **422/422**;
+  E2E de UI temporario OK e banco limpo).
+- Proximo: itens restantes do roadmap (F11 caixa desktop, F10 API/exclusao
+  logica, F15 backup pela UI, F12 copiloto etc.), operacao/HTTPS real (proxy reverso
   na frente da API); provedor LLM externo pago segue opcional quando o usuario
   fornecer chave (nunca commitar).
 - Bloqueios externos: credenciais sandbox MP + `PAG_WEBHOOK_SECRET` (nunca
@@ -1501,3 +1506,30 @@ em cópia. Build 0 erros · suíte **62/62**. Conteúdo:
   limpeza logo depois precisa abrir transação própria (`Transaction.StartTransaction`),
   senão o SQLDB descarta o comando em silêncio e o teste deixa rastro — foi o caso
   do `TestServiceClienteApostrofo` (3 linhas de `LOG_SISTEMA` órfãs, já removidas).
+
+---
+
+## Atualizacao 16/12/2026 (F10 desktop: contagem e ajuste de inventario)
+
+- **F10 desktop (marco 3.104):** `TInventarioService.RegistrarContagem` valida
+  produto ativo, com `CONTROLA_ESTOQUE='S'` e da empresa da sessão, quantidade
+  contada não negativa e limites de documento (50) e observação (255); grava o
+  movimento 'I' da contagem (a trigger não altera o saldo) e, se houver
+  diferença para o saldo atual, o ajuste 'A' (maior) ou 'S' (menor) na mesma
+  transação, com auditoria em `LOG_SISTEMA`; devolve saldo anterior, contado,
+  diferença e IDs dos movimentos.
+- **Tela:** `uFrmInventario` ganhou o botão "Contar..." (permissão de inserção)
+  e o diálogo modal `TfrmContagemInventario` criado por código (quantidade
+  contada, documento e observação); ao confirmar mostra o resumo do ajuste e
+  recarrega a grade.
+- **Testes/validação:** 4 testes novos em `uInventarioTest`
+  (`TestInvContagemAjustePositivo`, `TestInvContagemAjusteNegativo`,
+  `TestInvContagemSemDiferenca`, `TestInvContagemRecusas`); `build_desktop.bat`
+  **0/0**; `run_tests.bat` **422/422**. Smoke `telas_todas_ui.ps1 -ApenasId 37
+  -SemEvidencia` 1/1 (10 controles); E2E temporário fora do repo abriu o app,
+  pesquisou produto `F10UI*`, clicou "Contar...", informou 9 unidades e viu a
+  mensagem de confirmação; banco conferido (saldo 9, movimentos 'I' 9 e 'A' 4),
+  limpeza conferida (0 sobras) e `TESTE_TELAS_DESKTOP.md` restaurado.
+- **Escopo:** só desktop (`uInventarioService.pas`, `uFrmInventario.pas/.lfm`,
+  `uInventarioTest.pas`); sem mudança em API/Android/banco/schema; API 9000
+  não foi reiniciada.

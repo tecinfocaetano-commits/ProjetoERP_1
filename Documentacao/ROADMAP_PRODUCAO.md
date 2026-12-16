@@ -71,7 +71,7 @@ polimento/dívida.
 | F4 | M | Sem CRUD de empresa, grupo, unidade, condição/forma de pagamento. | `Desktop\src\Views\` |
 | F7 (desktop) | M | Relatórios limitados a talão/mapa/pedidos; sem exportação CSV/Excel. | `Desktop\relatorios\`, `uFrmCentralRelatorios.pas` |
 | F8 | B | **CONCLUÍDO (marco 3.103):** botão "Abrir..." lista os orçamentos em aberto da empresa (`TOrcamentoService.ListarAbertos`) e carrega cabeçalho/itens (`CarregarOrcamento`); salvar com orçamento aberto atualiza o mesmo registro (preserva número/data) e "Gerar Pedido" converte; 3 testes novos (suíte 418/418). | `uOrcamentoService.pas`, `uFrmOrcamento.pas`, `uOrcamentoTest.pas` |
-| F10 | B | Inventário sem contagem/ajuste. | `uInventarioService.pas`, `uFrmInventario.pas` |
+| F10 | B | **CONCLUÍDO (marco 3.104):** botão "Contar..." na tela de inventário registra a contagem física (movimento 'I') e, quando há diferença para o saldo atual, gera o ajuste ('A' para acréscimo ou 'S' para redução) na mesma transação com auditoria em `LOG_SISTEMA`; recusa produto inválido/inativo/sem controle/outra empresa, quantidade negativa e documento/observação acima do limite; 4 testes novos (suíte 422/422). | `uInventarioService.pas`, `uFrmInventario.pas`, `uInventarioTest.pas` |
 | F11 | B | Caixa somente leitura fora do PDV. | `uFrmCaixa.pas` |
 | F12 | B | Copiloto IA é placeholder. | `uFrmCopiloto.pas` |
 | T5 | B | Testes dependem de banco real, empresa fixa em 1, sem cobertura de UI. | `Desktop\src\Tests\` |
@@ -84,7 +84,7 @@ polimento/dívida.
 4. **D7 + D8** — banco novo confiável a partir do repositório (concluído no 3.77).
 5. **F6 + F9 + F1 + bipe + preferência de homologação** — paginação no 3.77; F9 no 3.78; F1 no 3.79; app `:bipe` fechado e testado no 3.80; interruptor único de NF-e/NFC-e e PDV em homologação no 3.81. `:bipe` agora entra na bateria padrão.
 6. **D10 (concluído 3.83), app `:pdv` (3.82, outro agente), D11 (concluído 3.101), F3/F2/F8 (Android - F8 concluído 3.102), F5/F6/F9 + F4/F13 + F7 (relatórios)/F15** — HTTPS/CORS/token, ciclo de vida de pedidos, cadastros estruturantes, relatórios, deploy e backup pela aplicação.
-7. **F8 (desktop) — CONCLUÍDO (3.103)**, **F10, F11, F12, F14, T5** — completudes e dívida (D11 fechado no 3.101; F8 Android no 3.102; F8 desktop no 3.103).
+7. **F8 (desktop) — CONCLUÍDO (3.103)**, **F10 (desktop) — CONCLUÍDO (3.104)**, **F11, F12, F14, T5** — completudes e dívida (D11 fechado no 3.101; F8 Android no 3.102; F8 desktop no 3.103; F10 desktop no 3.104).
 8. **D13 — CONCLUÍDO (3.86)** — estabilidade da API (pool/health), pedido
    explícito do usuário. **F16/F17** — NFS-e e nota de entrada de serviços:
    apenas plano registrado no `PROMPT_TESTES_FISCAIS_GRATUITOS.md`, aguardando
@@ -110,6 +110,7 @@ polimento/dívida.
 - **D5 + F5** — estoque pelo Service (validação por empresa, saldo pela trigger, log atômico, 400) e numeração de orçamento por empresa (marco 3.76).
 - **D7 + D8 + F6** — banco novo pelo fluxo canônico (script sem caminhos absolutos, seed com `SET NAMES UTF8` e isql `-ch UTF8`) e paginação opcional sem quebrar o contrato do app (marco 3.77).
 - **F8 (desktop)** — orçamento salvo reaberto pelo botão "Abrir..." (seletor modal com número, data, cliente e total), carrega cabeçalho e itens, salvar atualiza o mesmo registro em vez de duplicar, "Gerar Pedido" converte o orçamento carregado; `ListarAbertos`/`CarregarOrcamento` isolam por empresa e só aceitam STATUS 'O' (marco 3.103).
+- **F10 (desktop)** — inventário com contagem e ajuste automático (marco 3.104): botão "Contar..." (permissão de inserção) abre diálogo modal com quantidade contada, documento e observação; `TInventarioService.RegistrarContagem` grava o movimento 'I' (que não altera o saldo pela trigger) e, se houver diferença, o ajuste 'A' (contagem maior) ou 'S' (contagem menor) na mesma transação, com auditoria em `LOG_SISTEMA`; recusa produto inválido/inativo/sem controle/outra empresa, quantidade negativa e documento/observação acima do limite; 4 testes novos em `uInventarioTest` (suíte 422/422).
 - **F9 (Android)** — fila offline com backoff 1/2/4/8/16 min, dead-letter após 5 falhas ou 4xx, tela de diagnóstico e ação manual de retry/limpeza (marco 3.78).
 - **F1 (API)** — CRUD completo de produtos/orçamentos e criação de venda pela API, com regra nos Services, STATUS 'O' protegido na edição/exclusão de orçamento, STATUS 'P' na venda e auditoria atômica corrigida em `TProdutoService` (marco 3.79).
 - **Preferência de homologação (pedido do usuário)** — checkbox em *Sistema > Configurações* grava `NFE_AMBIENTE=2` + `NFE_MODO=REAL` na `CONFIGURACAO` da empresa; desativar volta a `NFE_MODO=SIMULADO`. `TACBrHelper` e o PDV leem as mesmas chaves, sem estado redundante (marco 3.81).
