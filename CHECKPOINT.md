@@ -15,7 +15,7 @@
    este texto pode estar um passo atrás.
 3. Ler "Estado atual" abaixo e abrir os arquivos citados.
 4. `Scripts\build_desktop.bat` (deve linkar) e `Scripts\run_tests.bat`
-   (deve dar **422/422**). Ruído conhecido: `InitializeFppkg failed`.
+   (deve dar **426/426**). Ruído conhecido: `InitializeFppkg failed`.
    Para o Android: `Scripts\run_tests_android.bat` (**12/12** no `:app`,
    `:bipe`/`:pdv` sem testes JVM; cobre `:app`, `:bipe` e `:pdv`),
    `Scripts\build_pdv.bat` (APK do PDV) e `Scripts\build_bipe.bat` (APK do Bipe).
@@ -35,7 +35,7 @@ Firebird: **31 chars** por identificador e `DEFAULT` **antes** de `NOT NULL`;
 
 ---
 
-## PONTO DE PARADA — save para retomada (16/12/2026, fim do bloco F10 desktop)
+## PONTO DE PARADA — save para retomada (16/12/2026, fim do bloco F11 desktop)
 
 - **ESTADO ATUAL (16/12/2026): HEAD = commit deste bloco** (ver `git log -1`),
   sincronizado com `origin/master`. Arvore limpa: so `tmp_shots/` untracked
@@ -47,7 +47,7 @@ Firebird: **31 chars** por identificador e `DEFAULT` **antes** de `NOT NULL`;
 - Ollama local em `127.0.0.1:11434` (opcional para testes de LLM gratuito;
   modelos `llama3.2:3b` e `nomic-embed-text:latest`).
 - Baseline ao voltar: `Scripts\build_desktop.bat` **0/0**,
-  `Scripts\run_tests.bat` **422/422**, `Scripts\run_tests_android.bat`
+  `Scripts\run_tests.bat` **426/426**, `Scripts\run_tests_android.bat`
   **BUILD SUCCESSFUL** (`:app` 12/12), `Scripts\build_bipe.bat`
   **BUILD SUCCESSFUL**, `Scripts\testes\api_todos.ps1` **7/7 OK** (inclui
   `api_assistente.ps1`), `Scripts\testes\api_cors.ps1` **OK**.
@@ -93,8 +93,14 @@ Firebird: **31 chars** por identificador e `DEFAULT` **antes** de `NOT NULL`;
   'A'/'S' pela diferenca via `TInventarioService.RegistrarContagem`
   (transacao + auditoria em `LOG_SISTEMA`); 4 testes novos (suite **422/422**;
   E2E de UI temporario OK e banco limpo).
-- Proximo: itens restantes do roadmap (F11 caixa desktop, F10 API/exclusao
-  logica, F15 backup pela UI, F12 copiloto etc.), operacao/HTTPS real (proxy reverso
+- **F11 desktop CONCLUIDO (marco 3.105):** botoes "Abrir Caixa", "Sangria",
+  "Suprimento" e "Fechar Caixa" em `uFrmCaixa` (permissoes de insercao/edicao)
+  usam `TPDVService` com transacao e auditoria em `LOG_SISTEMA`; dialogo modal
+  criado por codigo aceita valor com virgula/ponto; 4 testes novos em
+  `uCaixaTest` e limpeza dos caixas de teste corrigida em `uPDVTest`
+  (suite **426/426**; E2E de UI temporario OK e banco limpo).
+- Proximo: itens restantes do roadmap (F10 API/exclusao logica, F15 backup
+  pela UI, F12 copiloto, F14, T5 etc.), operacao/HTTPS real (proxy reverso
   na frente da API); provedor LLM externo pago segue opcional quando o usuario
   fornecer chave (nunca commitar).
 - Bloqueios externos: credenciais sandbox MP + `PAG_WEBHOOK_SECRET` (nunca
@@ -1533,3 +1539,35 @@ em cópia. Build 0 erros · suíte **62/62**. Conteúdo:
 - **Escopo:** só desktop (`uInventarioService.pas`, `uFrmInventario.pas/.lfm`,
   `uInventarioTest.pas`); sem mudança em API/Android/banco/schema; API 9000
   não foi reiniciada.
+
+---
+
+## Atualizacao 16/12/2026 (F11 desktop: operacoes de caixa)
+
+- **F11 desktop (marco 3.105):** `uFrmCaixa` ganhou a faixa de ações com
+  "Abrir Caixa", "Sangria", "Suprimento" e "Fechar Caixa" (e o rótulo do caixa
+  aberto do usuário); `FormShow` aplica `PERM_INSERIR` em abrir/sangria/
+  suprimento e `PERM_EDITAR` em fechar caixa. O diálogo modal
+  `TfrmMovimentoCaixa` é criado por código (fora do catálogo de permissões) e
+  aceita valor com vírgula ou ponto; sangria/suprimento exigem caixa
+  selecionado aberto.
+- **Regras:** a tela reutiliza `TPDVService.AbrirCaixa`, `RegistrarMovimento` e
+  `FecharCaixa` (transação + auditoria em `LOG_SISTEMA`); `TCaixaService`
+  continua somente leitura. Recusa caixa aberto duplicado, movimento fora de
+  'E'/'S', valor inválido/negativo, caixa fechado, caixa inexistente e caixa de
+  outra empresa.
+- **Testes/validação:** 4 testes novos em `uCaixaTest`
+  (`TestCaixaF11FluxoCompleto`, `TestCaixaF11Recusas`,
+  `TestCaixaF11FechamentoUnico`, `TestCaixaF11EscopoEmpresa`); `uPDVTest` teve
+  a limpeza dos caixas de teste corrigida para o prefixo `PDV` + data/hora;
+  `build_desktop.bat` **0/0**; `run_tests.bat` **426/426**. Smoke
+  `telas_todas_ui.ps1 -ApenasId 18 -SemEvidencia` 1/1 (13 controles); E2E
+  temporário fora do repo abriu o app, abriu caixa com 100,50, lançou
+  suprimento 50,25 e sangria 20,00, fechou com saldo 130,75 e conferiu status,
+  valores e auditoria no banco; limpeza conferida (0 sobras) e
+  `TESTE_TELAS_DESKTOP.md` restaurado. Os 456 caixas `PDV*` antigos deixados
+  pela limpeza anterior no `DADOS.FDB` foram removidos (restaram os 3 caixas
+  originais; 0 logs de caixa associados).
+- **Escopo:** só desktop (`uCaixaService.pas`, `uFrmCaixa.pas/.lfm`,
+  `uCaixaTest.pas`, `uPDVTest.pas`); sem mudança em API/Android/banco/schema;
+  API 9000 não foi reiniciada.

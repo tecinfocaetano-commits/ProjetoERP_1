@@ -3013,7 +3013,7 @@ encoding) para **12** — o UTF-8 correto — e o build continuou com
 
 - **Pedido do usuario:** assistente de IA em cada tela (inclusive app vendas), com
   icone posicionavel, base de frases/perguntas/resultados evolutiva por uso.
-- **Entregue (MVP local, sem token externo):** migration  25_assistente_ia.sql
+- **Entregue (MVP local, sem token externo):** migration 025_assistente_ia.sql
   (+ rollback) com IA_CONHECIMENTO (frases/intencoes/consulta whitelist),
   IA_INTERACAO (log de perguntas/respostas/confianca) e IA_UI_PREF
   (posicao/visibilidade por usuario+tela). schema_canonico.sql atualizado.
@@ -3084,3 +3084,11 @@ encoding) para **12** — o UTF-8 correto — e o build continuou com
 - **Testes:** `uInventarioTest.pas` ganhou `TestInvContagemAjustePositivo`, `TestInvContagemAjusteNegativo`, `TestInvContagemSemDiferenca` e `TestInvContagemRecusas`; a limpeza passou a remover tambem os logs de auditoria dos movimentos de teste. `Scripts\build_desktop.bat` 0/0 e `Scripts\run_tests.bat` **422/422**.
 - **Validacao UI:** `telas_todas_ui.ps1 -ApenasId 37 -SemEvidencia` 1/1 (10 controles) e teste E2E temporario (fora do repo) que inseriu produto `F10UI*` com saldo 5, abriu a tela de inventario, pesquisou o codigo, clicou "Contar...", informou quantidade 9 e confirmou a mensagem; conferido no banco saldo 9 e movimentos 'I' 9 + 'A' 4 com auditoria, limpeza conferida (0 sobras `F10UI%`) e `TESTE_TELAS_DESKTOP.md` restaurado.
 - **Escopo:** apenas desktop (Service/View/Teste); sem mudanca em API, Android, schema ou banco; API 9000 nao foi reiniciada.
+
+### 3.105 F11 desktop - operacoes de caixa na tela Financeiro > Caixa (16/12)
+- **Tela:** `uFrmCaixa.pas/.lfm` ganhou a faixa de acoes com "Abrir Caixa", "Sangria", "Suprimento" e "Fechar Caixa" (e o rotulo do caixa aberto do usuario), aplicando `PERM_INSERIR` em abrir/sangria/suprimento e `PERM_EDITAR` em fechar caixa via `AplicarPermissaoAcao` no `FormShow`. O dialogo modal `TfrmMovimentoCaixa` e criado por codigo (fora do catalogo de permissoes) e aceita valor com virgula ou ponto (pt-BR e campo inicial) e descricao opcional; sangria/suprimento exigem caixa selecionado aberto.
+- **Regras:** a tela reutiliza `TPDVService.AbrirCaixa`, `RegistrarMovimento` e `FecharCaixa` (transacao + auditoria em `LOG_SISTEMA`), sem duplicar regra de negocio; `TCaixaService` continua somente leitura e os comentarios de cabecalho foram atualizados. As acoes recusam caixa aberto duplicado, movimento fora de 'E'/'S', valor invalido/negativo, caixa fechado, caixa inexistente e caixa de outra empresa.
+- **Testes:** `uCaixaTest.pas` ganhou `TestCaixaF11FluxoCompleto`, `TestCaixaF11Recusas`, `TestCaixaF11FechamentoUnico` e `TestCaixaF11EscopoEmpresa` (usuario exclusivo de teste, limpeza explicita de caixas/movimentos e corte do log); `uPDVTest.pas` teve a limpeza dos caixas de teste corrigida para usar o prefixo `PDV` + data/hora (antes comparava com o sufixo completo e deixava sobras no banco). `Scripts\build_desktop.bat` 0/0 e `Scripts\run_tests.bat` **426/426**.
+- **Limpeza de dados de teste:** os 456 caixas `PDV*` antigos do `DADOS.FDB` (342 abertos, 13 movimentos de teste; 0 logs de CAIXA/MOVIMENTO_CAIXA associados) foram removidos junto com seus movimentos; restaram os 3 caixas originais. A limpeza de `uPDVTest` agora usa o prefixo correto e a suite deixa 0 sobras.
+- **Validacao UI:** `telas_todas_ui.ps1 -ApenasId 18 -SemEvidencia` 1/1 (13 controles) e teste E2E temporario (fora do repo) que abriu o app, abriu caixa com 100,50, lancou suprimento de 50,25 e sangria de 20,00, fechou caixa com saldo 130,75 e conferiu no banco status/valores e auditoria (`CAIXA/INSERT`, `CAIXA/FECHAMENTO`, `MOVIMENTO_CAIXA/INSERT` x2); limpeza conferida (0 sobras) e `TESTE_TELAS_DESKTOP.md` restaurado.
+- **Escopo:** apenas desktop (`uCaixaService.pas`, `uFrmCaixa.pas/.lfm`, `uCaixaTest.pas`, `uPDVTest.pas`); sem mudanca em API, Android, schema ou banco; API 9000 nao foi reiniciada.

@@ -72,7 +72,7 @@ polimento/dívida.
 | F7 (desktop) | M | Relatórios limitados a talão/mapa/pedidos; sem exportação CSV/Excel. | `Desktop\relatorios\`, `uFrmCentralRelatorios.pas` |
 | F8 | B | **CONCLUÍDO (marco 3.103):** botão "Abrir..." lista os orçamentos em aberto da empresa (`TOrcamentoService.ListarAbertos`) e carrega cabeçalho/itens (`CarregarOrcamento`); salvar com orçamento aberto atualiza o mesmo registro (preserva número/data) e "Gerar Pedido" converte; 3 testes novos (suíte 418/418). | `uOrcamentoService.pas`, `uFrmOrcamento.pas`, `uOrcamentoTest.pas` |
 | F10 | B | **CONCLUÍDO (marco 3.104):** botão "Contar..." na tela de inventário registra a contagem física (movimento 'I') e, quando há diferença para o saldo atual, gera o ajuste ('A' para acréscimo ou 'S' para redução) na mesma transação com auditoria em `LOG_SISTEMA`; recusa produto inválido/inativo/sem controle/outra empresa, quantidade negativa e documento/observação acima do limite; 4 testes novos (suíte 422/422). | `uInventarioService.pas`, `uFrmInventario.pas`, `uInventarioTest.pas` |
-| F11 | B | Caixa somente leitura fora do PDV. | `uFrmCaixa.pas` |
+| F11 | B | **CONCLUÍDO (marco 3.105):** a tela Financeiro > Caixa ganhou "Abrir Caixa", "Sangria", "Suprimento" e "Fechar Caixa" (permissões de inserção/edição), com diálogo modal criado por código, reutilizando `TPDVService` (transação + auditoria em `LOG_SISTEMA`); recusa caixa aberto duplicado, movimento inválido, caixa de outra empresa e fechamento duplicado; 4 testes novos (suíte 426/426). | `uFrmCaixa.pas/.lfm`, `uCaixaTest.pas` |
 | F12 | B | Copiloto IA é placeholder. | `uFrmCopiloto.pas` |
 | T5 | B | Testes dependem de banco real, empresa fixa em 1, sem cobertura de UI. | `Desktop\src\Tests\` |
 
@@ -84,7 +84,7 @@ polimento/dívida.
 4. **D7 + D8** — banco novo confiável a partir do repositório (concluído no 3.77).
 5. **F6 + F9 + F1 + bipe + preferência de homologação** — paginação no 3.77; F9 no 3.78; F1 no 3.79; app `:bipe` fechado e testado no 3.80; interruptor único de NF-e/NFC-e e PDV em homologação no 3.81. `:bipe` agora entra na bateria padrão.
 6. **D10 (concluído 3.83), app `:pdv` (3.82, outro agente), D11 (concluído 3.101), F3/F2/F8 (Android - F8 concluído 3.102), F5/F6/F9 + F4/F13 + F7 (relatórios)/F15** — HTTPS/CORS/token, ciclo de vida de pedidos, cadastros estruturantes, relatórios, deploy e backup pela aplicação.
-7. **F8 (desktop) — CONCLUÍDO (3.103)**, **F10 (desktop) — CONCLUÍDO (3.104)**, **F11, F12, F14, T5** — completudes e dívida (D11 fechado no 3.101; F8 Android no 3.102; F8 desktop no 3.103; F10 desktop no 3.104).
+7. **F8 (desktop) — CONCLUÍDO (3.103)**, **F10 (desktop) — CONCLUÍDO (3.104)**, **F11 (desktop) — CONCLUÍDO (3.105)**, **F12, F14, T5** — completudes e dívida (D11 fechado no 3.101; F8 Android no 3.102; F8 desktop no 3.103; F10 desktop no 3.104; F11 desktop no 3.105).
 8. **D13 — CONCLUÍDO (3.86)** — estabilidade da API (pool/health), pedido
    explícito do usuário. **F16/F17** — NFS-e e nota de entrada de serviços:
    apenas plano registrado no `PROMPT_TESTES_FISCAIS_GRATUITOS.md`, aguardando

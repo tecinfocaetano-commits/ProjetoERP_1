@@ -1,7 +1,8 @@
 object frmCaixa: TfrmCaixa
-  Height = 540
+  Height = 620
   Width = 840
   OnCreate = FormCreate
+  OnShow = FormShow
   Caption = 'Caixa'
   object pnlTopo: TPanel
     Left = 0
@@ -62,10 +63,61 @@ object frmCaixa: TfrmCaixa
       TabOrder = 4
     end
   end
+  object pnlAcoes: TPanel
+    Left = 0
+    Height = 40
+    Top = 40
+    Width = 824
+    Align = alTop
+    BevelOuter = bvNone
+    object btnAbrirCaixa: TBitBtn
+      Left = 16
+      Height = 30
+      Top = 5
+      Width = 100
+      Caption = 'Abrir Caixa'
+      OnClick = btnAbrirCaixaClick
+      TabOrder = 0
+    end
+    object btnSangria: TBitBtn
+      Left = 124
+      Height = 30
+      Top = 5
+      Width = 90
+      Caption = 'Sangria'
+      OnClick = btnSangriaClick
+      TabOrder = 1
+    end
+    object btnSuprimento: TBitBtn
+      Left = 222
+      Height = 30
+      Top = 5
+      Width = 100
+      Caption = 'Suprimento'
+      OnClick = btnSuprimentoClick
+      TabOrder = 2
+    end
+    object btnFecharCaixa: TBitBtn
+      Left = 330
+      Height = 30
+      Top = 5
+      Width = 110
+      Caption = 'Fechar Caixa'
+      OnClick = btnFecharCaixaClick
+      TabOrder = 3
+    end
+    object lblCaixaUsuario: TLabel
+      Left = 460
+      Height = 16
+      Top = 12
+      Width = 340
+      Caption = 'Caixa do usuário: fechado'
+    end
+  end
   object dbGridCaixas: TDBGrid
     Left = 0
     Height = 200
-    Top = 40
+    Top = 80
     Width = 824
     Align = alTop
     DataSource = DataSource1
@@ -76,7 +128,7 @@ object frmCaixa: TfrmCaixa
   object pnlResumo: TPanel
     Left = 0
     Height = 36
-    Top = 240
+    Top = 280
     Width = 824
     Align = alTop
     BevelOuter = bvNone
@@ -106,8 +158,8 @@ object frmCaixa: TfrmCaixa
   end
   object dbGridMovimentos: TDBGrid
     Left = 0
-    Height = 244
-    Top = 276
+    Height = 284
+    Top = 316
     Width = 824
     Align = alClient
     DataSource = DataSource2

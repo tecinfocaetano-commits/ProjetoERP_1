@@ -6,9 +6,9 @@ unit uCaixaService;
   ERP 2026 - Service da tela Financeiro > Caixa
   ------------------------------------------------------------
   Consulta dos caixas (CAIXA) e dos seus movimentos
-  (MOVIMENTO_CAIXA). A escrita continua sendo do PDV
-  (abertura do caixa, baixas de venda em RegistrarMovimentoCaixa);
-  esta tela é só leitura.
+  (MOVIMENTO_CAIXA). Este service continua somente leitura; a escrita
+  (abertura, sangria/suprimento e fechamento) fica em TPDVService e é
+  reutilizada pela tela Financeiro > Caixa.
 
   Regras:
     - saldo do caixa = entradas (TIPO 'E' e 'V') menos saídas
@@ -19,8 +19,8 @@ unit uCaixaService;
     - escopo da empresa da sessão (mesma regra da CONFIGURACAO);
     - somente leitura: nada grava, nada audita.
 
-  Suposição: PDV é o único responsável por abrir/fechar caixa e
-  lançar movimentos - não há botão de abertura/fechamento aqui.
+  A tela Financeiro > Caixa reutiliza TPDVService para abrir/fechar o
+  caixa e lançar sangria/suprimento (regras e auditoria no service).
   ============================================================ }
 
 interface

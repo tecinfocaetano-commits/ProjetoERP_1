@@ -16,16 +16,22 @@ unit uCaixaTest;
       e usuário;
     - CarregarResumo: ENTRADAS, SAIDAS e SALDO com CAST numérico;
     - validações de query nula e caixa inválido.
+  Cobre também a F11 (operações da tela Financeiro > Caixa via
+  TPDVService): abrir caixa, lançar suprimento/sangria, fechar caixa
+  com auditoria, recusas de validação, fechamento único e isolamento
+  de empresa.
 
   Padrão da suíte: dados com sufixo de timestamp e limpeza explícita
-  no finally, sem mock de banco. O Service não grava nem audita; os
-  fixtures são confirmados para ficarem visíveis às consultas.
+  no finally, sem mock de banco. Os Services de consulta não gravam
+  nem auditam; os fixtures são confirmados para ficarem visíveis às
+  consultas.
   ============================================================ }
 
 interface
 
 uses
-  Classes, SysUtils, SQLDB, uAssert, uConexao, uSessao, uCaixaService;
+  Classes, SysUtils, SQLDB, uAssert, uConexao, uSessao, uCaixaService,
+  uPDVService;
 
 type
   { TCaixaTest }
@@ -45,9 +51,11 @@ var
   LQuery: TSQLQuery;
   LLista: TSQLQuery;
   LService: TCaixaService;
+  LPDVService: TPDVService;
   LSufixo: string;
   LSeq: Integer;
   LTopoLog: Int64;
+  LUsuarioCaixa: Int64;
 
   function QuaseIgual(A, B: Double): Boolean;
   begin
@@ -141,6 +149,147 @@ var
     begin
       Inc(Result);
       LLista.Next;
+    end;
+  end;
+
+  // ------------------------------------------------------------------
+  // Helpers da F11 (operações de caixa pela tela via TPDVService)
+  // ------------------------------------------------------------------
+
+  function TextoCaixa(const ACampo: string; AId: Int64): string;
+  begin
+    Result := '';
+    LQuery.Close;
+    LQuery.SQL.Text :=
+      'SELECT CAST(' + ACampo + ' AS VARCHAR(1000)) AS VALOR ' +
+      'FROM CAIXA WHERE ID = :ID';
+    LQuery.ParamByName('ID').AsLargeInt := AId;
+    LQuery.Open;
+    if not LQuery.IsEmpty then
+      Result := Trim(LQuery.FieldByName('VALOR').AsString);
+    LQuery.Close;
+  end;
+
+  function FloatCaixa(const ACampo: string; AId: Int64): Double;
+  begin
+    Result := 0;
+    LQuery.Close;
+    LQuery.SQL.Text :=
+      'SELECT ' + ACampo + ' AS VALOR FROM CAIXA WHERE ID = :ID';
+    LQuery.ParamByName('ID').AsLargeInt := AId;
+    LQuery.Open;
+    if not LQuery.IsEmpty then
+      Result := LQuery.FieldByName('VALOR').AsFloat;
+    LQuery.Close;
+  end;
+
+  function DataCaixa(const ACampo: string; AId: Int64): TDateTime;
+  begin
+    Result := 0;
+    LQuery.Close;
+    LQuery.SQL.Text :=
+      'SELECT ' + ACampo + ' AS VALOR FROM CAIXA WHERE ID = :ID';
+    LQuery.ParamByName('ID').AsLargeInt := AId;
+    LQuery.Open;
+    if not LQuery.IsEmpty then
+      Result := LQuery.FieldByName('VALOR').AsDateTime;
+    LQuery.Close;
+  end;
+
+  function ContarLog(const ATabela: string; AId: Int64;
+    const AOperacao: string): Integer;
+  begin
+    LQuery.Close;
+    LQuery.SQL.Text :=
+      'SELECT COUNT(*) FROM LOG_SISTEMA WHERE TRIM(TABELA) = :TAB ' +
+      '  AND OPERACAO = :OP AND REGISTRO_ID = :REG';
+    LQuery.ParamByName('TAB').AsString := ATabela;
+    LQuery.ParamByName('OP').AsString := AOperacao;
+    LQuery.ParamByName('REG').AsLargeInt := AId;
+    LQuery.Open;
+    Result := LQuery.Fields[0].AsInteger;
+    LQuery.Close;
+  end;
+
+  function IdMovimentoPorTipo(ACaixaId: Int64; ATipo: Char): Int64;
+  begin
+    Result := 0;
+    LQuery.Close;
+    LQuery.SQL.Text :=
+      'SELECT MAX(ID) AS VALOR FROM MOVIMENTO_CAIXA ' +
+      'WHERE CAIXA_ID = :CX AND TIPO = :TIPO';
+    LQuery.ParamByName('CX').AsLargeInt := ACaixaId;
+    LQuery.ParamByName('TIPO').AsString := ATipo;
+    LQuery.Open;
+    if not LQuery.IsEmpty and (not LQuery.FieldByName('VALOR').IsNull) then
+      Result := LQuery.FieldByName('VALOR').AsLargeInt;
+    LQuery.Close;
+  end;
+
+  function RecusouAbrir(AValor: Double): Boolean;
+  begin
+    Result := False;
+    try
+      LPDVService.AbrirCaixa(AValor);
+    except
+      on E: Exception do
+        Result := True;
+    end;
+  end;
+
+  function RecusouMovimento(ACaixaId: Int64; ATipo: Char; AValor: Double;
+    const ADescricao: string): Boolean;
+  begin
+    Result := False;
+    try
+      LPDVService.RegistrarMovimento(ACaixaId, ATipo, AValor, ADescricao);
+    except
+      on E: Exception do
+        Result := True;
+    end;
+  end;
+
+  function RecusouFechar(ACaixaId: Int64): Boolean;
+  begin
+    Result := False;
+    try
+      LPDVService.FecharCaixa(ACaixaId);
+    except
+      on E: Exception do
+        Result := True;
+    end;
+  end;
+
+  function RecusouSaldo(ACaixaId: Int64): Boolean;
+  begin
+    Result := False;
+    try
+      LPDVService.SaldoCaixa(ACaixaId);
+    except
+      on E: Exception do
+        Result := True;
+    end;
+  end;
+
+  procedure LimparCaixasDoUsuario;
+  begin
+    try
+      LQuery.Close;
+      LQuery.SQL.Text :=
+        'DELETE FROM MOVIMENTO_CAIXA WHERE CAIXA_ID IN (' +
+        '  SELECT ID FROM CAIXA WHERE USUARIO_ID = :USR)';
+      LQuery.ParamByName('USR').AsLargeInt := LUsuarioCaixa;
+      LQuery.ExecSQL;
+      LConexao.Confirmar;
+    except
+    end;
+    try
+      LQuery.Close;
+      LQuery.SQL.Text := 'DELETE FROM CAIXA WHERE USUARIO_ID = :USR';
+      LQuery.ParamByName('USR').AsLargeInt := LUsuarioCaixa;
+      LQuery.ExecSQL;
+      LConexao.Confirmar;
+    except
     end;
   end;
 
@@ -641,6 +790,252 @@ var
   end;
 
   // ------------------------------------------------------------------
+  // F11: operações da tela Financeiro > Caixa (via TPDVService)
+  // ------------------------------------------------------------------
+
+  procedure TestCaixaF11FluxoCompleto;
+  var
+    LCaixaId, LMovE, LMovS: Int64;
+    LSalvo: Int64;
+    LSaldo: Double;
+  begin
+    LCaixaId := 0;
+    LSalvo := LSessao.UsuarioId;
+    try
+      try
+        LSessao.UsuarioId := LUsuarioCaixa;
+
+        AssertTrue(LPDVService.CaixaAberto = 0,
+          'usuário de teste deve começar sem caixa aberto');
+        LCaixaId := LPDVService.AbrirCaixa(100.50);
+        AssertTrue(LCaixaId > 0, 'AbrirCaixa deve devolver o ID');
+        AssertTrue(LPDVService.CaixaAberto = LCaixaId,
+          'CaixaAberto deve achar o caixa recém-aberto');
+        AssertTrue(StrToIntDef(TextoCaixa('NUMERO', LCaixaId), 0) > 0,
+          'abertura deve gerar número numérico');
+        AssertEquals('A', TextoCaixa('STATUS', LCaixaId),
+          'caixa recém-aberto deve ficar com status A');
+        AssertTrue(DataCaixa('DATA_ABERTURA', LCaixaId) <> 0,
+          'data de abertura deve ser preenchida');
+        AssertTrue(ContarLog('CAIXA', LCaixaId, 'INSERT') = 1,
+          'abertura deve gerar auditoria INSERT');
+
+        LPDVService.RegistrarMovimento(LCaixaId, 'E', 50.25,
+          'Suprimento F11 ' + LSufixo);
+        LPDVService.RegistrarMovimento(LCaixaId, 'S', 20.00,
+          'Sangria F11 ' + LSufixo);
+        LMovE := IdMovimentoPorTipo(LCaixaId, 'E');
+        LMovS := IdMovimentoPorTipo(LCaixaId, 'S');
+        AssertTrue((LMovE > 0) and (LMovS > 0),
+          'suprimento e sangria devem ser gravados');
+        AssertTrue(ContarLog('MOVIMENTO_CAIXA', LMovE, 'INSERT') = 1,
+          'suprimento deve gerar auditoria INSERT');
+        AssertTrue(ContarLog('MOVIMENTO_CAIXA', LMovS, 'INSERT') = 1,
+          'sangria deve gerar auditoria INSERT');
+
+        AssertTrue(QuaseIgual(130.75, LPDVService.SaldoCaixa(LCaixaId)),
+          'saldo = 100,50 + 50,25 - 20,00');
+
+        LService.CarregarMovimentos(LLista, LCaixaId);
+        AssertEquals('2', IntToStr(ContarMovimentos),
+          'a tela deve listar os dois movimentos lançados');
+        LLista.First;
+        AssertEquals('ENTRADA', Trim(LLista.FieldByName('TIPO').AsString),
+          'suprimento deve aparecer como ENTRADA');
+        AssertTrue(QuaseIgual(50.25,
+          LLista.FieldByName('VALOR').AsFloat),
+          'valor do suprimento na grade');
+        AssertEquals('Suprimento F11 ' + LSufixo,
+          Trim(LLista.FieldByName('DESCRICAO').AsString),
+          'descrição do suprimento');
+        LLista.Next;
+        AssertEquals('SAIDA', Trim(LLista.FieldByName('TIPO').AsString),
+          'sangria deve aparecer como SAIDA');
+        AssertTrue(QuaseIgual(20.00,
+          LLista.FieldByName('VALOR').AsFloat),
+          'valor da sangria na grade');
+        AssertEquals('Sangria F11 ' + LSufixo,
+          Trim(LLista.FieldByName('DESCRICAO').AsString),
+          'descrição da sangria');
+
+        LService.CarregarResumo(LLista, LCaixaId);
+        AssertTrue(QuaseIgual(50.25,
+          LLista.FieldByName('ENTRADAS').AsFloat),
+          'resumo das entradas do caixa');
+        AssertTrue(QuaseIgual(20.00,
+          LLista.FieldByName('SAIDAS').AsFloat),
+          'resumo das saídas do caixa');
+        AssertTrue(QuaseIgual(30.25,
+          LLista.FieldByName('SALDO').AsFloat),
+          'resumo E - S do caixa');
+
+        LSaldo := LPDVService.FecharCaixa(LCaixaId);
+        AssertTrue(QuaseIgual(130.75, LSaldo),
+          'fechamento deve devolver o saldo com abertura');
+        AssertEquals('F', TextoCaixa('STATUS', LCaixaId),
+          'fechamento deve mudar o status para F');
+        AssertTrue(QuaseIgual(130.75,
+          FloatCaixa('VALOR_FECHAMENTO', LCaixaId)),
+          'valor de fechamento gravado');
+        AssertTrue(DataCaixa('DATA_FECHAMENTO', LCaixaId) <> 0,
+          'data de fechamento preenchida');
+        AssertTrue(ContarLog('CAIXA', LCaixaId, 'FECHAMENTO') = 1,
+          'fechamento deve gerar auditoria FECHAMENTO');
+        AssertTrue(LPDVService.CaixaAberto = 0,
+          'após fechar o usuário fica sem caixa aberto');
+
+        ASuite.AddResult('TestCaixaF11FluxoCompleto', True, '');
+      finally
+        LSessao.UsuarioId := LSalvo;
+        LimparCaixasDoUsuario;
+      end;
+    except
+      on E: Exception do
+        ASuite.AddResult('TestCaixaF11FluxoCompleto', False, E.Message);
+    end;
+  end;
+
+  procedure TestCaixaF11Recusas;
+  var
+    LCaixaId: Int64;
+    LSalvo: Int64;
+  begin
+    LCaixaId := 0;
+    LSalvo := LSessao.UsuarioId;
+    try
+      try
+        LSessao.UsuarioId := LUsuarioCaixa;
+
+        AssertTrue(RecusouAbrir(-0.01),
+          'valor de abertura negativo deve ser recusado');
+        AssertTrue(LPDVService.CaixaAberto = 0,
+          'recusa de abertura não pode abrir caixa');
+        LCaixaId := LPDVService.AbrirCaixa(10);
+        AssertTrue(RecusouAbrir(20),
+          'não pode abrir um segundo caixa para o mesmo usuário');
+        AssertTrue(LPDVService.CaixaAberto = LCaixaId,
+          'a recusa não pode alterar o caixa aberto');
+
+        AssertTrue(RecusouMovimento(LCaixaId, 'V', 10, 'Venda avulsa'),
+          'movimento avulso só aceita E ou S');
+        AssertTrue(RecusouMovimento(LCaixaId, 'X', 10, 'Tipo inválido'),
+          'tipo de movimento inválido recusado');
+        AssertTrue(RecusouMovimento(LCaixaId, 'E', 0, 'Zero'),
+          'valor zero recusado');
+        AssertTrue(RecusouMovimento(LCaixaId, 'S', -5, 'Negativo'),
+          'valor negativo recusado');
+        AssertTrue(RecusouMovimento(LCaixaId, 'E', 5,
+          StringOfChar('x', 256)), 'descrição acima de 255 recusada');
+        AssertTrue(RecusouMovimento(0, 'E', 5, 'Caixa zero'),
+          'caixa 0 recusado');
+        AssertTrue(RecusouMovimento(-1, 'S', 5, 'Caixa negativo'),
+          'caixa negativo recusado');
+
+        LPDVService.RegistrarMovimento(LCaixaId, 'E', 5,
+          StringOfChar('x', 255));
+        LService.CarregarMovimentos(LLista, LCaixaId);
+        AssertEquals('1', IntToStr(ContarMovimentos),
+          'somente o movimento válido deve ser gravado');
+        AssertEquals('A', TextoCaixa('STATUS', LCaixaId),
+          'caixa deve continuar aberto');
+
+        ASuite.AddResult('TestCaixaF11Recusas', True, '');
+      finally
+        LSessao.UsuarioId := LSalvo;
+        LimparCaixasDoUsuario;
+      end;
+    except
+      on E: Exception do
+        ASuite.AddResult('TestCaixaF11Recusas', False, E.Message);
+    end;
+  end;
+
+  procedure TestCaixaF11FechamentoUnico;
+  var
+    LCaixaId: Int64;
+    LSalvo: Int64;
+    LSaldo: Double;
+  begin
+    LCaixaId := 0;
+    LSalvo := LSessao.UsuarioId;
+    try
+      try
+        LSessao.UsuarioId := LUsuarioCaixa;
+
+        LCaixaId := LPDVService.AbrirCaixa(50);
+        LPDVService.RegistrarMovimento(LCaixaId, 'E', 10,
+          'Suprimento fechamento F11');
+        LSaldo := LPDVService.FecharCaixa(LCaixaId);
+        AssertTrue(QuaseIgual(60, LSaldo),
+          'saldo de fechamento = 50 + 10');
+        AssertTrue(ContarLog('CAIXA', LCaixaId, 'FECHAMENTO') = 1,
+          'fechamento deve gerar uma auditoria');
+        AssertTrue(RecusouFechar(LCaixaId),
+          'não pode fechar um caixa já fechado');
+        AssertTrue(QuaseIgual(60,
+          FloatCaixa('VALOR_FECHAMENTO', LCaixaId)),
+          'recusa não pode alterar o valor de fechamento');
+        AssertTrue(ContarLog('CAIXA', LCaixaId, 'FECHAMENTO') = 1,
+          'recusa não pode gerar nova auditoria');
+        AssertTrue(RecusouMovimento(LCaixaId, 'E', 5,
+          'Após fechamento'),
+          'não pode lançar movimento em caixa fechado');
+        AssertTrue(RecusouFechar(0), 'caixa 0 deve ser recusado');
+        AssertTrue(RecusouFechar(-1), 'caixa negativo deve ser recusado');
+        AssertTrue(LPDVService.CaixaAberto = 0,
+          'usuário deve ficar sem caixa aberto');
+
+        ASuite.AddResult('TestCaixaF11FechamentoUnico', True, '');
+      finally
+        LSessao.UsuarioId := LSalvo;
+        LimparCaixasDoUsuario;
+      end;
+    except
+      on E: Exception do
+        ASuite.AddResult('TestCaixaF11FechamentoUnico', False, E.Message);
+    end;
+  end;
+
+  procedure TestCaixaF11EscopoEmpresa;
+  var
+    LCaixaOutra: Int64;
+    LSalvo: Int64;
+    LNumero: string;
+  begin
+    LCaixaOutra := 0;
+    LSalvo := LSessao.UsuarioId;
+    try
+      try
+        LSessao.UsuarioId := LUsuarioCaixa;
+
+        LNumero := NovoNumero;
+        LCaixaOutra := InserirCaixa(LNumero, 999999, LUsuarioCaixa,
+          'A', 25);
+        AssertTrue(LCaixaOutra > 0, 'caixa de apoio de outra empresa');
+        AssertTrue(LPDVService.CaixaAberto = 0,
+          'caixa de outra empresa não conta como caixa aberto');
+        AssertTrue(RecusouMovimento(LCaixaOutra, 'E', 5,
+          'Movimento outra empresa'),
+          'não pode lançar movimento em caixa de outra empresa');
+        AssertTrue(RecusouFechar(LCaixaOutra),
+          'não pode fechar caixa de outra empresa');
+        AssertTrue(RecusouSaldo(LCaixaOutra),
+          'não pode consultar saldo de caixa de outra empresa');
+        AssertEquals('A', TextoCaixa('STATUS', LCaixaOutra),
+          'caixa de outra empresa deve continuar aberto');
+
+        ASuite.AddResult('TestCaixaF11EscopoEmpresa', True, '');
+      finally
+        LSessao.UsuarioId := LSalvo;
+        LimparCaixasDoUsuario;
+      end;
+    except
+      on E: Exception do
+        ASuite.AddResult('TestCaixaF11EscopoEmpresa', False, E.Message);
+    end;
+  end;
+
+  // ------------------------------------------------------------------
   // Limpeza
   // ------------------------------------------------------------------
 
@@ -687,8 +1082,10 @@ begin
   LQuery := TSQLQuery.Create(nil);
   LLista := TSQLQuery.Create(nil);
   LService := TCaixaService.Create;
+  LPDVService := TPDVService.Create;
   LSufixo := FormatDateTime('yyyymmddhhnnsszzz', Now);
   LSeq := 0;
+  LUsuarioCaixa := 990777;
   try
     LQuery.DataBase := LConexao.Connection;
     LQuery.Transaction := LConexao.Transaction;
@@ -702,6 +1099,9 @@ begin
     if not LQuery.IsEmpty then
       LTopoLog := LQuery.FieldByName('ID').AsLargeInt;
     LQuery.Close;
+
+    { resíduo de execução anterior interrompida (usuário exclusivo dos testes) }
+    LimparCaixasDoUsuario;
 
     WriteLn('========================================');
     WriteLn('EXECUTANDO TESTES DO CAIXA');
@@ -724,8 +1124,14 @@ begin
     TestCarregarResumoCaixaInvalido;
     TestCarregarResumoValores;
     TestCarregarResumoVazio;
+    TestCaixaF11FluxoCompleto;
+    TestCaixaF11Recusas;
+    TestCaixaF11FechamentoUnico;
+    TestCaixaF11EscopoEmpresa;
   finally
+    LimparCaixasDoUsuario;
     LimparSobraPorSufixo;
+    LPDVService.Free;
     LService.Free;
     LLista.Free;
     LQuery.Free;

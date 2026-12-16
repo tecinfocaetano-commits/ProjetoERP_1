@@ -1679,6 +1679,18 @@ var
     LConexao.Confirmar;
   end;
 
+  { Os números de caixa de teste usam apenas o prefixo PDV + data/hora
+    (Copy(LSufixo, 1, 10)); por isso a limpeza precisa do mesmo prefixo,
+    e não do sufixo completo. }
+  procedure ExecCaixaTeste(const ASQL: string);
+  begin
+    LQuery.Close;
+    LQuery.SQL.Text := ASQL;
+    LQuery.ParamByName('P1').AsString := 'PDV' + Copy(LSufixo, 1, 10);
+    LQuery.ExecSQL;
+    LConexao.Confirmar;
+  end;
+
   procedure LimparUsuarioFixo;
   begin
     try
@@ -1719,7 +1731,7 @@ var
     except
     end;
     try
-      ExecSufixo(
+      ExecCaixaTeste(
         'DELETE FROM MOVIMENTO_CAIXA WHERE CAIXA_ID IN (' +
         '  SELECT ID FROM CAIXA WHERE NUMERO CONTAINING :P1)');
     except
@@ -1729,7 +1741,7 @@ var
     except
     end;
     try
-      ExecSufixo('DELETE FROM CAIXA WHERE NUMERO CONTAINING :P1');
+      ExecCaixaTeste('DELETE FROM CAIXA WHERE NUMERO CONTAINING :P1');
     except
     end;
     try
