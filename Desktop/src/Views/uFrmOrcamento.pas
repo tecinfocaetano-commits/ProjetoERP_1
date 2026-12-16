@@ -57,8 +57,10 @@ type
     btnGerarPedido: TBitBtn;
     btnCancelar: TBitBtn;
     btnFechar: TBitBtn;
+    btnAbrir: TBitBtn;
     mmoObs: TMemo;
     procedure FormCreate(Sender: TObject);
+    procedure btnAbrirClick(Sender: TObject);
     procedure btnBuscarProdClick(Sender: TObject);
     procedure btnAddItemClick(Sender: TObject);
     procedure btnRemoverItemClick(Sender: TObject);
@@ -71,10 +73,12 @@ type
     FConexao: TConexao;
     FProdutoId: Int64;
     FOrcamentoId: Int64;
+    FEditando: Boolean;
     procedure CarregarClientes;
     procedure ConfigurarGrid;
     procedure RecalcularTotais;
     procedure LimparFormulario;
+    procedure CarregarOrcamentoNaTela(const AOrcamento: TOrcamentoCarregado);
   end;
 
 var
@@ -84,6 +88,111 @@ implementation
 
 {$R *.lfm}
 
+type
+  { F8 desktop: seletor modal dos orçamentos em aberto. Criado por código
+    (sem .lfm) para não virar uma tela nova no catálogo de permissões. }
+  TfrmSelecaoOrcamento = class(TForm)
+  private
+    FLista: TListBox;
+    FOrcamentos: TOrcamentosResumo;
+    procedure Confirmar(Sender: TObject);
+    procedure DuploClique(Sender: TObject);
+  public
+    constructor CreateNew(AOwner: TComponent); reintroduce;
+    procedure Preencher(const AOrcamentos: TOrcamentosResumo);
+    function IdSelecionado: Int64;
+  end;
+
+constructor TfrmSelecaoOrcamento.CreateNew(AOwner: TComponent);
+var
+  LOk: TBitBtn;
+  LCancelar: TBitBtn;
+begin
+  inherited CreateNew(AOwner);
+  Caption := 'Abrir orçamento salvo';
+  Position := poScreenCenter;
+  BorderStyle := bsDialog;
+  ClientWidth := 640;
+  ClientHeight := 376;
+
+  FLista := TListBox.Create(Self);
+  FLista.Parent := Self;
+  FLista.SetBounds(8, 8, 624, 318);
+  FLista.Anchors := [akLeft, akTop, akRight, akBottom];
+  FLista.OnDblClick := @DuploClique;
+
+  LOk := TBitBtn.Create(Self);
+  LOk.Parent := Self;
+  LOk.Kind := bkCustom;
+  LOk.Caption := 'Abrir';
+  LOk.SetBounds(448, 336, 88, 30);
+  LOk.Anchors := [akRight, akBottom];
+  LOk.OnClick := @Confirmar;
+
+  LCancelar := TBitBtn.Create(Self);
+  LCancelar.Parent := Self;
+  LCancelar.Kind := bkCancel;
+  LCancelar.Caption := 'Cancelar';
+  LCancelar.SetBounds(544, 336, 88, 30);
+  LCancelar.Anchors := [akRight, akBottom];
+  LCancelar.ModalResult := mrCancel;
+  LCancelar.Cancel := True;
+end;
+
+procedure TfrmSelecaoOrcamento.Preencher(
+  const AOrcamentos: TOrcamentosResumo);
+var
+  I: Integer;
+  LNumero, LTexto: string;
+begin
+  FOrcamentos := AOrcamentos;
+  FLista.Items.BeginUpdate;
+  try
+    FLista.Items.Clear;
+    for I := 0 to High(FOrcamentos) do
+    begin
+      LNumero := FOrcamentos[I].Numero;
+      if LNumero = '' then
+        LNumero := 'S/N';
+      LTexto := Format('Nº %s  |  %s  |  %s  |  R$ %s',
+        [LNumero,
+         FormatDateTime('dd/mm/yyyy', FOrcamentos[I].DataEmissao),
+         FOrcamentos[I].ClienteNome,
+         FormatFloat('#,##0.00', FOrcamentos[I].Total)]);
+      FLista.Items.Add(LTexto);
+    end;
+    if FLista.Items.Count > 0 then
+      FLista.ItemIndex := 0;
+  finally
+    FLista.Items.EndUpdate;
+  end;
+end;
+
+procedure TfrmSelecaoOrcamento.Confirmar(Sender: TObject);
+begin
+  if FLista.ItemIndex < 0 then
+  begin
+    MessageDlg('Selecione um orçamento.', mtWarning, [mbOK], 0);
+    Exit;
+  end;
+  ModalResult := mrOk;
+end;
+
+procedure TfrmSelecaoOrcamento.DuploClique(Sender: TObject);
+begin
+  if FLista.ItemIndex >= 0 then
+    ModalResult := mrOk;
+end;
+
+function TfrmSelecaoOrcamento.IdSelecionado: Int64;
+begin
+  if (FLista.ItemIndex >= 0) and
+     (FLista.ItemIndex <= High(FOrcamentos)) then
+    Result := FOrcamentos[FLista.ItemIndex].Id
+  else
+    Result := 0;
+end;
+
 procedure TfrmOrcamento.FormCreate(Sender: TObject);
 begin
   FConexao := TConexao.GetInstance;
@@ -92,8 +201,10 @@ begin
     FConexao.Conectar;
   FProdutoId := 0;
   FOrcamentoId := 0;
+  FEditando := False;
 
   { Permissoes do grupo (T1): VENDAS/ORCAMENTO }
+  AplicarPermissaoAcao(Self, PERM_VISUALIZAR, ['btnAbrir']);
   AplicarPermissaoAcao(Self, PERM_INSERIR, ['btnSalvar', 'btnAddItem']);
   AplicarPermissaoAcao(Self, PERM_EDITAR, ['btnRemoverItem', 'btnGerarPedido']);
 
@@ -146,6 +257,118 @@ begin
   finally
     LQuery.Free;
   end;
+end;
+
+procedure TfrmOrcamento.btnAbrirClick(Sender: TObject);
+var
+  LService: TOrcamentoService;
+  LLista: TOrcamentosResumo;
+  LCarregado: TOrcamentoCarregado;
+  LDialogo: TfrmSelecaoOrcamento;
+  LId: Int64;
+begin
+  LService := TOrcamentoService.Create;
+  try
+    try
+      LLista := LService.ListarAbertos;
+    except
+      on E: Exception do
+      begin
+        MessageDlg('Erro ao listar orçamentos: ' + E.Message,
+          mtError, [mbOK], 0);
+        Exit;
+      end;
+    end;
+
+    if Length(LLista) = 0 then
+    begin
+      MessageDlg('Nenhum orçamento em aberto para esta empresa.',
+        mtInformation, [mbOK], 0);
+      Exit;
+    end;
+
+    LDialogo := TfrmSelecaoOrcamento.CreateNew(Self);
+    try
+      LDialogo.Preencher(LLista);
+      if LDialogo.ShowModal <> mrOk then
+        Exit;
+      LId := LDialogo.IdSelecionado;
+    finally
+      LDialogo.Free;
+    end;
+
+    try
+      LCarregado := LService.CarregarOrcamento(LId);
+      CarregarOrcamentoNaTela(LCarregado);
+    except
+      on E: Exception do
+        MessageDlg('Erro ao abrir orçamento: ' + E.Message,
+          mtError, [mbOK], 0);
+    end;
+  finally
+    LService.Free;
+  end;
+end;
+
+procedure TfrmOrcamento.CarregarOrcamentoNaTela(
+  const AOrcamento: TOrcamentoCarregado);
+var
+  I, LRow, LClienteIdx: Integer;
+begin
+  FOrcamentoId := AOrcamento.Id;
+  FEditando := True;
+  edtNumero.Text := AOrcamento.Numero;
+
+  if AOrcamento.DataEmissao > 0 then
+    edtData.Text := FormatDateTime('dd/mm/yyyy', AOrcamento.DataEmissao)
+  else
+    edtData.Text := FormatDateTime('dd/mm/yyyy', Now);
+
+  LClienteIdx := -1;
+  for I := 0 to cmbCliente.Items.Count - 1 do
+    if Int64(PtrInt(cmbCliente.Items.Objects[I])) = AOrcamento.ClienteId then
+    begin
+      LClienteIdx := I;
+      Break;
+    end;
+  { cliente pode ter sido inativado depois do orçamento: mantém visível
+    para o usuário ver o vínculo original (o Service volta a validar ao
+    salvar). }
+  if (LClienteIdx < 0) and (AOrcamento.ClienteId > 0) then
+  begin
+    cmbCliente.Items.AddObject(AOrcamento.ClienteNome,
+      TObject(PtrInt(AOrcamento.ClienteId)));
+    LClienteIdx := cmbCliente.Items.Count - 1;
+  end;
+  cmbCliente.ItemIndex := LClienteIdx;
+
+  edtDesconto.Text := FormatFloat('#,##0.00', AOrcamento.Desconto);
+  mmoObs.Text := AOrcamento.Observacoes;
+
+  sgItens.RowCount := 1;
+  for I := 0 to High(AOrcamento.Itens) do
+  begin
+    LRow := sgItens.RowCount;
+    sgItens.RowCount := LRow + 1;
+    sgItens.Cells[0, LRow] := IntToStr(AOrcamento.Itens[I].ProdutoId);
+    sgItens.Cells[1, LRow] := AOrcamento.Itens[I].Descricao;
+    sgItens.Cells[2, LRow] :=
+      FormatFloat('#,##0.0000', AOrcamento.Itens[I].Quantidade);
+    sgItens.Cells[3, LRow] :=
+      FormatFloat('#,##0.0000', AOrcamento.Itens[I].ValorUnitario);
+    sgItens.Cells[4, LRow] :=
+      FormatFloat('#,##0.00', AOrcamento.Itens[I].Desconto);
+    sgItens.Cells[5, LRow] :=
+      FormatFloat('#,##0.00', AOrcamento.Itens[I].Total);
+  end;
+
+  edtProduto.Clear;
+  lblProdutoDesc.Caption := '';
+  edtQtd.Clear;
+  edtVlrUnit.Clear;
+  edtDescItem.Text := '0,00';
+  FProdutoId := 0;
+  RecalcularTotais;
 end;
 
 procedure TfrmOrcamento.btnBuscarProdClick(Sender: TObject);
@@ -290,26 +513,39 @@ begin
   LService := TOrcamentoService.Create;
   try
     try
-      { o número exibido é o mesmo que será gravado }
-      LNumero := Trim(edtNumero.Text);
-      if (LNumero = '') or (LNumero = '0') then
-        LNumero := IntToStr(LService.ProximoNumero);
+      if FEditando and (FOrcamentoId > 0) then
+      begin
+        { F8 desktop: orçamento reaberto/editado — preserva NUMERO e
+          DATA_EMISSAO e substitui cabeçalho/itens com validação no Service. }
+        LService.AtualizarOrcamento(FOrcamentoId, LClienteId, LItens,
+          LDesconto, mmoObs.Text);
+        MessageDlg('Orçamento atualizado com sucesso!',
+          mtInformation, [mbOK], 0);
+      end
+      else
+      begin
+        { o número exibido é o mesmo que será gravado }
+        LNumero := Trim(edtNumero.Text);
+        if (LNumero = '') or (LNumero = '0') then
+          LNumero := IntToStr(LService.ProximoNumero);
 
-      FOrcamentoId := LService.SalvarOrcamento(LClienteId, LNumero, LItens,
-        LDesconto, mmoObs.Text);
-      edtNumero.Text := LNumero;
+        FOrcamentoId := LService.SalvarOrcamento(LClienteId, LNumero, LItens,
+          LDesconto, mmoObs.Text);
+        edtNumero.Text := LNumero;
+        FEditando := False;
 
-      { mantém o ID para o botão "Gerar Pedido"; limpa só o que já foi
-        gravado, para não salvar o mesmo orçamento duas vezes }
-      cmbCliente.ItemIndex := -1;
-      sgItens.RowCount := 1;
-      edtSubtotal.Text := '0,00';
-      edtDesconto.Text := '0,00';
-      edtTotal.Text := '0,00';
-      mmoObs.Clear;
+        { mantém o ID para "Gerar Pedido" e limpa o formulário para o
+          próximo orçamento, como antes do F8 desktop }
+        cmbCliente.ItemIndex := -1;
+        sgItens.RowCount := 1;
+        edtSubtotal.Text := '0,00';
+        edtDesconto.Text := '0,00';
+        edtTotal.Text := '0,00';
+        mmoObs.Clear;
 
-      MessageDlg('Orçamento salvo com sucesso! Use "Gerar Pedido" para convertê-lo.',
-        mtInformation, [mbOK], 0);
+        MessageDlg('Orçamento salvo com sucesso! Use "Gerar Pedido" para convertê-lo.',
+          mtInformation, [mbOK], 0);
+      end;
     except
       on E: Exception do
         MessageDlg('Erro ao salvar orçamento: ' + E.Message, mtError, [mbOK], 0);
@@ -363,6 +599,7 @@ begin
   mmoObs.Clear;
   FProdutoId := 0;
   FOrcamentoId := 0;
+  FEditando := False;
 end;
 
 procedure TfrmOrcamento.btnCancelarClick(Sender: TObject);

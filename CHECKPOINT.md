@@ -1,4 +1,4 @@
-# CHECKPOINT - último ponto de parada (15/12/2026)
+# CHECKPOINT - último ponto de parada (16/12/2026)
 
 > Documento de retomada. **Leia só este arquivo para continuar.**
 > O log vivo (decisões + backlog + executado) fica em
@@ -15,7 +15,7 @@
    este texto pode estar um passo atrás.
 3. Ler "Estado atual" abaixo e abrir os arquivos citados.
 4. `Scripts\build_desktop.bat` (deve linkar) e `Scripts\run_tests.bat`
-   (deve dar **415/415**). Ruído conhecido: `InitializeFppkg failed`.
+   (deve dar **418/418**). Ruído conhecido: `InitializeFppkg failed`.
    Para o Android: `Scripts\run_tests_android.bat` (**12/12** no `:app`,
    `:bipe`/`:pdv` sem testes JVM; cobre `:app`, `:bipe` e `:pdv`),
    `Scripts\build_pdv.bat` (APK do PDV) e `Scripts\build_bipe.bat` (APK do Bipe).
@@ -35,23 +35,24 @@ Firebird: **31 chars** por identificador e `DEFAULT` **antes** de `NOT NULL`;
 
 ---
 
-## PONTO DE PARADA — save para retomada (15/12/2026, fim do bloco D11 + LLM)
+## PONTO DE PARADA — save para retomada (16/12/2026, fim do bloco F8 desktop)
 
-- **ESTADO ATUAL (15/12/2026): HEAD = commit deste bloco** (ver `git log -1`),
+- **ESTADO ATUAL (16/12/2026): HEAD = commit deste bloco** (ver `git log -1`),
   sincronizado com `origin/master`. Arvore limpa: so `tmp_shots/` untracked
   (nunca commitar).
 - Antes de qualquer edicao, **ler o canal** `Documentacao\COMUNICACAO_AGENTES.md`
   e avisar antes de mexer em arquivo compartilhado ou reiniciar a API.
-- API 9000 no ar (PID **7616**), `/api/health` ok/banco=ok (pool 8).
+- API 9000 no ar (PID **8268**), `/api/health` ok/banco=ok (pool 8).
   **Nao parar/recompilar/reiniciar sem aviso previo no canal.**
 - Ollama local em `127.0.0.1:11434` (opcional para testes de LLM gratuito;
   modelos `llama3.2:3b` e `nomic-embed-text:latest`).
 - Baseline ao voltar: `Scripts\build_desktop.bat` **0/0**,
-  `Scripts\run_tests.bat` **415/415**, `Scripts\run_tests_android.bat`
-  **BUILD SUCCESSFUL**, `Scripts\build_bipe.bat` **BUILD SUCCESSFUL**,
-  `Scripts\testes\api_todos.ps1` **7/7 OK** (inclui `api_assistente.ps1`),
-  `Scripts\testes\api_cors.ps1` **OK**. `schema_roundtrip.ps1`/
-  `banco_fresco.ps1` reexecutados OK: 688 campos, 55 tabelas, 54 generators.
+  `Scripts\run_tests.bat` **418/418**, `Scripts\run_tests_android.bat`
+  **BUILD SUCCESSFUL** (`:app` 12/12), `Scripts\build_bipe.bat`
+  **BUILD SUCCESSFUL**, `Scripts\testes\api_todos.ps1` **7/7 OK** (inclui
+  `api_assistente.ps1`), `Scripts\testes\api_cors.ps1` **OK**.
+  `schema_roundtrip.ps1`/`banco_fresco.ps1` reexecutados OK: 688 campos,
+  55 tabelas, 54 generators.
 - **D11 producao CONCLUIDO:** Android com `usesCleartextTraffic` por build
   type (debug=true, release=false; release exige HTTPS) nos 3 apps e lint
   release corrigido (`b486b99`); API com CORS por `ERP_CORS_ORIGEM`
@@ -81,12 +82,44 @@ Firebird: **31 chars** por identificador e `DEFAULT` **antes** de `NOT NULL`;
   acessivel pelo menu do Dashboard ("Consulta de clientes (online)");
   `cardFaturamento`/`cardAReceber`/`cardAPagar` abrem o `FinanceiroActivity`;
   3 testes novos `DashboardActivityTest` (Android 12/12 no `:app`).
-- Proximo: operacao/HTTPS real (proxy reverso na frente da API) e itens
-  restantes do roadmap (F8 desktop, F10, F15 etc.); provedor LLM externo pago
-  segue opcional quando o usuario fornecer chave (nunca commitar).
+- **F8 desktop CONCLUIDO (marco 3.103):** botao "Abrir..." em `uFrmOrcamento`
+  lista os orcamentos em aberto da empresa (`TOrcamentoService.ListarAbertos`)
+  num seletor modal, carrega cabecalho/itens (`CarregarOrcamento`), salvar usa
+  `AtualizarOrcamento` sem duplicar e "Gerar Pedido" converte o orcamento
+  carregado; 3 testes novos em `uOrcamentoTest` (suite **418/418**; E2E de UI
+  temporario OK e banco limpo).
+- Proximo: itens restantes do roadmap (F10 API/exclusao logica, F15 backup pela
+  UI, F11 caixa desktop, F12 copiloto etc.), operacao/HTTPS real (proxy reverso
+  na frente da API); provedor LLM externo pago segue opcional quando o usuario
+  fornecer chave (nunca commitar).
 - Bloqueios externos: credenciais sandbox MP + `PAG_WEBHOOK_SECRET` (nunca
   commitar), homologacao NFS-e real (CNPJ/IE/e-CNPJ/prefeitura/CSC), bats admin
   Firebird, teste do pacote `Deploy\ERP2026_Cliente.zip` em maquina limpa.
+
+---
+
+## Atualizacao 16/12/2026 (F8 desktop: reabrir orcamento salvo e converter)
+
+- **F8 desktop (marco 3.103):** `TOrcamentoService.ListarAbertos` lista os
+  orcamentos `STATUS='O'` da empresa e `CarregarOrcamento` carrega cabecalho e
+  itens conferindo empresa/status (recusa ID inexistente ou fechado).
+  `uFrmOrcamento` ganhou o botao "Abrir..." e um seletor modal criado por
+  codigo (numero, data, cliente e total); ao abrir, preenche numero, data,
+  cliente, itens, subtotal, desconto, total e observacoes. Com orcamento
+  carregado, "Salvar" usa `AtualizarOrcamento` (preserva numero/data e nao
+  duplica); "Gerar Pedido" converte o ID atual; "Cancelar" volta para novo.
+- **Testes/validacao:** 3 testes novos em `uOrcamentoTest`
+  (`TestOrcamentoListarECarregar`, `TestOrcamentoCarregarRecusas`,
+  `TestOrcamentoReabrirAtualizarConverter`); `build_desktop.bat` **0/0**;
+  `run_tests.bat` **418/418**. Smoke `telas_todas_ui.ps1 -ApenasId 8
+  -SemEvidencia` 1/1 (27 controles); E2E temporario fora do repo abriu o app,
+  clicou "Abrir...", confirmou o dialogo e viu o numero `F8UI*` no formulario,
+  com limpeza conferida (0 sobras) e `TESTE_TELAS_DESKTOP.md` restaurado.
+- **Escopo:** so desktop (`uOrcamentoService.pas`, `uFrmOrcamento.pas/.lfm`,
+  `uOrcamentoTest.pas`); sem mudanca em API/Android/banco/schema; API 9000
+  nao foi reiniciada.
+- **Docs:** `ROADMAP_PRODUCAO.md` (F8 desktop concluido), `PLANO_E_LOG.md`
+  3.103 e `COMUNICACAO_AGENTES.md`.
 
 ---
 

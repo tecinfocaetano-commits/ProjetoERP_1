@@ -301,6 +301,15 @@ object frmOrcamento: TfrmOrcamento
       Width = 400
       TabOrder = 0
     end
+    object btnAbrir: TBitBtn
+      Left = 414
+      Height = 34
+      Top = 8
+      Width = 80
+      Caption = 'Abrir...'
+      OnClick = btnAbrirClick
+      TabOrder = 1
+    end
     object btnSalvar: TBitBtn
       Left = 500
       Height = 34
@@ -310,7 +319,7 @@ object frmOrcamento: TfrmOrcamento
       Font.Style = [fsBold]
       ParentFont = False
       OnClick = btnSalvarClick
-      TabOrder = 1
+      TabOrder = 2
     end
     object btnGerarPedido: TBitBtn
       Left = 600
@@ -319,7 +328,7 @@ object frmOrcamento: TfrmOrcamento
       Width = 100
       Caption = 'Gerar Pedido'
       OnClick = btnGerarPedidoClick
-      TabOrder = 2
+      TabOrder = 3
     end
     object btnCancelar: TBitBtn
       Left = 710
@@ -328,7 +337,7 @@ object frmOrcamento: TfrmOrcamento
       Width = 80
       Caption = 'Cancelar'
       OnClick = btnCancelarClick
-      TabOrder = 3
+      TabOrder = 4
     end
     object btnFechar: TBitBtn
       Left = 798
@@ -337,7 +346,7 @@ object frmOrcamento: TfrmOrcamento
       Width = 72
       Caption = 'Fechar'
       OnClick = btnFecharClick
-      TabOrder = 4
+      TabOrder = 5
     end
   end
 end

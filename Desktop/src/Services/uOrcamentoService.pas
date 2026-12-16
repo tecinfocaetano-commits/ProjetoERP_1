@@ -32,6 +32,41 @@ uses
   Classes, SysUtils, SQLDB, uConexao, uPedidoVendaService;
 
 type
+  { F8 desktop: resumo para a lista de orçamentos em aberto. }
+  TOrcamentoResumo = record
+    Id: Int64;
+    Numero: string;
+    ClienteId: Int64;
+    ClienteNome: string;
+    DataEmissao: TDateTime;
+    Total: Double;
+  end;
+  TOrcamentosResumo = array of TOrcamentoResumo;
+
+  TItemOrcamentoCarregado = record
+    ProdutoId: Int64;
+    Descricao: string;
+    Quantidade: Double;
+    ValorUnitario: Double;
+    Desconto: Double;
+    Total: Double;
+  end;
+  TItensOrcamentoCarregado = array of TItemOrcamentoCarregado;
+
+  { F8 desktop: cabeçalho + itens de um orçamento em aberto. }
+  TOrcamentoCarregado = record
+    Id: Int64;
+    Numero: string;
+    ClienteId: Int64;
+    ClienteNome: string;
+    DataEmissao: TDateTime;
+    Subtotal: Double;
+    Desconto: Double;
+    Total: Double;
+    Observacoes: string;
+    Itens: TItensOrcamentoCarregado;
+  end;
+
   { TOrcamentoService }
   TOrcamentoService = class
   private
@@ -69,6 +104,15 @@ type
 
     { Quantidade de itens do orçamento. }
     function QuantidadeItens(AOrcamentoId: Int64): Integer;
+
+    { F8 desktop: orçamentos em aberto (STATUS 'O') da empresa da sessão,
+      do mais recente para o mais antigo. }
+    function ListarAbertos: TOrcamentosResumo;
+
+    { F8 desktop: carrega cabeçalho e itens de um orçamento em aberto da
+      empresa da sessão. Orçamento convertido/outro status ou de outra
+      empresa é recusado com mensagem própria. }
+    function CarregarOrcamento(AOrcamentoId: Int64): TOrcamentoCarregado;
   end;
 
 implementation
@@ -222,6 +266,135 @@ end;
 function TOrcamentoService.QuantidadeItens(AOrcamentoId: Int64): Integer;
 begin
   Result := FPedidoVenda.QuantidadeItens(AOrcamentoId);
+end;
+
+function TOrcamentoService.ListarAbertos: TOrcamentosResumo;
+var
+  LQuery: TSQLQuery;
+  LIndice: Integer;
+begin
+  Result := nil;
+  LQuery := TSQLQuery.Create(nil);
+  try
+    LQuery.DataBase := FConexao.Connection;
+    LQuery.Transaction := FConexao.Transaction;
+    LQuery.SQL.Text :=
+      'SELECT PV.ID, PV.NUMERO, PV.CLIENTE_ID, PV.DATA_EMISSAO, PV.TOTAL, ' +
+      '  COALESCE(C.NOME, '''') AS CLIENTE_NOME ' +
+      'FROM PEDIDO_VENDA PV ' +
+      'LEFT JOIN PESSOA C ON C.ID = PV.CLIENTE_ID AND C.TIPO = ''C'' ' +
+      'WHERE PV.EMPRESA_ID = :EMP AND PV.STATUS = ''O'' ' +
+      'ORDER BY PV.DATA_EMISSAO DESC, PV.ID DESC';
+    LQuery.ParamByName('EMP').AsLargeInt := TSessao.GetInstance.EmpresaId;
+    LQuery.Open;
+    while not LQuery.EOF do
+    begin
+      LIndice := Length(Result);
+      SetLength(Result, LIndice + 1);
+      Result[LIndice].Id := LQuery.FieldByName('ID').AsLargeInt;
+      Result[LIndice].Numero :=
+        Trim(LQuery.FieldByName('NUMERO').AsString);
+      Result[LIndice].ClienteId :=
+        LQuery.FieldByName('CLIENTE_ID').AsLargeInt;
+      Result[LIndice].ClienteNome :=
+        LQuery.FieldByName('CLIENTE_NOME').AsString;
+      Result[LIndice].DataEmissao :=
+        LQuery.FieldByName('DATA_EMISSAO').AsDateTime;
+      Result[LIndice].Total := LQuery.FieldByName('TOTAL').AsFloat;
+      LQuery.Next;
+    end;
+  finally
+    LQuery.Free;
+  end;
+end;
+
+function TOrcamentoService.CarregarOrcamento(AOrcamentoId: Int64):
+  TOrcamentoCarregado;
+var
+  LQuery: TSQLQuery;
+  LIndice: Integer;
+  LQuantidade, LValorUnitario, LDescontoItem: Double;
+begin
+  Result := Default(TOrcamentoCarregado);
+  if AOrcamentoId <= 0 then
+    raise Exception.Create('Selecione um orçamento.');
+
+  LQuery := TSQLQuery.Create(nil);
+  try
+    LQuery.DataBase := FConexao.Connection;
+    LQuery.Transaction := FConexao.Transaction;
+    LQuery.SQL.Text :=
+      'SELECT PV.ID, PV.EMPRESA_ID, PV.STATUS, PV.NUMERO, PV.CLIENTE_ID, ' +
+      '  PV.DATA_EMISSAO, PV.SUBTOTAL, PV.DESCONTO, PV.TOTAL, ' +
+      '  PV.OBSERVACOES, COALESCE(C.NOME, '''') AS CLIENTE_NOME ' +
+      'FROM PEDIDO_VENDA PV ' +
+      'LEFT JOIN PESSOA C ON C.ID = PV.CLIENTE_ID AND C.TIPO = ''C'' ' +
+      'WHERE PV.ID = :ID';
+    LQuery.ParamByName('ID').AsLargeInt := AOrcamentoId;
+    LQuery.Open;
+    if LQuery.IsEmpty or
+       (LQuery.FieldByName('EMPRESA_ID').AsLargeInt <>
+        TSessao.GetInstance.EmpresaId) then
+      raise Exception.Create('Orçamento não encontrado.');
+    if Trim(LQuery.FieldByName('STATUS').AsString) = STATUS_PEDIDO then
+      raise Exception.Create('Este orçamento já foi convertido em pedido.');
+    if Trim(LQuery.FieldByName('STATUS').AsString) <> STATUS_ORCAMENTO then
+      raise Exception.Create(
+        'Somente orçamentos em aberto podem ser reabertos.');
+
+    Result.Id := LQuery.FieldByName('ID').AsLargeInt;
+    Result.Numero := Trim(LQuery.FieldByName('NUMERO').AsString);
+    Result.ClienteId := LQuery.FieldByName('CLIENTE_ID').AsLargeInt;
+    Result.ClienteNome := LQuery.FieldByName('CLIENTE_NOME').AsString;
+    Result.DataEmissao := LQuery.FieldByName('DATA_EMISSAO').AsDateTime;
+    Result.Subtotal := LQuery.FieldByName('SUBTOTAL').AsFloat;
+    Result.Desconto := LQuery.FieldByName('DESCONTO').AsFloat;
+    Result.Total := LQuery.FieldByName('TOTAL').AsFloat;
+    Result.Observacoes := LQuery.FieldByName('OBSERVACOES').AsString;
+    LQuery.Close;
+
+    LQuery.SQL.Text :=
+      'SELECT I.PRODUTO_ID, P.DESCRICAO, I.QUANTIDADE, I.PRECO_UNITARIO, ' +
+      '  I.VALOR_UNITARIO, I.DESCONTO, I.VALOR_TOTAL ' +
+      'FROM ITEM_PEDIDO I ' +
+      'LEFT JOIN PRODUTO P ON P.ID = I.PRODUTO_ID ' +
+      'WHERE I.PEDIDO_VENDA_ID = :PED ' +
+      'ORDER BY I.ID';
+    LQuery.ParamByName('PED').AsLargeInt := AOrcamentoId;
+    LQuery.Open;
+    while not LQuery.EOF do
+    begin
+      LQuantidade := 0;
+      if not LQuery.FieldByName('QUANTIDADE').IsNull then
+        LQuantidade := LQuery.FieldByName('QUANTIDADE').AsFloat;
+      LValorUnitario := 0;
+      if not LQuery.FieldByName('VALOR_UNITARIO').IsNull then
+        LValorUnitario := LQuery.FieldByName('VALOR_UNITARIO').AsFloat
+      else if not LQuery.FieldByName('PRECO_UNITARIO').IsNull then
+        LValorUnitario := LQuery.FieldByName('PRECO_UNITARIO').AsFloat;
+      LDescontoItem := 0;
+      if not LQuery.FieldByName('DESCONTO').IsNull then
+        LDescontoItem := LQuery.FieldByName('DESCONTO').AsFloat;
+      LIndice := Length(Result.Itens);
+      SetLength(Result.Itens, LIndice + 1);
+      Result.Itens[LIndice].ProdutoId :=
+        LQuery.FieldByName('PRODUTO_ID').AsLargeInt;
+      Result.Itens[LIndice].Descricao :=
+        LQuery.FieldByName('DESCRICAO').AsString;
+      Result.Itens[LIndice].Quantidade := LQuantidade;
+      Result.Itens[LIndice].ValorUnitario := LValorUnitario;
+      Result.Itens[LIndice].Desconto := LDescontoItem;
+      if LQuery.FieldByName('VALOR_TOTAL').IsNull then
+        Result.Itens[LIndice].Total :=
+          TotalItemPedido(LQuantidade, LValorUnitario, LDescontoItem)
+      else
+        Result.Itens[LIndice].Total :=
+          LQuery.FieldByName('VALOR_TOTAL').AsFloat;
+      LQuery.Next;
+    end;
+  finally
+    LQuery.Free;
+  end;
 end;
 
 function TOrcamentoService.AtualizarOrcamento(AOrcamentoId,

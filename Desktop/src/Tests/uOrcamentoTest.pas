@@ -79,6 +79,12 @@ var
     Result := Copy(LSufixo, 1, 14) + IntToStr(LSeq);
   end;
 
+  function NovoNumero: string;
+  begin
+    Inc(LSeq);
+    Result := 'O' + Copy(LSufixo, 1, 12) + IntToStr(LSeq);
+  end;
+
   function CriarPessoa(const ANome, ATipo, AAtivo: string;
     AEmpresaId: Int64): Int64;
   begin
@@ -272,6 +278,17 @@ var
     Result := False;
     try
       LOrcamento.ConverterEmPedido(AOrcamentoId);
+    except
+      on E: Exception do
+        Result := True;
+    end;
+  end;
+
+  function RecusouCarregar(AOrcamentoId: Int64): Boolean;
+  begin
+    Result := False;
+    try
+      LOrcamento.CarregarOrcamento(AOrcamentoId);
     except
       on E: Exception do
         Result := True;
@@ -833,6 +850,200 @@ var
   end;
 
   // ------------------------------------------------------------------
+  // F8 desktop: reabrir orcamento salvo (lista + cabecalho + itens)
+  // ------------------------------------------------------------------
+
+  procedure TestListarECarregarOrcamentoAberto;
+  var
+    LId, LOutraEmpresaId: Int64;
+    LItens: TItensPedidoEntrada;
+    LLista: TOrcamentosResumo;
+    LCarregado: TOrcamentoCarregado;
+    LNumero: string;
+    LAchou, LAchouOutra: Boolean;
+    I: Integer;
+  begin
+    try
+      LNumero := NovoNumero;
+      SetLength(LItens, 2);
+      LItens[0] := ItemSimples(LProdutoA, 2, 10, 1);
+      LItens[1] := ItemSimples(LProdutoB, 3, 5, 0);
+      LId := LOrcamento.SalvarOrcamento(LCliente, LNumero, LItens, 2,
+        'OBS REABRIR ' + LSufixo);
+
+      LOutraEmpresaId := InserirPedidoDireto(999999, LClienteOutraEmpresa,
+        NovoNumero, 'O');
+
+      LLista := LOrcamento.ListarAbertos;
+      LAchou := False;
+      LAchouOutra := False;
+      for I := 0 to High(LLista) do
+      begin
+        if LLista[I].Id = LId then
+        begin
+          LAchou := True;
+          AssertEquals(LNumero, LLista[I].Numero,
+            'numero do orcamento no resumo');
+          AssertEquals(IntToStr(LCliente), IntToStr(LLista[I].ClienteId),
+            'cliente do orcamento no resumo');
+          AssertTrue(LLista[I].ClienteNome <> '',
+            'nome do cliente deve vir no resumo');
+          AssertTrue(QuaseIgual(32, LLista[I].Total),
+            'total do orcamento no resumo (19 + 15 - 2 = 32)');
+          AssertTrue(LLista[I].DataEmissao > 0,
+            'data de emissao deve vir no resumo');
+        end;
+        if LLista[I].Id = LOutraEmpresaId then
+          LAchouOutra := True;
+      end;
+      AssertTrue(LAchou, 'orcamento aberto deve aparecer em ListarAbertos');
+      AssertFalse(LAchouOutra,
+        'orcamento de outra empresa nao pode aparecer em ListarAbertos');
+
+      LCarregado := LOrcamento.CarregarOrcamento(LId);
+      AssertEquals(IntToStr(LId), IntToStr(LCarregado.Id),
+        'id do orcamento carregado');
+      AssertEquals(LNumero, LCarregado.Numero,
+        'numero do orcamento carregado');
+      AssertEquals(IntToStr(LCliente), IntToStr(LCarregado.ClienteId),
+        'cliente do orcamento carregado');
+      AssertTrue(LCarregado.ClienteNome <> '',
+        'nome do cliente deve ser carregado');
+      AssertTrue(LCarregado.DataEmissao > 0,
+        'data de emissao deve ser carregada');
+      AssertTrue(QuaseIgual(34, LCarregado.Subtotal),
+        'subtotal carregado (19 + 15 = 34)');
+      AssertTrue(QuaseIgual(2, LCarregado.Desconto),
+        'desconto do cabecalho carregado');
+      AssertTrue(QuaseIgual(32, LCarregado.Total),
+        'total carregado (34 - 2 = 32)');
+      AssertEquals('OBS REABRIR ' + LSufixo, LCarregado.Observacoes,
+        'observacoes carregadas');
+      AssertEquals('2', IntToStr(Length(LCarregado.Itens)),
+        'os dois itens devem ser carregados');
+      AssertEquals(IntToStr(LProdutoA),
+        IntToStr(LCarregado.Itens[0].ProdutoId), 'produto do item 1');
+      AssertTrue(LCarregado.Itens[0].Descricao <> '',
+        'descricao do produto deve vir no item 1');
+      AssertTrue(QuaseIgual(2, LCarregado.Itens[0].Quantidade),
+        'quantidade do item 1');
+      AssertTrue(QuaseIgual(10, LCarregado.Itens[0].ValorUnitario),
+        'valor unitario do item 1');
+      AssertTrue(QuaseIgual(1, LCarregado.Itens[0].Desconto),
+        'desconto do item 1');
+      AssertTrue(QuaseIgual(19, LCarregado.Itens[0].Total),
+        'total do item 1 (2 * 10 - 1 = 19)');
+      AssertEquals(IntToStr(LProdutoB),
+        IntToStr(LCarregado.Itens[1].ProdutoId), 'produto do item 2');
+      AssertTrue(QuaseIgual(15, LCarregado.Itens[1].Total),
+        'total do item 2 (3 * 5 = 15)');
+
+      ASuite.AddResult('TestOrcamentoListarECarregar', True, '');
+    except
+      on E: Exception do
+        ASuite.AddResult('TestOrcamentoListarECarregar', False, E.Message);
+    end;
+  end;
+
+  procedure TestCarregarRecusas;
+  var
+    LId, LOutraEmpresaId: Int64;
+    LItens: TItensPedidoEntrada;
+    LLista: TOrcamentosResumo;
+    LAchou: Boolean;
+    I: Integer;
+  begin
+    try
+      SetLength(LItens, 1);
+      LItens[0] := ItemSimples(LProdutoA, 1, 10, 0);
+      LId := LOrcamento.SalvarOrcamento(LCliente, NovoNumero, LItens, 0);
+      AssertTrue(LOrcamento.ConverterEmPedido(LId),
+        'converter orcamento antes de testar as recusas de leitura');
+
+      AssertTrue(RecusouCarregar(LId),
+        'orcamento convertido nao pode ser reaberto');
+      LLista := LOrcamento.ListarAbertos;
+      LAchou := False;
+      for I := 0 to High(LLista) do
+        if LLista[I].Id = LId then
+          LAchou := True;
+      AssertFalse(LAchou,
+        'orcamento convertido nao pode aparecer em ListarAbertos');
+
+      LOutraEmpresaId := InserirPedidoDireto(999999, LClienteOutraEmpresa,
+        NovoNumero, 'O');
+      AssertTrue(RecusouCarregar(LOutraEmpresaId),
+        'orcamento de outra empresa nao pode ser carregado');
+      AssertTrue(RecusouCarregar(999999999),
+        'orcamento inexistente nao pode ser carregado');
+      AssertTrue(RecusouCarregar(0),
+        'id zero nao pode ser carregado');
+
+      ASuite.AddResult('TestOrcamentoCarregarRecusas', True, '');
+    except
+      on E: Exception do
+        ASuite.AddResult('TestOrcamentoCarregarRecusas', False, E.Message);
+    end;
+  end;
+
+  procedure TestReabrirAtualizarEConverter;
+  var
+    LId: Int64;
+    LItens, LItensNovos: TItensPedidoEntrada;
+    LNumero: string;
+    LAntes, LDepois: TOrcamentoCarregado;
+  begin
+    try
+      LNumero := NovoNumero;
+      SetLength(LItens, 1);
+      LItens[0] := ItemSimples(LProdutoA, 2, 10, 0);
+      LId := LOrcamento.SalvarOrcamento(LCliente, LNumero, LItens, 0,
+        'ORIGINAL');
+
+      LAntes := LOrcamento.CarregarOrcamento(LId);
+      AssertEquals(LNumero, LAntes.Numero, 'numero antes de editar');
+
+      SetLength(LItensNovos, 1);
+      LItensNovos[0] := ItemSimples(LProdutoB, 3, 20, 5);
+      AssertTrue(LOrcamento.AtualizarOrcamento(LId, LCliente, LItensNovos,
+        5, 'EDITADO'), 'atualizar orcamento reaberto deve funcionar');
+
+      LDepois := LOrcamento.CarregarOrcamento(LId);
+      AssertEquals(LNumero, LDepois.Numero,
+        'numero deve ser preservado na edicao');
+      AssertEquals('EDITADO', LDepois.Observacoes,
+        'observacoes devem ser atualizadas');
+      AssertTrue(QuaseIgual(55, LDepois.Subtotal),
+        'subtotal editado (3 * 20 - 5 = 55)');
+      AssertTrue(QuaseIgual(5, LDepois.Desconto),
+        'desconto do cabecalho editado');
+      AssertTrue(QuaseIgual(50, LDepois.Total),
+        'total editado (55 - 5 = 50)');
+      AssertEquals('1', IntToStr(Length(LDepois.Itens)),
+        'itens substituidos na edicao');
+      AssertEquals(IntToStr(LProdutoB),
+        IntToStr(LDepois.Itens[0].ProdutoId), 'produto editado');
+      AssertTrue(QuaseIgual(55, LDepois.Itens[0].Total),
+        'total do item editado');
+
+      AssertTrue(LOrcamento.ConverterEmPedido(LId),
+        'converter depois de reabrir/editar deve funcionar');
+      AssertEquals('P', TextoPedido('STATUS', LId),
+        'orcamento convertido vira pedido P');
+      AssertTrue(RecusouCarregar(LId),
+        'depois de convertido nao pode ser reaberto');
+      AssertTrue(RecusouConverter(LId),
+        'depois de convertido nao pode converter de novo');
+
+      ASuite.AddResult('TestOrcamentoReabrirAtualizarConverter', True, '');
+    except
+      on E: Exception do
+        ASuite.AddResult('TestOrcamentoReabrirAtualizarConverter', False,
+          E.Message);
+    end;
+  end;
+
+  // ------------------------------------------------------------------
   // Limpeza
   // ------------------------------------------------------------------
 
@@ -938,6 +1149,9 @@ begin
     TestConverterInexistente;
     TestConverterOutraEmpresa;
     TestConverterStatusInvalido;
+    TestListarECarregarOrcamentoAberto;
+    TestCarregarRecusas;
+    TestReabrirAtualizarEConverter;
     TestRecusarClienteInativo;
     TestRecusarClienteFornecedor;
     TestRecusarClienteInvalido;
