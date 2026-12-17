@@ -42,10 +42,9 @@ Firebird: **31 chars** por identificador e `DEFAULT` **antes** de `NOT NULL`;
   (nunca commitar).
 - Antes de qualquer edicao, **ler o canal** `Documentacao\COMUNICACAO_AGENTES.md`
   e avisar antes de mexer em arquivo compartilhado ou reiniciar a API.
-- API 9000 no ar (PID **8268**), `/api/health` ok/banco=ok (pool 8), binario
-  anterior ao F14. O codigo F14 da API foi compilado em diretorio temporario e
-  validado em instancia temporaria na 9001 (`api_f1.ps1` + smoke F14).
-  **Para carregar o F14 na 9000: rebuild + restart com aviso previo no canal.**
+- API 9000 no ar (PID **12976**) com o F14, `/api/health` ok/banco=ok
+  (pool 8). `api_todos.ps1` **7/7 OK** e smoke F14 na 9000 OK.
+  **Nao parar/recompilar/reiniciar sem aviso previo no canal.**
 - Ollama local em `127.0.0.1:11434` (opcional para testes de LLM gratuito;
   modelos `llama3.2:3b` e `nomic-embed-text:latest`).
 - Baseline ao voltar: `Scripts\build_desktop.bat` **0/0**,
@@ -110,7 +109,8 @@ Firebird: **31 chars** por identificador e `DEFAULT` **antes** de `NOT NULL`;
   `uRotasVendas`/`uRotasOrcamentos` (`acrescimo` no POST/GET e 400 para
   negativos); 2 testes novos em `uPedidoVendaTest` (suite **428/428**; E2E UI
   temporario OK e banco limpo; API temp na 9001 com api_f1 + smoke F14 OK).
-  API 9000 nao reiniciada (PID 8268, binario anterior); restart pendente.
+  API 9000 recompilada e no ar com o F14 (PID 12976); api_todos 7/7 e smoke
+  F14 na 9000 OK.
 - Proximo: itens restantes do roadmap (F12 copiloto - revisar/documentar,
   F10 API/exclusao logica - definir abordagem, F15 backup pela UI, T5 etc.),
   operacao/HTTPS real (proxy reverso
@@ -1620,6 +1620,6 @@ em cópia. Build 0 erros · suíte **62/62**. Conteúdo:
   9001: `api_f1.ps1` OK + smoke F14 OK (POST/GET, totais, 400 negativos,
   auditoria, 0 sobras).
 - **Escopo:** desktop + API (Services/Rotas) + testes; sem mudanca em
-  Android/banco/schema (colunas `ACRESCIMO` ja existiam). API 9000 **nao foi
-  reiniciada** (PID 8268, binario anterior ao F14); rebuild + restart com aviso
-  previo no canal para carregar o F14 na 9000.
+  Android/banco/schema (colunas `ACRESCIMO` ja existiam). API 9000
+  **recompilada e reiniciada** com aviso previo no canal: PID **12976**,
+  health ok/banco ok/pool 8, `api_todos.ps1` 7/7 OK e smoke F14 na 9000 OK.
