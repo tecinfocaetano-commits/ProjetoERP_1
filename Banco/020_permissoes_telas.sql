@@ -257,6 +257,14 @@ WHERE NOT EXISTS (SELECT 1 FROM PERMISSAO
                   WHERE GRUPO_ID = 1 AND MODULO = 'SISTEMA'
                     AND TELA = 'PERMISSOES');
 
+/* F15 - Sistema > Backup (tela de backup/restauracao pela aplicacao) */
+INSERT INTO PERMISSAO (GRUPO_ID, MODULO, TELA, PODE_VISUALIZAR, PODE_INSERIR,
+                       PODE_EDITAR, PODE_EXCLUIR, PODE_IMPRIMIR)
+SELECT 1, 'SISTEMA', 'BACKUP', 'S', 'S', 'S', 'S', 'S' FROM RDB$DATABASE
+WHERE NOT EXISTS (SELECT 1 FROM PERMISSAO
+                  WHERE GRUPO_ID = 1 AND MODULO = 'SISTEMA'
+                    AND TELA = 'BACKUP');
+
 COMMIT;
 
 SET ECHO OFF;

@@ -1,4 +1,4 @@
-# CHECKPOINT - último ponto de parada (16/12/2026)
+# CHECKPOINT - último ponto de parada (17/12/2026)
 
 > Documento de retomada. **Leia só este arquivo para continuar.**
 > O log vivo (decisões + backlog + executado) fica em
@@ -15,7 +15,7 @@
    este texto pode estar um passo atrás.
 3. Ler "Estado atual" abaixo e abrir os arquivos citados.
 4. `Scripts\build_desktop.bat` (deve linkar) e `Scripts\run_tests.bat`
-   (deve dar **426/426**). Ruído conhecido: `InitializeFppkg failed`.
+   (deve dar **446/446**). Ruído conhecido: `InitializeFppkg failed`.
    Para o Android: `Scripts\run_tests_android.bat` (**12/12** no `:app`,
    `:bipe`/`:pdv` sem testes JVM; cobre `:app`, `:bipe` e `:pdv`),
    `Scripts\build_pdv.bat` (APK do PDV) e `Scripts\build_bipe.bat` (APK do Bipe).
@@ -35,7 +35,7 @@ Firebird: **31 chars** por identificador e `DEFAULT` **antes** de `NOT NULL`;
 
 ---
 
-## PONTO DE PARADA — save para retomada (17/12/2026, fim do bloco F13)
+## PONTO DE PARADA — save para retomada (17/12/2026, fim do bloco F15)
 
 - **ESTADO ATUAL (17/12/2026): HEAD = commit deste bloco** (ver `git log -1`),
   sincronizado com `origin/master`. Arvore limpa: so `tmp_shots/` untracked
@@ -48,7 +48,7 @@ Firebird: **31 chars** por identificador e `DEFAULT` **antes** de `NOT NULL`;
 - Ollama local em `127.0.0.1:11434` (opcional para testes de LLM gratuito;
   modelos `llama3.2:3b` e `nomic-embed-text:latest`).
 - Baseline ao voltar: `Scripts\build_desktop.bat` **0/0**,
-  `Scripts\run_tests.bat` **439/439**, `Scripts\run_tests_android.bat`
+  `Scripts\run_tests.bat` **446/446**, `Scripts\run_tests_android.bat`
   **BUILD SUCCESSFUL** (`:app` 12/12), `Scripts\build_bipe.bat`
   **BUILD SUCCESSFUL**, `Scripts\testes\api_todos.ps1` **7/7 OK** (inclui
   `api_assistente.ps1`), `Scripts\testes\api_cors.ps1` **OK**.
@@ -129,8 +129,18 @@ Firebird: **31 chars** por identificador e `DEFAULT` **antes** de `NOT NULL`;
   permissoes/estado (corrige o "sem permissao para incluir" no botao Novo);
   5 testes novos em `uCadastrosFase1Test` (suite **439/439**; smoke da tela 6
   e E2E de UI OK, banco limpo; API 9000 nao reiniciada).
+- **F15 desktop CONCLUIDO (marco 3.109):** backup/restauracao pela aplicacao:
+  `TBackupService` (`gbak -b -g`/`-c` via `TProcess`, retencao `BACKUP_MANTER`,
+  restauracao sempre para novo `.fdb`, recusa banco remoto/banco em uso/destino
+  existente sem forcar, auditoria `BACKUP/BACKUP` e `BACKUP/RESTAURACAO`,
+  chaves `BACKUP_*` na `CONFIGURACAO`), tela `uFrmBackup` em Sistema > Backup
+  (menu 48, permissao `SISTEMA/BACKUP`, catalogo com 35 telas e seeds em
+  007/020 + DADOS.FDB) e agendamento via `TTimer` no `TfrmPrincipal`;
+  7 testes novos em `uBackupTest` (suite **446/446**; smoke 35/35 e E2E de
+  UI temporario OK com backup/restauracao reais, banco limpo e
+  `MAPA_IDS_MENU.md` regenerado; API 9000 nao reiniciada).
 - Proximo: itens restantes do roadmap (F10 API/exclusao logica - definir
-  abordagem, F15 backup pela UI, T5 cobertura de testes),
+  abordagem, T5 cobertura de testes),
   operacao/HTTPS real (proxy reverso
   na frente da API); provedor LLM externo pago segue opcional quando o usuario
   fornecer chave (nunca commitar).

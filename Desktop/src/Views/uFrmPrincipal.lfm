@@ -235,6 +235,10 @@ object frmPrincipal: TfrmPrincipal
         Caption = 'Permissões'
         OnClick = mnuSisPermissoesClick
       end
+      object mnuSisBackup: TMenuItem
+        Caption = 'Backup'
+        OnClick = mnuSisBackupClick
+      end
       object mnuSep2: TMenuItem
         Caption = '-'
       end

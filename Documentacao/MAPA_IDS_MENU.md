@@ -61,8 +61,9 @@ PostMessage(hMain, 0x0111, 11, 0);   // ID 11 = Mapa de Producao
 | 44 | IA Copiloto | Abrir Copiloto ERP | mnuIACopiloto | TfrmCopiloto |
 | 46 | Sistema | Configurações | mnuSisConfiguracoes | TfrmConfiguracoes (editor da CONFIGURACAO da empresa) |
 | 47 | Sistema | Permissões | mnuSisPermissoes | TfrmPermissoes (editor da matriz PERMISSAO) |
+| 48 | Sistema | Backup | mnuSisBackup | TfrmBackup (backup/restauracao; permissao BACKUP) |
 | - | Sistema | (separador) | - | - |
-| 49 | Sistema | Sair | mnuSisSair | Close do formulario principal |
+| 50 | Sistema | Sair | mnuSisSair | Close do formulario principal |
 
 Notas:
 

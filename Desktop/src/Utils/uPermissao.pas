@@ -52,6 +52,7 @@ const
   MODULO_SISTEMA          = 'SISTEMA';
   TELA_CONFIGURACOES      = 'CONFIGURACOES';
   TELA_PERMISSOES         = 'PERMISSOES';
+  TELA_BACKUP             = 'BACKUP';
   MODULO_FINANCEIRO       = 'FINANCEIRO';
   TELA_CAIXA              = 'CAIXA';
   MODULO_RELATORIOS       = 'RELATORIOS';
@@ -69,7 +70,7 @@ const
 { Catálogo canônico: uma linha por tela do menu principal. A ordem
   segue o menu (Suprimentos, Produção, Financeiro, Fiscal, Cadastros,
   Estoque, PDV, Relatórios, IA, Sistema). }
-  CATALOGO_TELAS: array[0..33] of TTelaPermissao = (
+  CATALOGO_TELAS: array[0..34] of TTelaPermissao = (
     (FormClass: 'TfrmMaterial';        Modulo: MODULO_SUPRIMENTOS; Tela: 'MATERIAIS';         Descricao: 'Suprimentos > Materiais'),
     (FormClass: 'TfrmCompras';         Modulo: MODULO_SUPRIMENTOS; Tela: 'COMPRAS';          Descricao: 'Suprimentos > Compras'),
     (FormClass: 'TfrmConsumoMaterial';  Modulo: MODULO_SUPRIMENTOS; Tela: TELA_CONSUMO;      Descricao: 'Suprimentos > Consumo de Materiais'),
@@ -103,7 +104,8 @@ const
     (FormClass: 'TfrmCentralRelatorios'; Modulo: MODULO_RELATORIOS; Tela: TELA_CENTRAL_RELATORIOS; Descricao: 'Relatórios > Central'),
     (FormClass: 'TfrmCopiloto';         Modulo: MODULO_IA;          Tela: 'COPILOTO';         Descricao: 'IA Copiloto > Abrir Copiloto'),
     (FormClass: 'TfrmConfiguracoes';    Modulo: MODULO_SISTEMA;     Tela: TELA_CONFIGURACOES; Descricao: 'Sistema > Configurações'),
-    (FormClass: 'TfrmPermissoes';       Modulo: MODULO_SISTEMA;     Tela: TELA_PERMISSOES;   Descricao: 'Sistema > Permissões')
+    (FormClass: 'TfrmPermissoes';       Modulo: MODULO_SISTEMA;     Tela: TELA_PERMISSOES;   Descricao: 'Sistema > Permissões'),
+    (FormClass: 'TfrmBackup';           Modulo: MODULO_SISTEMA;     Tela: TELA_BACKUP;       Descricao: 'Sistema > Backup')
   );
 
 { Verdadeiro quando o usuário logado pode executar a ação. }

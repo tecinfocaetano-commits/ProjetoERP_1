@@ -152,6 +152,10 @@
         <IsPartOfProject Value="True"/>
       </Unit>
       <Unit>
+        <Filename Value="src/Services/uBackupService.pas"/>
+        <IsPartOfProject Value="True"/>
+      </Unit>
+      <Unit>
         <Filename Value="src/Services/uUsuarioService.pas"/>
         <IsPartOfProject Value="True"/>
       </Unit>
@@ -432,6 +436,13 @@
         <Filename Value="src/Views/uFrmIAConhecimento.pas"/>
         <IsPartOfProject Value="True"/>
         <ComponentName Value="frmIAConhecimento"/>
+        <HasResources Value="True"/>
+        <ResourceBaseClass Value="Form"/>
+      </Unit>
+      <Unit>
+        <Filename Value="src/Views/uFrmBackup.pas"/>
+        <IsPartOfProject Value="True"/>
+        <ComponentName Value="frmBackup"/>
         <HasResources Value="True"/>
         <ResourceBaseClass Value="Form"/>
       </Unit>

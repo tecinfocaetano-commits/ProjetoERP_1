@@ -58,7 +58,7 @@ uses
   uPaisService,
   uEstadoService,
   uCidadeService,
-  uGradeService, uAssistenteIAService,
+  uGradeService, uAssistenteIAService, uBackupService,
   uACBrHelper,
   // Utils
   uValidacoes,
@@ -109,6 +109,7 @@ uses
   uFrmCaixa,
   uFrmConfiguracoes,
   uFrmPermissoes,
+  uFrmBackup,
   uFrmCentralRelatorios;
 
 {$R *.res}

@@ -164,6 +164,7 @@ $mapa = @{
   'abrir copiloto erp'   = @('mnuIACopiloto', 'TfrmCopiloto')
   'configuracoes'        = @('mnuSisConfiguracoes', 'TfrmConfiguracoes (editor da CONFIGURACAO da empresa)')
   'permissoes'           = @('mnuSisPermissoes', 'TfrmPermissoes (editor da matriz PERMISSAO)')
+  'backup'               = @('mnuSisBackup', 'TfrmBackup (backup/restauracao; permissao BACKUP)')
   'sair'                 = @('mnuSisSair', 'Close do formulario principal')
 }
 

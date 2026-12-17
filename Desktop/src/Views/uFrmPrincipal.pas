@@ -64,6 +64,7 @@ type
     mnuSistema: TMenuItem;
     mnuSisConfiguracoes: TMenuItem;
     mnuSisPermissoes: TMenuItem;
+    mnuSisBackup: TMenuItem;
     mnuSep2: TMenuItem;
     mnuSisSair: TMenuItem;
     StatusBar1: TStatusBar;
@@ -110,12 +111,18 @@ procedure mnuVenNotaSaidaClick(Sender: TObject);
     procedure mnuRelCentralClick(Sender: TObject);
     procedure mnuSisConfiguracoesClick(Sender: TObject);
     procedure mnuSisPermissoesClick(Sender: TObject);
+    procedure mnuSisBackupClick(Sender: TObject);
     procedure mnuSisSairClick(Sender: TObject);
   private
+    FTimerBackup: TTimer;
+    FBackupEmAndamento: Boolean;
+    FBackupErroAvisado: string;
     procedure AtualizarStatusBar;
     procedure AbrirFormulario(AFormClass: TFormClass);
     { Habilita no menu apenas as telas que o usuário pode visualizar. }
     procedure AplicarPermissoesNoMenu;
+    { Verifica o agendamento na CONFIGURACAO e faz o backup devido. }
+    procedure VerificarBackupAutomatico(Sender: TObject);
   public
   end;
 
@@ -135,8 +142,8 @@ uses
   uFrmProdutoFiscal, uFrmMaterial,
   uFrmMovimentoFinanceiro, uFrmCompras,
   uFrmPais, uFrmEstado, uFrmCidade, uFrmGrade,
-  uFrmCaixa, uFrmConfiguracoes, uFrmPermissoes, uFrmCentralRelatorios,
-  uApiSaude;
+  uFrmCaixa, uFrmConfiguracoes, uFrmPermissoes, uFrmBackup,
+  uFrmCentralRelatorios, uApiSaude, uBackupService;
 
 {$R *.lfm}
 
@@ -147,6 +154,13 @@ begin
   Position := poScreenCenter;
   WindowState := wsMaximized;
   Caption := 'ERP 2026 - Sistema de Gestão Empresarial';
+
+  { Agendamento do backup: a cada 5 minutos confere se o intervalo
+    configurado (BACKUP_INTERVALO_HORAS) já venceu. }
+  FTimerBackup := TTimer.Create(Self);
+  FTimerBackup.Interval := 5 * 60 * 1000;
+  FTimerBackup.OnTimer := @VerificarBackupAutomatico;
+  FTimerBackup.Enabled := True;
 end;
 
 procedure TfrmPrincipal.FormShow(Sender: TObject);
@@ -163,6 +177,49 @@ begin
     AnexarAssistenteIA(Self, 'PRINCIPAL');
   // Anexa o widget automaticamente nas demais telas ativadas.
   InstalarAssistenteGlobal;
+  // Se o backup automático está vencido, já roda na abertura.
+  VerificarBackupAutomatico(nil);
+end;
+
+{ O backup automático é opcional (BACKUP_AUTOMATICO='S') e roda no
+  processo da aplicação, como o .bat: gbak -b -g. Erros não derrubam a
+  tela; o usuário é avisado uma vez por mensagem distinta. }
+procedure TfrmPrincipal.VerificarBackupAutomatico(Sender: TObject);
+var
+  LService: TBackupService;
+  LArquivo: string;
+begin
+  if FBackupEmAndamento then
+    Exit;
+  FBackupEmAndamento := True;
+  LService := nil;
+  try
+    try
+      LService := TBackupService.Create;
+      if not LService.PrecisaBackupAutomatico then
+        Exit;
+      Screen.Cursor := crHourGlass;
+      try
+        LArquivo := LService.ExecutarBackup;
+      finally
+        Screen.Cursor := crDefault;
+      end;
+      FBackupErroAvisado := '';
+      StatusBar1.Panels[2].Text := 'Backup automático: ' +
+        ExtractFileName(LArquivo);
+    except
+      on E: Exception do
+        if E.Message <> FBackupErroAvisado then
+        begin
+          FBackupErroAvisado := E.Message;
+          MessageDlg('Backup automático não concluído: ' + E.Message,
+            mtWarning, [mbOK], 0);
+        end;
+    end;
+  finally
+    LService.Free;
+    FBackupEmAndamento := False;
+  end;
 end;
 
 { Confere se a API REST esta no ar sem travar a abertura da tela.
@@ -217,8 +274,8 @@ end;
   precisa descobrir a recusa só depois de clicar. }
 procedure TfrmPrincipal.AplicarPermissoesNoMenu;
 var
-  LPar: array[0..33] of TMenuItem;
-  LClasses: array[0..33] of TFormClass;
+  LPar: array[0..34] of TMenuItem;
+  LClasses: array[0..34] of TFormClass;
   I: Integer;
   LModulo, LTela: string;
 
@@ -264,6 +321,7 @@ begin
   LPar[31] := mnuIACopiloto;        LClasses[31] := TfrmCopiloto;
   LPar[32] := mnuSisConfiguracoes;  LClasses[32] := TfrmConfiguracoes;
   LPar[33] := mnuSisPermissoes;     LClasses[33] := TfrmPermissoes;
+  LPar[34] := mnuSisBackup;         LClasses[34] := TfrmBackup;
 
   for I := Low(LPar) to High(LPar) do
     Marcar(LPar[I], LClasses[I]);
@@ -566,6 +624,17 @@ begin
     Exit;
   end;
   AbrirFormulario(TfrmPermissoes);
+end;
+
+procedure TfrmPrincipal.mnuSisBackupClick(Sender: TObject);
+begin
+  if not TemPermissao(MODULO_SISTEMA, TELA_BACKUP, PERM_VISUALIZAR) then
+  begin
+    MessageDlg('Seu usuário não tem permissão para acessar o Backup.',
+      mtWarning, [mbOK], 0);
+    Exit;
+  end;
+  AbrirFormulario(TfrmBackup);
 end;
 
 procedure TfrmPrincipal.mnuSisSairClick(Sender: TObject);
