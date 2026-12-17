@@ -503,13 +503,19 @@ begin
     FraseNova := Trim(FraseNova);
     ChaveNova := '';
     PPos := Pos('=>', FraseNova);
-    if PPos = 0 then PPos := Pos('=', FraseNova);
     if PPos > 0 then
     begin
       ChaveNova := Trim(Copy(FraseNova, PPos + 2, MaxInt));
-      if Copy(ChaveNova,1,1) = '>' then Delete(ChaveNova,1,1);
-      ChaveNova := Trim(ChaveNova);
       FraseNova := Trim(Copy(FraseNova, 1, PPos - 1));
+    end
+    else
+    begin
+      PPos := Pos('=', FraseNova);
+      if PPos > 0 then
+      begin
+        ChaveNova := Trim(Copy(FraseNova, PPos + 1, MaxInt));
+        FraseNova := Trim(Copy(FraseNova, 1, PPos - 1));
+      end;
     end;
     if (FraseNova <> '') and (ChaveNova <> '') then
     begin

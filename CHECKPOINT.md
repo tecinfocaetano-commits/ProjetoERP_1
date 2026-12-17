@@ -35,9 +35,9 @@ Firebird: **31 chars** por identificador e `DEFAULT` **antes** de `NOT NULL`;
 
 ---
 
-## PONTO DE PARADA — save para retomada (16/12/2026, fim do bloco F14)
+## PONTO DE PARADA — save para retomada (17/12/2026, fim do bloco F12)
 
-- **ESTADO ATUAL (16/12/2026): HEAD = commit deste bloco** (ver `git log -1`),
+- **ESTADO ATUAL (17/12/2026): HEAD = commit deste bloco** (ver `git log -1`),
   sincronizado com `origin/master`. Arvore limpa: so `tmp_shots/` untracked
   (nunca commitar).
 - Antes de qualquer edicao, **ler o canal** `Documentacao\COMUNICACAO_AGENTES.md`
@@ -48,7 +48,7 @@ Firebird: **31 chars** por identificador e `DEFAULT` **antes** de `NOT NULL`;
 - Ollama local em `127.0.0.1:11434` (opcional para testes de LLM gratuito;
   modelos `llama3.2:3b` e `nomic-embed-text:latest`).
 - Baseline ao voltar: `Scripts\build_desktop.bat` **0/0**,
-  `Scripts\run_tests.bat` **428/428**, `Scripts\run_tests_android.bat`
+  `Scripts\run_tests.bat` **434/434**, `Scripts\run_tests_android.bat`
   **BUILD SUCCESSFUL** (`:app` 12/12), `Scripts\build_bipe.bat`
   **BUILD SUCCESSFUL**, `Scripts\testes\api_todos.ps1` **7/7 OK** (inclui
   `api_assistente.ps1`), `Scripts\testes\api_cors.ps1` **OK**.
@@ -111,8 +111,17 @@ Firebird: **31 chars** por identificador e `DEFAULT` **antes** de `NOT NULL`;
   temporario OK e banco limpo; API temp na 9001 com api_f1 + smoke F14 OK).
   API 9000 recompilada e no ar com o F14 (PID 12976); api_todos 7/7 e smoke
   F14 na 9000 OK.
-- Proximo: itens restantes do roadmap (F12 copiloto - revisar/documentar,
-  F10 API/exclusao logica - definir abordagem, F15 backup pela UI, T5 etc.),
+- **F12 desktop CONCLUIDO (marco 3.107):** Copiloto IA revisado/fechado:
+  `uFrmCopiloto` usa `TAssistenteIAService` local/simulado (base
+  `IA_CONHECIMENTO`, 7 intencoes whitelisted por empresa, feedback em
+  `IA_INTERACAO`, LLM externo opcional com fallback), widget flutuante e
+  `uFrmIAConhecimento`; no fechamento exibe `modo=SIMULADO|LLM`, usa `COPILOTO`
+  como contexto padrao, avisa pergunta vazia e corrige `ensinar: frase=INTENCAO`
+  sem espaco; 6 testes novos em `uAssistenteIATest` (suite **434/434**; smoke
+  da tela 44 e E2E de UI OK, banco limpo; API 9000 nao reiniciada).
+- Proximo: itens restantes do roadmap (F10 API/exclusao logica - definir
+  abordagem, F15 backup pela UI, F13 cadastro de produto - peso/fiscal/
+  fornecedor/imagem, T5 cobertura de testes),
   operacao/HTTPS real (proxy reverso
   na frente da API); provedor LLM externo pago segue opcional quando o usuario
   fornecer chave (nunca commitar).
@@ -1623,3 +1632,28 @@ em cópia. Build 0 erros · suíte **62/62**. Conteúdo:
   Android/banco/schema (colunas `ACRESCIMO` ja existiam). API 9000
   **recompilada e reiniciada** com aviso previo no canal: PID **12976**,
   health ok/banco ok/pool 8, `api_todos.ps1` 7/7 OK e smoke F14 na 9000 OK.
+
+---
+
+## Atualizacao 17/12/2026 (F12: Copiloto IA consolidado e testado)
+
+- **F12 desktop (marco 3.107):** o Copiloto IA (`uFrmCopiloto`) foi revisado e
+  fechado: usa `TAssistenteIAService` em modo local/simulado (7 intencoes
+  whitelisted filtradas por `EMPRESA_ID`, base `IA_CONHECIMENTO`, feedback
+  Util/Nao util em `IA_INTERACAO`, LLM externo opcional com fallback),
+  widget flutuante e tela `uFrmIAConhecimento`. No fechamento passou a exibir
+  `modo=SIMULADO|LLM` na resposta, usar `COPILOTO` como contexto padrao, avisar
+  pergunta vazia e aceitar o ensino compacto `frase=INTENCAO` sem espaco
+  (corrigido em `TAssistenteIAService.Responder`).
+- **Testes/validacao:** 6 testes novos em `uAssistenteIATest` (ensino compacto,
+  frase ensinada, feedback util/nao util e preferencia de UI por tela, com
+  limpeza de `F12_TESTE`); `build_desktop.bat` **0/0**; `run_tests.bat`
+  **434/434**. Smoke `telas_todas_ui.ps1 -ApenasId 44 -SemEvidencia` 1/1 e E2E
+  temporario fora do repo (pergunta vazia, `quanto vendi hoje` com
+  `modo=SIMULADO`, feedback UTIL, Base de Conhecimento, ensino compacto, frase
+  ensinada e feedback NAO UTIL) OK, com 0 sobras e
+  `TESTE_TELAS_DESKTOP.md` restaurado. `api_assistente.ps1` OK na API 9000
+  (`modo=SIMULADO`, health ok/banco ok/pool 8).
+- **Escopo:** apenas desktop (`uFrmCopiloto.pas`, `uAssistenteIAService.pas`,
+  `uAssistenteIATest.pas`) + docs; sem mudanca em Android/banco/schema/rotas
+  da API; API 9000 nao foi reiniciada (binario segue com o F14).

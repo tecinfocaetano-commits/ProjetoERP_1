@@ -71,6 +71,8 @@ implementation
 
 procedure TfrmCopiloto.FormCreate(Sender: TObject);
 begin
+  if Trim(TelaContexto) = '' then
+    TelaContexto := 'COPILOTO';
   FService := TAssistenteIAService.Create;
   FUltimaInteracaoId := 0;
   mmoChat.Clear;
@@ -98,14 +100,18 @@ var
   R: TIAResposta;
 begin
   if Trim(APergunta) = '' then
+  begin
+    AdicionarMensagem('Assistente', 'Digite uma pergunta antes de enviar.');
+    edtPergunta.SetFocus;
     Exit;
+  end;
   AdicionarMensagem('Voce', APergunta);
   edtPergunta.Clear;
   try
     R := FService.Responder(TelaContexto, APergunta);
     FUltimaInteracaoId := R.InteracaoId;
     AdicionarMensagem('Assistente', R.Texto + LineEnding +
-      Format('(intencao=%s confianca=%.2f)', [R.Intencao, R.Confianca]));
+      Format('(intencao=%s confianca=%.2f modo=%s)', [R.Intencao, R.Confianca, R.Modo]));
   except
     on E: Exception do
       AdicionarMensagem('Erro', 'Nao consegui responder: ' + E.Message);
