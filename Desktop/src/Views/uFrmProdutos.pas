@@ -55,11 +55,23 @@ type
     btnCores: TButton;
     lblObservacoes: TLabel;
     mmoObservacoes: TMemo;
+    lblFornecedor: TLabel;
+    cmbFornecedor: TComboBox;
+    lblProdutoFiscal: TLabel;
+    cmbProdutoFiscal: TComboBox;
+    lblPesoLiquido: TLabel;
+    edtPesoLiquido: TEdit;
+    lblPesoBruto: TLabel;
+    edtPesoBruto: TEdit;
+    lblImagem: TLabel;
+    edtImagem: TEdit;
+    btnSelecionarImagem: TButton;
     procedure FormCreate(Sender: TObject);
     procedure FormDestroy(Sender: TObject);
     procedure edtPrecoCustoExit(Sender: TObject);
     procedure edtMargemLucroExit(Sender: TObject);
     procedure btnCoresClick(Sender: TObject);
+    procedure btnSelecionarImagemClick(Sender: TObject);
   protected
     procedure HabilitarCampos(AHabilitar: Boolean); override;
     procedure LimparCampos; override;
@@ -77,6 +89,10 @@ type
     procedure CarregarCategorias;
     procedure CarregarUnidades;
     procedure CarregarGrades;
+    procedure CarregarFornecedores;
+    procedure CarregarProdutosFiscais;
+    function IdDoItemSelecionado(ACombo: TComboBox): Int64;
+    procedure SelecionarItemPorId(ACombo: TComboBox; AId: Int64);
     procedure CalcularPrecoVenda;
     procedure AtualizarInfoCores;
   end;
@@ -117,6 +133,8 @@ begin
     CarregarCategorias;
     CarregarUnidades;
     CarregarGrades;
+    CarregarFornecedores;
+    CarregarProdutosFiscais;
 
     // Inicializar ComboBox de status
     cmbStatus.Items.Clear;
@@ -124,8 +142,9 @@ begin
     cmbStatus.Items.Add('Inativo');
     cmbStatus.ItemIndex := 0;
 
-    // Configurar estado inicial (como faz a classe base)
-    FEstado := efNavegando;
+    // Permissões e estado inicial (mesmo contrato da classe base)
+    CarregarPermissoesDaTela;
+    ConfigurarEstado(efNavegando);
     Position := poScreenCenter;
     BorderStyle := bsSizeable;
 
@@ -225,6 +244,81 @@ begin
   finally
     LQuery.Free;
   end;
+end;
+
+procedure TfrmProdutos.CarregarFornecedores;
+var
+  LQuery: TSQLQuery;
+begin
+  cmbFornecedor.Items.Clear;
+  cmbFornecedor.Items.AddObject('', TObject(PtrInt(0)));
+  LQuery := TSQLQuery.Create(nil);
+  try
+    LQuery.DataBase := FConexao.Connection;
+    LQuery.Transaction := FConexao.Transaction;
+    LQuery.SQL.Text :=
+      'SELECT ID, NOME FROM PESSOA ' +
+      'WHERE EMPRESA_ID = :EMP AND TIPO = ''F'' AND ATIVO = ''A'' ' +
+      'ORDER BY NOME';
+    LQuery.ParamByName('EMP').AsLargeInt := TSessao.GetInstance.EmpresaId;
+    LQuery.Open;
+    while not LQuery.EOF do
+    begin
+      cmbFornecedor.Items.AddObject(LQuery.FieldByName('NOME').AsString,
+        TObject(PtrInt(LQuery.FieldByName('ID').AsLargeInt)));
+      LQuery.Next;
+    end;
+  finally
+    LQuery.Free;
+  end;
+end;
+
+procedure TfrmProdutos.CarregarProdutosFiscais;
+var
+  LQuery: TSQLQuery;
+begin
+  cmbProdutoFiscal.Items.Clear;
+  cmbProdutoFiscal.Items.AddObject('', TObject(PtrInt(0)));
+  LQuery := TSQLQuery.Create(nil);
+  try
+    LQuery.DataBase := FConexao.Connection;
+    LQuery.Transaction := FConexao.Transaction;
+    LQuery.SQL.Text :=
+      'SELECT ID, DESCRICAO FROM PRODUTO_FISCAL ' +
+      'WHERE EMPRESA_ID = :EMP AND ATIVO = ''A'' ORDER BY DESCRICAO';
+    LQuery.ParamByName('EMP').AsLargeInt := TSessao.GetInstance.EmpresaId;
+    LQuery.Open;
+    while not LQuery.EOF do
+    begin
+      cmbProdutoFiscal.Items.AddObject(LQuery.FieldByName('DESCRICAO').AsString,
+        TObject(PtrInt(LQuery.FieldByName('ID').AsLargeInt)));
+      LQuery.Next;
+    end;
+  finally
+    LQuery.Free;
+  end;
+end;
+
+function TfrmProdutos.IdDoItemSelecionado(ACombo: TComboBox): Int64;
+begin
+  Result := 0;
+  if (ACombo.ItemIndex >= 0) and
+     (ACombo.Items.Objects[ACombo.ItemIndex] <> nil) then
+    Result := Int64(PtrInt(ACombo.Items.Objects[ACombo.ItemIndex]));
+end;
+
+procedure TfrmProdutos.SelecionarItemPorId(ACombo: TComboBox; AId: Int64);
+var
+  LIdx: Integer;
+begin
+  ACombo.ItemIndex := 0;
+  for LIdx := 0 to ACombo.Items.Count - 1 do
+    if (ACombo.Items.Objects[LIdx] <> nil) and
+       (Int64(PtrInt(ACombo.Items.Objects[LIdx])) = AId) then
+    begin
+      ACombo.ItemIndex := LIdx;
+      Break;
+    end;
 end;
 
 procedure TfrmProdutos.CalcularPrecoVenda;var
@@ -338,6 +432,32 @@ begin
   cmbStatus.Enabled := AHabilitar;
   chkControlaEstoque.Enabled := AHabilitar;
   mmoObservacoes.Enabled := AHabilitar;
+  cmbFornecedor.Enabled := AHabilitar;
+  cmbProdutoFiscal.Enabled := AHabilitar;
+  edtPesoLiquido.Enabled := AHabilitar;
+  edtPesoBruto.Enabled := AHabilitar;
+  edtImagem.Enabled := AHabilitar;
+  btnSelecionarImagem.Enabled := AHabilitar;
+end;
+
+procedure TfrmProdutos.btnSelecionarImagemClick(Sender: TObject);
+var
+  LDlg: TOpenDialog;
+begin
+  LDlg := TOpenDialog.Create(Self);
+  try
+    LDlg.Title := 'Selecionar imagem do produto';
+    LDlg.Filter :=
+      'Imagens (*.png;*.jpg;*.jpeg;*.bmp;*.gif)|*.png;*.jpg;*.jpeg;*.bmp;*.gif|' +
+      'Todos os arquivos (*.*)|*.*';
+    LDlg.Options := LDlg.Options + [ofFileMustExist, ofPathMustExist];
+    if Trim(edtImagem.Text) <> '' then
+      LDlg.InitialDir := ExtractFileDir(edtImagem.Text);
+    if LDlg.Execute then
+      edtImagem.Text := LDlg.FileName;
+  finally
+    LDlg.Free;
+  end;
 end;
 
 procedure TfrmProdutos.LimparCampos;
@@ -360,6 +480,11 @@ begin
   cmbStatus.ItemIndex := 0;
   chkControlaEstoque.Checked := True;
   mmoObservacoes.Clear;
+  cmbFornecedor.ItemIndex := 0;
+  cmbProdutoFiscal.ItemIndex := 0;
+  edtPesoLiquido.Text := '0';
+  edtPesoBruto.Text := '0';
+  edtImagem.Clear;
   AtualizarInfoCores;
 end;
 
@@ -367,7 +492,7 @@ procedure TfrmProdutos.PreencherCampos;
 var
   LQuery: TSQLQuery;
   I: Integer;
-  LGradeId, LCategoriaId, LUnidadeId: Int64;
+  LGradeId, LCategoriaId, LUnidadeId, LFornecedorId, LProdutoFiscalId: Int64;
 begin
   LQuery := TSQLQuery.Create(nil);
   try
@@ -434,6 +559,31 @@ begin
             Break;
           end;
 
+      if not LQuery.FieldByName('PESO_LIQUIDO').IsNull then
+        edtPesoLiquido.Text := FormatFloat('#,##0.0000',
+          LQuery.FieldByName('PESO_LIQUIDO').AsFloat)
+      else
+        edtPesoLiquido.Text := '0';
+      if not LQuery.FieldByName('PESO_BRUTO').IsNull then
+        edtPesoBruto.Text := FormatFloat('#,##0.0000',
+          LQuery.FieldByName('PESO_BRUTO').AsFloat)
+      else
+        edtPesoBruto.Text := '0';
+      if not LQuery.FieldByName('IMAGEM').IsNull then
+        edtImagem.Text := LQuery.FieldByName('IMAGEM').AsString
+      else
+        edtImagem.Clear;
+
+      LFornecedorId := 0;
+      if not LQuery.FieldByName('FORNECEDOR_ID').IsNull then
+        LFornecedorId := LQuery.FieldByName('FORNECEDOR_ID').AsLargeInt;
+      SelecionarItemPorId(cmbFornecedor, LFornecedorId);
+
+      LProdutoFiscalId := 0;
+      if not LQuery.FieldByName('PRODUTO_FISCAL_ID').IsNull then
+        LProdutoFiscalId := LQuery.FieldByName('PRODUTO_FISCAL_ID').AsLargeInt;
+      SelecionarItemPorId(cmbProdutoFiscal, LProdutoFiscalId);
+
       mmoObservacoes.Text := LQuery.FieldByName('OBSERVACOES').AsString;
     end;
   finally
@@ -481,6 +631,28 @@ begin
     Exit;
   end;
 
+  if StrToFloatDef(edtPesoLiquido.Text, 0) < 0 then
+  begin
+    MessageDlg('O Peso Líquido não pode ser negativo.', mtWarning, [mbOK], 0);
+    edtPesoLiquido.SetFocus;
+    Exit;
+  end;
+
+  if StrToFloatDef(edtPesoBruto.Text, 0) < 0 then
+  begin
+    MessageDlg('O Peso Bruto não pode ser negativo.', mtWarning, [mbOK], 0);
+    edtPesoBruto.SetFocus;
+    Exit;
+  end;
+
+  if Length(Trim(edtImagem.Text)) > 255 then
+  begin
+    MessageDlg('O caminho da imagem deve ter no máximo 255 caracteres.',
+      mtWarning, [mbOK], 0);
+    edtImagem.SetFocus;
+    Exit;
+  end;
+
   Result := True;
 end;
 
@@ -489,8 +661,19 @@ var
   LProduto: TProduto;
 begin
   Result := False;
-  LProduto := TProduto.Create;
+  LProduto := nil;
   try
+    if FEstado = efInserindo then
+      LProduto := TProduto.Create
+    else
+    begin
+      { preserva campos fiscais que a tela não expõe (CFOP compra,
+        CST e alíquotas) ao editar um produto já gravado }
+      LProduto := FProdutoService.BuscarPorId(FIdSelecionado);
+      if LProduto = nil then
+        LProduto := TProduto.Create;
+    end;
+
     if FEstado = efInserindo then
       LProduto.Id := 0
     else
@@ -527,6 +710,11 @@ begin
     LProduto.Ncm := Trim(edtNcm.Text);
     LProduto.Cest := Trim(edtCest.Text);
     LProduto.CfopVenda := Trim(edtCfopVenda.Text);
+    LProduto.FornecedorId := IdDoItemSelecionado(cmbFornecedor);
+    LProduto.ProdutoFiscalId := IdDoItemSelecionado(cmbProdutoFiscal);
+    LProduto.PesoLiquido := StrToFloatDef(edtPesoLiquido.Text, 0);
+    LProduto.PesoBruto := StrToFloatDef(edtPesoBruto.Text, 0);
+    LProduto.Imagem := Trim(edtImagem.Text);
     LProduto.PrecoCusto := StrToFloatDef(edtPrecoCusto.Text, 0);
     LProduto.PrecoVenda := StrToFloatDef(edtPrecoVenda.Text, 0);
     LProduto.MargemLucro := StrToFloatDef(edtMargemLucro.Text, 0);

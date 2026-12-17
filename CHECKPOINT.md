@@ -35,7 +35,7 @@ Firebird: **31 chars** por identificador e `DEFAULT` **antes** de `NOT NULL`;
 
 ---
 
-## PONTO DE PARADA — save para retomada (17/12/2026, fim do bloco F12)
+## PONTO DE PARADA — save para retomada (17/12/2026, fim do bloco F13)
 
 - **ESTADO ATUAL (17/12/2026): HEAD = commit deste bloco** (ver `git log -1`),
   sincronizado com `origin/master`. Arvore limpa: so `tmp_shots/` untracked
@@ -48,7 +48,7 @@ Firebird: **31 chars** por identificador e `DEFAULT` **antes** de `NOT NULL`;
 - Ollama local em `127.0.0.1:11434` (opcional para testes de LLM gratuito;
   modelos `llama3.2:3b` e `nomic-embed-text:latest`).
 - Baseline ao voltar: `Scripts\build_desktop.bat` **0/0**,
-  `Scripts\run_tests.bat` **434/434**, `Scripts\run_tests_android.bat`
+  `Scripts\run_tests.bat` **439/439**, `Scripts\run_tests_android.bat`
   **BUILD SUCCESSFUL** (`:app` 12/12), `Scripts\build_bipe.bat`
   **BUILD SUCCESSFUL**, `Scripts\testes\api_todos.ps1` **7/7 OK** (inclui
   `api_assistente.ps1`), `Scripts\testes\api_cors.ps1` **OK**.
@@ -119,9 +119,18 @@ Firebird: **31 chars** por identificador e `DEFAULT` **antes** de `NOT NULL`;
   como contexto padrao, avisa pergunta vazia e corrige `ensinar: frase=INTENCAO`
   sem espaco; 6 testes novos em `uAssistenteIATest` (suite **434/434**; smoke
   da tela 44 e E2E de UI OK, banco limpo; API 9000 nao reiniciada).
+- **F13 desktop CONCLUIDO (marco 3.108):** cadastro de produto passou a
+  expor/persistir peso liquido/bruto, fornecedor (`PESSOA` tipo 'F' ativo da
+  empresa), `PRODUTO_FISCAL_ID` (ativo da empresa), `IMAGEM` (ate 255
+  caracteres) e os campos fiscais completos (`CFOP_COMPRA`,
+  `CST_ICMS/PIS/COFINS`, `ALIQ_ICMS/PIS/COFINS`), gravando NULL para
+  vinculos/imagem vazios; `uFrmProdutos` ganhou os campos/seletor de imagem e
+  valida pesos/aliquotas negativos; `FormCreate` passou a carregar
+  permissoes/estado (corrige o "sem permissao para incluir" no botao Novo);
+  5 testes novos em `uCadastrosFase1Test` (suite **439/439**; smoke da tela 6
+  e E2E de UI OK, banco limpo; API 9000 nao reiniciada).
 - Proximo: itens restantes do roadmap (F10 API/exclusao logica - definir
-  abordagem, F15 backup pela UI, F13 cadastro de produto - peso/fiscal/
-  fornecedor/imagem, T5 cobertura de testes),
+  abordagem, F15 backup pela UI, T5 cobertura de testes),
   operacao/HTTPS real (proxy reverso
   na frente da API); provedor LLM externo pago segue opcional quando o usuario
   fornecer chave (nunca commitar).
@@ -1657,3 +1666,35 @@ em cópia. Build 0 erros · suíte **62/62**. Conteúdo:
 - **Escopo:** apenas desktop (`uFrmCopiloto.pas`, `uAssistenteIAService.pas`,
   `uAssistenteIATest.pas`) + docs; sem mudanca em Android/banco/schema/rotas
   da API; API 9000 nao foi reiniciada (binario segue com o F14).
+
+---
+
+## Atualizacao 17/12/2026 (F13: cadastro de produto com peso, fiscal, fornecedor e imagem)
+
+- **F13 desktop (marco 3.108):** `TProdutoService` passou a ler/gravar
+  `FORNECEDOR_ID`, `PESO_LIQUIDO`, `PESO_BRUTO`, `IMAGEM`,
+  `PRODUTO_FISCAL_ID` e os campos fiscais completos (`CFOP_COMPRA`,
+  `CST_ICMS/PIS/COFINS`, `ALIQ_ICMS/PIS/COFINS`); valida pesos/aliquotas nao
+  negativos, imagem ate 255 caracteres, fornecedor `PESSOA` tipo 'F' ativo da
+  empresa e produto fiscal ativo da empresa; vinculos/imagem vazios gravam
+  NULL na mesma transacao com auditoria em `LOG_SISTEMA`.
+- **Tela:** `uFrmProdutos.pas/.lfm` ganhou combos de Fornecedor/Produto Fiscal,
+  campos de Peso Liquido/Bruto, Imagem e botao "Selecionar imagem..."
+  (`TOpenDialog`); no UPDATE os campos fiscais ocultos sao preservados via
+  `BuscarPorId`. Corrigida a carga de permissoes/estado no `FormCreate`
+  (`CarregarPermissoesDaTela` + `ConfigurarEstado(efNavegando)`), que deixava
+  `FPodeInserir` falso e bloqueava o botao Novo para o admin.
+- **Testes/validacao:** 5 testes novos em `uCadastrosFase1Test`
+  (`TestProdutoF13Completo`, `TestProdutoF13PesoNegativo`,
+  `TestProdutoF13FornecedorInvalido`, `TestProdutoF13ProdutoFiscalInvalido`,
+  `TestProdutoF13ImagemLonga`), com fixtures temporarias de
+  `PESSOA`/`PRODUTO_FISCAL` e limpeza de `LOG_SISTEMA`; `build_desktop.bat`
+  **0/0**; `run_tests.bat` **439/439**. Smoke
+  `telas_todas_ui.ps1 -ApenasId 6 -SemEvidencia` 1/1 (40 controles) e E2E
+  temporario fora do repo (Novo, peso negativo recusado, cadastro completo com
+  fornecedor/produto fiscal/pesos/imagem, salvar, editar alterando peso/preco e
+  limpando imagem/fornecedor para NULL preservando campos fiscais ocultos,
+  excluir) OK, com 0 sobras no banco e `TESTE_TELAS_DESKTOP.md` restaurado.
+- **Escopo:** apenas desktop (`uProdutoService.pas`, `uFrmProdutos.pas/.lfm`,
+  `uCadastrosFase1Test.pas`) + docs; sem mudanca em API/Android/banco/schema;
+  API 9000 nao foi reiniciada (binario segue com o F14).

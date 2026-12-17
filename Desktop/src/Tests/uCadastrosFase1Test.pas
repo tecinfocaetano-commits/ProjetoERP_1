@@ -168,6 +168,110 @@ var
     end;
   end;
 
+  function InserirPessoaF13(const ANome, ACpf: string; ATipo: Char;
+    AEmpresaId: Int64; AAtivo: Char): Int64;
+  begin
+    Result := 0;
+    LQuery.Close;
+    LQuery.SQL.Text :=
+      'INSERT INTO PESSOA (EMPRESA_ID, TIPO, TIPO_PESSOA, NOME, ' +
+      'CPF_CNPJ, ATIVO) VALUES (:EMP, :TIPO, ''J'', :NOME, :CPF, :ATIVO)';
+    LQuery.ParamByName('EMP').AsLargeInt := AEmpresaId;
+    LQuery.ParamByName('TIPO').AsString := ATipo;
+    LQuery.ParamByName('NOME').AsString := ANome;
+    LQuery.ParamByName('CPF').AsString := ACpf;
+    LQuery.ParamByName('ATIVO').AsString := AAtivo;
+    LQuery.ExecSQL;
+    LConexao.Confirmar;
+
+    LQuery.Close;
+    LQuery.SQL.Text :=
+      'SELECT FIRST 1 ID FROM PESSOA WHERE CPF_CNPJ = :CPF ' +
+      'AND EMPRESA_ID = :EMP AND TIPO = :TIPO';
+    LQuery.ParamByName('CPF').AsString := ACpf;
+    LQuery.ParamByName('EMP').AsLargeInt := AEmpresaId;
+    LQuery.ParamByName('TIPO').AsString := ATipo;
+    LQuery.Open;
+    if not LQuery.IsEmpty then
+      Result := LQuery.FieldByName('ID').AsLargeInt;
+    LQuery.Close;
+  end;
+
+  procedure ExcluirPessoaF13(AId: Int64);
+  begin
+    if AId <= 0 then
+      Exit;
+    try
+      LQuery.Close;
+      LQuery.SQL.Text := 'DELETE FROM PESSOA WHERE ID = :ID';
+      LQuery.ParamByName('ID').AsLargeInt := AId;
+      LQuery.ExecSQL;
+      LConexao.Confirmar;
+    except
+    end;
+  end;
+
+  function InserirProdutoFiscalF13(const ADescricao: string;
+    AEmpresaId: Int64; AAtivo: Char): Int64;
+  begin
+    Result := 0;
+    LQuery.Close;
+    LQuery.SQL.Text :=
+      'INSERT INTO PRODUTO_FISCAL (EMPRESA_ID, DESCRICAO, ATIVO) ' +
+      'VALUES (:EMP, :DESC, :ATIVO)';
+    LQuery.ParamByName('EMP').AsLargeInt := AEmpresaId;
+    LQuery.ParamByName('DESC').AsString := ADescricao;
+    LQuery.ParamByName('ATIVO').AsString := AAtivo;
+    LQuery.ExecSQL;
+    LConexao.Confirmar;
+
+    LQuery.Close;
+    LQuery.SQL.Text :=
+      'SELECT FIRST 1 ID FROM PRODUTO_FISCAL WHERE DESCRICAO = :DESC ' +
+      'AND EMPRESA_ID = :EMP';
+    LQuery.ParamByName('DESC').AsString := ADescricao;
+    LQuery.ParamByName('EMP').AsLargeInt := AEmpresaId;
+    LQuery.Open;
+    if not LQuery.IsEmpty then
+      Result := LQuery.FieldByName('ID').AsLargeInt;
+    LQuery.Close;
+  end;
+
+  procedure ExcluirProdutoFiscalF13(AId: Int64);
+  begin
+    if AId <= 0 then
+      Exit;
+    try
+      LQuery.Close;
+      LQuery.SQL.Text := 'DELETE FROM PRODUTO_FISCAL WHERE ID = :ID';
+      LQuery.ParamByName('ID').AsLargeInt := AId;
+      LQuery.ExecSQL;
+      LConexao.Confirmar;
+    except
+    end;
+  end;
+
+  procedure ConfigurarProdutoF13(AObj: TProduto; const ADescricao: string);
+  begin
+    AObj.EmpresaId := LSessao.EmpresaId;
+    AObj.CategoriaId := PrimeiroId('CATEGORIA');
+    AObj.UnidadeId := PrimeiroId('UNIDADE');
+    AObj.Descricao := ADescricao;
+    AObj.PrecoVenda := 10;
+    AObj.Ativo := 'A';
+  end;
+
+  function InserirProdutoFalhouF13(AObj: TProduto): Boolean;
+  begin
+    Result := False;
+    try
+      LProdutoService.Inserir(AObj);
+    except
+      on E: Exception do
+        Result := True;
+    end;
+  end;
+
   procedure TestCorCicloCompleto;
   var
     LCor, LLido: TCor;
@@ -1422,6 +1526,376 @@ var
     end;
   end;
 
+  procedure TestProdutoF13Completo;
+  var
+    LProduto, LLido: TProduto;
+    LProdutoFiscal: TProdutoFiscal;
+    LId, LFornecedorId, LProdutoFiscalId: Int64;
+    LImagem: string;
+  begin
+    LFornecedorId := InserirPessoaF13('FORNECEDOR F13 ' + LSufixo,
+      'F13' + Copy(LSufixo, 1, 14), 'F', LSessao.EmpresaId, 'A');
+    LProdutoFiscalId := 0;
+    LId := 0;
+    LProduto := TProduto.Create;
+    LProdutoFiscal := TProdutoFiscal.Create;
+    try
+      try
+        AssertTrue(LFornecedorId > 0,
+          'o fornecedor temporário deve ser criado');
+        LProdutoFiscal.EmpresaId := LSessao.EmpresaId;
+        LProdutoFiscal.Codigo := 'F13PF' + Copy(LSufixo, 1, 10);
+        LProdutoFiscal.Descricao := 'PRODUTO FISCAL F13 ' + LSufixo;
+        LProdutoFiscal.Ativo := 'A';
+        LProdutoFiscalId := LProdutoFiscalService.Inserir(LProdutoFiscal);
+        AssertTrue(LProdutoFiscalId > 0,
+          'o produto fiscal temporário deve ser criado');
+
+        ConfigurarProdutoF13(LProduto, 'PRODUTO F13 ' + LSufixo);
+        LProduto.Codigo := 'F13P' + Copy(LSufixo, 1, 10);
+        LProduto.CodigoBarras := '789' + Copy(LSufixo, 1, 8);
+        LProduto.DescricaoPDV := 'PROD F13 ' + Copy(LSufixo, 1, 20);
+        LProduto.Ncm := '61091000';
+        LProduto.Cest := '2100100';
+        LProduto.CfopVenda := '5102';
+        LProduto.CfopCompra := '1102';
+        LProduto.CstIcms := '00';
+        LProduto.CstPis := '01';
+        LProduto.CstCofins := '01';
+        LProduto.AliqIcms := 18;
+        LProduto.AliqPis := 1.65;
+        LProduto.AliqCofins := 7.6;
+        LProduto.FornecedorId := LFornecedorId;
+        LProduto.ProdutoFiscalId := LProdutoFiscalId;
+        LProduto.PesoLiquido := 1.25;
+        LProduto.PesoBruto := 1.5;
+        LImagem := 'C:\imagens\produto_f13_' + LSufixo + '.png';
+        LProduto.Imagem := LImagem;
+        LId := LProdutoService.Inserir(LProduto);
+        AssertTrue(LId > 0, 'o INSERT do produto F13 deve devolver o ID');
+
+        LQuery.Close;
+        LQuery.SQL.Text :=
+          'SELECT FORNECEDOR_ID, PRODUTO_FISCAL_ID, PESO_LIQUIDO, ' +
+          'PESO_BRUTO, IMAGEM, CFOP_COMPRA, CST_ICMS, CST_PIS, ' +
+          'CST_COFINS, ALIQ_ICMS, ALIQ_PIS, ALIQ_COFINS ' +
+          'FROM PRODUTO WHERE ID = :ID';
+        LQuery.ParamByName('ID').AsLargeInt := LId;
+        LQuery.Open;
+        AssertTrue(not LQuery.IsEmpty,
+          'o produto F13 deve existir no banco');
+        AssertEquals(IntToStr(LFornecedorId),
+          IntToStr(LQuery.FieldByName('FORNECEDOR_ID').AsLargeInt),
+          'FORNECEDOR_ID deve ser persistido');
+        AssertEquals(IntToStr(LProdutoFiscalId),
+          IntToStr(LQuery.FieldByName('PRODUTO_FISCAL_ID').AsLargeInt),
+          'PRODUTO_FISCAL_ID deve ser persistido');
+        AssertTrue(Abs(LQuery.FieldByName('PESO_LIQUIDO').AsFloat - 1.25) < 0.0001,
+          'PESO_LIQUIDO deve ser persistido');
+        AssertTrue(Abs(LQuery.FieldByName('PESO_BRUTO').AsFloat - 1.5) < 0.0001,
+          'PESO_BRUTO deve ser persistido');
+        AssertEquals(LImagem, LQuery.FieldByName('IMAGEM').AsString,
+          'IMAGEM deve ser persistida');
+        AssertEquals('1102', LQuery.FieldByName('CFOP_COMPRA').AsString,
+          'CFOP_COMPRA deve ser persistido');
+        AssertEquals('00', LQuery.FieldByName('CST_ICMS').AsString,
+          'CST_ICMS deve ser persistido');
+        AssertEquals('01', LQuery.FieldByName('CST_PIS').AsString,
+          'CST_PIS deve ser persistido');
+        AssertEquals('01', LQuery.FieldByName('CST_COFINS').AsString,
+          'CST_COFINS deve ser persistido');
+        AssertTrue(Abs(LQuery.FieldByName('ALIQ_ICMS').AsFloat - 18) < 0.0001,
+          'ALIQ_ICMS deve ser persistida');
+        AssertTrue(Abs(LQuery.FieldByName('ALIQ_PIS').AsFloat - 1.65) < 0.0001,
+          'ALIQ_PIS deve ser persistida');
+        AssertTrue(Abs(LQuery.FieldByName('ALIQ_COFINS').AsFloat - 7.6) < 0.0001,
+          'ALIQ_COFINS deve ser persistida');
+        LQuery.Close;
+
+        LLido := LProdutoService.BuscarPorId(LId);
+        try
+          AssertNotNull(LLido, 'BuscarPorId deve achar o produto F13');
+          AssertEquals(IntToStr(LFornecedorId),
+            IntToStr(LLido.FornecedorId),
+            'o fornecedor deve voltar do banco');
+          AssertEquals(IntToStr(LProdutoFiscalId),
+            IntToStr(LLido.ProdutoFiscalId),
+            'o produto fiscal deve voltar do banco');
+          AssertTrue(Abs(LLido.PesoLiquido - 1.25) < 0.0001,
+            'o peso líquido deve voltar do banco');
+          AssertTrue(Abs(LLido.PesoBruto - 1.5) < 0.0001,
+            'o peso bruto deve voltar do banco');
+          AssertEquals(LImagem, LLido.Imagem,
+            'o caminho da imagem deve voltar do banco');
+          AssertEquals('1102', LLido.CfopCompra,
+            'o CFOP de compra deve voltar do banco');
+          AssertEquals('00', LLido.CstIcms,
+            'o CST de ICMS deve voltar do banco');
+          AssertEquals('01', LLido.CstPis,
+            'o CST de PIS deve voltar do banco');
+          AssertEquals('01', LLido.CstCofins,
+            'o CST de COFINS deve voltar do banco');
+          AssertTrue(Abs(LLido.AliqIcms - 18) < 0.0001,
+            'a alíquota de ICMS deve voltar do banco');
+          AssertTrue(Abs(LLido.AliqPis - 1.65) < 0.0001,
+            'a alíquota de PIS deve voltar do banco');
+          AssertTrue(Abs(LLido.AliqCofins - 7.6) < 0.0001,
+            'a alíquota de COFINS deve voltar do banco');
+        finally
+          LLido.Free;
+        end;
+
+        { UPDATE: altera pesos e limpa vínculos/imagem (0/vazio -> NULL) }
+        LProduto.Id := LId;
+        LProduto.PesoLiquido := 2.5;
+        LProduto.PesoBruto := 3.75;
+        LProduto.FornecedorId := 0;
+        LProduto.ProdutoFiscalId := 0;
+        LProduto.Imagem := '';
+        AssertTrue(LProdutoService.Atualizar(LProduto),
+          'Atualizar deve retornar True');
+
+        LQuery.Close;
+        LQuery.SQL.Text :=
+          'SELECT FORNECEDOR_ID, PRODUTO_FISCAL_ID, IMAGEM, PESO_LIQUIDO, ' +
+          'PESO_BRUTO FROM PRODUTO WHERE ID = :ID';
+        LQuery.ParamByName('ID').AsLargeInt := LId;
+        LQuery.Open;
+        AssertTrue(LQuery.FieldByName('FORNECEDOR_ID').IsNull,
+          'fornecedor 0 deve virar NULL no UPDATE');
+        AssertTrue(LQuery.FieldByName('PRODUTO_FISCAL_ID').IsNull,
+          'produto fiscal 0 deve virar NULL no UPDATE');
+        AssertTrue(LQuery.FieldByName('IMAGEM').IsNull,
+          'imagem vazia deve virar NULL no UPDATE');
+        AssertTrue(Abs(LQuery.FieldByName('PESO_LIQUIDO').AsFloat - 2.5) < 0.0001,
+          'o UPDATE deve gravar o peso líquido');
+        AssertTrue(Abs(LQuery.FieldByName('PESO_BRUTO').AsFloat - 3.75) < 0.0001,
+          'o UPDATE deve gravar o peso bruto');
+        LQuery.Close;
+
+        LLido := LProdutoService.BuscarPorId(LId);
+        try
+          AssertEquals('0', IntToStr(LLido.FornecedorId),
+            'fornecedor NULL deve voltar como 0');
+          AssertEquals('0', IntToStr(LLido.ProdutoFiscalId),
+            'produto fiscal NULL deve voltar como 0');
+          AssertEquals('', LLido.Imagem, 'imagem NULL deve voltar vazia');
+        finally
+          LLido.Free;
+        end;
+
+        AssertTrue(LProdutoService.Excluir(LId), 'Excluir deve retornar True');
+        AssertEquals('0', IntToStr(ContarPorId('PRODUTO', LId)),
+          'o produto F13 excluído deve sumir do banco');
+        AssertTrue(ContarLog('PRODUTO', LId) >= 3,
+          'INSERIR, ATUALIZAR e EXCLUIR do produto F13 devem gerar auditoria');
+        LId := 0;
+
+        ASuite.AddResult('TestProdutoF13Completo', True, '');
+      except
+        on E: Exception do
+          ASuite.AddResult('TestProdutoF13Completo', False, E.Message);
+      end;
+    finally
+      if LId > 0 then
+        try
+          LProdutoService.Excluir(LId);
+        except
+        end;
+      if LProdutoFiscalId > 0 then
+        try
+          LProdutoFiscalService.Excluir(LProdutoFiscalId);
+        except
+        end;
+      ExcluirPessoaF13(LFornecedorId);
+      LProdutoFiscal.Free;
+      LProduto.Free;
+    end;
+  end;
+
+  procedure TestProdutoF13PesoNegativo;
+  var
+    LProduto: TProduto;
+    LDeuLiquido, LDeuBruto: Boolean;
+    LAntes, LDepois: Integer;
+  begin
+    LProduto := TProduto.Create;
+    try
+      try
+        LAntes := ContarTotal('PRODUTO');
+        ConfigurarProdutoF13(LProduto, 'PRODUTO PESO NEG ' + LSufixo);
+        LProduto.PesoLiquido := -0.1;
+        LDeuLiquido := InserirProdutoFalhouF13(LProduto);
+        LProduto.PesoLiquido := 0;
+        LProduto.PesoBruto := -0.5;
+        LDeuBruto := InserirProdutoFalhouF13(LProduto);
+        LDepois := ContarTotal('PRODUTO');
+        AssertTrue(LDeuLiquido, 'peso líquido negativo deve ser recusado');
+        AssertTrue(LDeuBruto, 'peso bruto negativo deve ser recusado');
+        AssertEquals(IntToStr(LAntes), IntToStr(LDepois),
+          'nenhum produto com peso negativo deve ser gravado');
+        ASuite.AddResult('TestProdutoF13PesoNegativo', True, '');
+      except
+        on E: Exception do
+          ASuite.AddResult('TestProdutoF13PesoNegativo', False, E.Message);
+      end;
+    finally
+      LProduto.Free;
+    end;
+  end;
+
+  procedure TestProdutoF13FornecedorInvalido;
+  var
+    LProduto: TProduto;
+    LClienteId, LInativoId, LOutraEmpresaId: Int64;
+    LDeuInexistente, LDeuCliente, LDeuInativo, LDeuOutra,
+      LDeuNegativo: Boolean;
+    LAntes, LDepois: Integer;
+  begin
+    LClienteId := InserirPessoaF13('CLIENTE F13 ' + LSufixo,
+      'F13C' + Copy(LSufixo, 1, 13), 'C', LSessao.EmpresaId, 'A');
+    LInativoId := InserirPessoaF13('FORNECEDOR INATIVO F13 ' + LSufixo,
+      'F13I' + Copy(LSufixo, 1, 13), 'F', LSessao.EmpresaId, 'I');
+    LOutraEmpresaId := InserirPessoaF13('FORNECEDOR OUTRA F13 ' + LSufixo,
+      'F13O' + Copy(LSufixo, 1, 13), 'F', LSessao.EmpresaId + 1, 'A');
+    LProduto := TProduto.Create;
+    try
+      try
+        AssertTrue((LClienteId > 0) and (LInativoId > 0) and
+          (LOutraEmpresaId > 0),
+          'os vínculos temporários devem ser criados');
+        LAntes := ContarTotal('PRODUTO');
+        ConfigurarProdutoF13(LProduto, 'PRODUTO FORN INVALIDO ' + LSufixo);
+
+        LProduto.FornecedorId := 999999999;
+        LDeuInexistente := InserirProdutoFalhouF13(LProduto);
+        LProduto.FornecedorId := LClienteId;
+        LDeuCliente := InserirProdutoFalhouF13(LProduto);
+        LProduto.FornecedorId := LInativoId;
+        LDeuInativo := InserirProdutoFalhouF13(LProduto);
+        LProduto.FornecedorId := LOutraEmpresaId;
+        LDeuOutra := InserirProdutoFalhouF13(LProduto);
+        LProduto.FornecedorId := -1;
+        LDeuNegativo := InserirProdutoFalhouF13(LProduto);
+
+        LDepois := ContarTotal('PRODUTO');
+        AssertTrue(LDeuInexistente, 'fornecedor inexistente deve ser recusado');
+        AssertTrue(LDeuCliente, 'pessoa TIPO C não pode ser fornecedor');
+        AssertTrue(LDeuInativo, 'fornecedor inativo deve ser recusado');
+        AssertTrue(LDeuOutra, 'fornecedor de outra empresa deve ser recusado');
+        AssertTrue(LDeuNegativo, 'fornecedor negativo deve ser recusado');
+        AssertEquals(IntToStr(LAntes), IntToStr(LDepois),
+          'nenhum produto com fornecedor inválido deve ser gravado');
+        ASuite.AddResult('TestProdutoF13FornecedorInvalido', True, '');
+      except
+        on E: Exception do
+          ASuite.AddResult('TestProdutoF13FornecedorInvalido', False, E.Message);
+      end;
+    finally
+      LProduto.Free;
+      ExcluirPessoaF13(LClienteId);
+      ExcluirPessoaF13(LInativoId);
+      ExcluirPessoaF13(LOutraEmpresaId);
+    end;
+  end;
+
+  procedure TestProdutoF13ProdutoFiscalInvalido;
+  var
+    LProduto: TProduto;
+    LInativoId, LOutraEmpresaId: Int64;
+    LDeuInexistente, LDeuInativo, LDeuOutra, LDeuNegativo: Boolean;
+    LAntes, LDepois: Integer;
+  begin
+    LInativoId := InserirProdutoFiscalF13(
+      'PRODUTO FISCAL INATIVO F13 ' + LSufixo, LSessao.EmpresaId, 'I');
+    LOutraEmpresaId := InserirProdutoFiscalF13(
+      'PRODUTO FISCAL OUTRA F13 ' + LSufixo, LSessao.EmpresaId + 1, 'A');
+    LProduto := TProduto.Create;
+    try
+      try
+        AssertTrue((LInativoId > 0) and (LOutraEmpresaId > 0),
+          'os produtos fiscais temporários devem ser criados');
+        LAntes := ContarTotal('PRODUTO');
+        ConfigurarProdutoF13(LProduto, 'PRODUTO PF INVALIDO ' + LSufixo);
+
+        LProduto.ProdutoFiscalId := 999999999;
+        LDeuInexistente := InserirProdutoFalhouF13(LProduto);
+        LProduto.ProdutoFiscalId := LInativoId;
+        LDeuInativo := InserirProdutoFalhouF13(LProduto);
+        LProduto.ProdutoFiscalId := LOutraEmpresaId;
+        LDeuOutra := InserirProdutoFalhouF13(LProduto);
+        LProduto.ProdutoFiscalId := -1;
+        LDeuNegativo := InserirProdutoFalhouF13(LProduto);
+
+        LDepois := ContarTotal('PRODUTO');
+        AssertTrue(LDeuInexistente,
+          'produto fiscal inexistente deve ser recusado');
+        AssertTrue(LDeuInativo, 'produto fiscal inativo deve ser recusado');
+        AssertTrue(LDeuOutra,
+          'produto fiscal de outra empresa deve ser recusado');
+        AssertTrue(LDeuNegativo, 'produto fiscal negativo deve ser recusado');
+        AssertEquals(IntToStr(LAntes), IntToStr(LDepois),
+          'nenhum produto com produto fiscal inválido deve ser gravado');
+        ASuite.AddResult('TestProdutoF13ProdutoFiscalInvalido', True, '');
+      except
+        on E: Exception do
+          ASuite.AddResult('TestProdutoF13ProdutoFiscalInvalido', False, E.Message);
+      end;
+    finally
+      LProduto.Free;
+      ExcluirProdutoFiscalF13(LInativoId);
+      ExcluirProdutoFiscalF13(LOutraEmpresaId);
+    end;
+  end;
+
+  procedure TestProdutoF13ImagemLonga;
+  var
+    LProduto, LLido: TProduto;
+    LId: Int64;
+    LDeu: Boolean;
+    LAntes, LDepois: Integer;
+  begin
+    LProduto := TProduto.Create;
+    LId := 0;
+    try
+      try
+        LAntes := ContarTotal('PRODUTO');
+        ConfigurarProdutoF13(LProduto, 'PRODUTO IMAGEM F13 ' + LSufixo);
+        LProduto.Imagem := StringOfChar('a', 256);
+        LDeu := InserirProdutoFalhouF13(LProduto);
+        LDepois := ContarTotal('PRODUTO');
+        AssertTrue(LDeu, 'imagem com 256 caracteres deve ser recusada');
+        AssertEquals(IntToStr(LAntes), IntToStr(LDepois),
+          'nenhum produto com imagem longa deve ser gravado');
+
+        LProduto.Imagem := StringOfChar('a', 255);
+        LId := LProdutoService.Inserir(LProduto);
+        AssertTrue(LId > 0, 'imagem com 255 caracteres deve ser aceita');
+        LLido := LProdutoService.BuscarPorId(LId);
+        try
+          AssertNotNull(LLido, 'BuscarPorId deve achar o produto');
+          AssertEquals('255', IntToStr(Length(LLido.Imagem)),
+            'o caminho de imagem deve voltar com 255 caracteres');
+        finally
+          LLido.Free;
+        end;
+        AssertTrue(LProdutoService.Excluir(LId), 'Excluir deve retornar True');
+        LId := 0;
+        ASuite.AddResult('TestProdutoF13ImagemLonga', True, '');
+      except
+        on E: Exception do
+          ASuite.AddResult('TestProdutoF13ImagemLonga', False, E.Message);
+      end;
+    finally
+      if LId > 0 then
+        try
+          LProdutoService.Excluir(LId);
+        except
+        end;
+      LProduto.Free;
+    end;
+  end;
+
   procedure TestUsuarioCicloCompleto;
   var
     LUsuario, LLido: TUsuario;
@@ -2200,17 +2674,22 @@ var
       LQuery.ExecSQL;
 
       LQuery.Close;
+      LQuery.SQL.Text := 'DELETE FROM PRODUTO WHERE DESCRICAO LIKE :M';
+      LQuery.ParamByName('M').AsString := LMascara;
+      LQuery.ExecSQL;
+
+      LQuery.Close;
       LQuery.SQL.Text := 'DELETE FROM PRODUTO_FISCAL WHERE DESCRICAO LIKE :M';
       LQuery.ParamByName('M').AsString := LMascara;
       LQuery.ExecSQL;
 
       LQuery.Close;
-      LQuery.SQL.Text := 'DELETE FROM CATEGORIA WHERE NOME LIKE :M';
+      LQuery.SQL.Text := 'DELETE FROM PESSOA WHERE NOME LIKE :M';
       LQuery.ParamByName('M').AsString := LMascara;
       LQuery.ExecSQL;
 
       LQuery.Close;
-      LQuery.SQL.Text := 'DELETE FROM PRODUTO WHERE DESCRICAO LIKE :M';
+      LQuery.SQL.Text := 'DELETE FROM CATEGORIA WHERE NOME LIKE :M';
       LQuery.ParamByName('M').AsString := LMascara;
       LQuery.ExecSQL;
 
@@ -2223,7 +2702,7 @@ var
       LQuery.SQL.Text :=
         'DELETE FROM LOG_SISTEMA WHERE ID > :TOPO ' +
         'AND TABELA IN (''COR'', ''MATERIAL'', ''PRODUTO_FISCAL'', ' +
-        '''GRADE'', ''CONFIGURACAO'', ''PRODUTO'', ''CATEGORIA'', ' +
+        '''GRADE'', ''CONFIGURACAO'', ''PRODUTO'', ''PESSOA'', ''CATEGORIA'', ' +
         '''USUARIO'')';
       LQuery.ParamByName('TOPO').AsLargeInt := LTopoLog;
       LQuery.ExecSQL;
@@ -2283,6 +2762,11 @@ begin
     TestProdutoSemDescricao;
     TestProdutoSemCategoria;
     TestProdutoPrecoVendaZero;
+    TestProdutoF13Completo;
+    TestProdutoF13PesoNegativo;
+    TestProdutoF13FornecedorInvalido;
+    TestProdutoF13ProdutoFiscalInvalido;
+    TestProdutoF13ImagemLonga;
     TestUsuarioCicloCompleto;
     TestUsuarioLoginDuplicado;
     TestUsuarioSenhaCurta;

@@ -1,5 +1,5 @@
 inherited frmProdutos: TfrmProdutos
-  Height = 580
+  Height = 720
   Width = 850
   Caption = 'Cadastro de Produtos'
   inherited PageControl1: TPageControl
@@ -299,6 +299,94 @@ inherited frmProdutos: TfrmProdutos
         Top = 296
         Width = 700
         TabOrder = 16
+      end
+      object lblFornecedor: TLabel
+        Left = 16
+        Height = 16
+        Top = 368
+        Width = 70
+        Caption = 'Fornecedor:'
+      end
+      object cmbFornecedor: TComboBox
+        Left = 16
+        Height = 25
+        Top = 386
+        Width = 360
+        Style = csDropDownList
+        TabOrder = 19
+      end
+      object lblProdutoFiscal: TLabel
+        Left = 392
+        Height = 16
+        Top = 368
+        Width = 100
+        Caption = 'Produto Fiscal:'
+      end
+      object cmbProdutoFiscal: TComboBox
+        Left = 392
+        Height = 25
+        Top = 386
+        Width = 360
+        Style = csDropDownList
+        TabOrder = 20
+      end
+      object lblPesoLiquido: TLabel
+        Left = 16
+        Height = 16
+        Top = 420
+        Width = 100
+        Caption = 'Peso Líquido (kg):'
+      end
+      object edtPesoLiquido: TEdit
+        Left = 16
+        Height = 25
+        Top = 438
+        Width = 100
+        Alignment = taRightJustify
+        MaxLength = 18
+        TabOrder = 21
+        Text = '0'
+      end
+      object lblPesoBruto: TLabel
+        Left = 130
+        Height = 16
+        Top = 420
+        Width = 100
+        Caption = 'Peso Bruto (kg):'
+      end
+      object edtPesoBruto: TEdit
+        Left = 130
+        Height = 25
+        Top = 438
+        Width = 100
+        Alignment = taRightJustify
+        MaxLength = 18
+        TabOrder = 22
+        Text = '0'
+      end
+      object lblImagem: TLabel
+        Left = 244
+        Height = 16
+        Top = 420
+        Width = 80
+        Caption = 'Imagem:'
+      end
+      object edtImagem: TEdit
+        Left = 244
+        Height = 25
+        Top = 438
+        Width = 430
+        MaxLength = 255
+        TabOrder = 23
+      end
+      object btnSelecionarImagem: TButton
+        Left = 682
+        Height = 27
+        Top = 437
+        Width = 120
+        Caption = 'Selecionar imagem...'
+        TabOrder = 24
+        OnClick = btnSelecionarImagemClick
       end
     end
   end
