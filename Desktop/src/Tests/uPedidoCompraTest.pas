@@ -258,6 +258,192 @@ var
     end;
   end;
 
+  { F6 desktop: helpers de listagem/edição/cancelamento }
+
+  function NomePessoa(AId: Int64): string;
+  begin
+    Result := '';
+    LQuery.Close;
+    LQuery.SQL.Text := 'SELECT NOME FROM PESSOA WHERE ID = :ID';
+    LQuery.ParamByName('ID').AsLargeInt := AId;
+    LQuery.Open;
+    if not LQuery.IsEmpty then
+      Result := Trim(LQuery.FieldByName('NOME').AsString);
+    LQuery.Close;
+  end;
+
+  function DescricaoMaterial(AId: Int64): string;
+  begin
+    Result := '';
+    LQuery.Close;
+    LQuery.SQL.Text := 'SELECT DESCRICAO FROM MATERIAL WHERE ID = :ID';
+    LQuery.ParamByName('ID').AsLargeInt := AId;
+    LQuery.Open;
+    if not LQuery.IsEmpty then
+      Result := Trim(LQuery.FieldByName('DESCRICAO').AsString);
+    LQuery.Close;
+  end;
+
+  function ContarLogOperacao(AId: Int64; const AOperacao: string): Integer;
+  begin
+    LQuery.Close;
+    LQuery.SQL.Text :=
+      'SELECT COUNT(*) FROM LOG_SISTEMA ' +
+      'WHERE TRIM(TABELA) = ''PEDIDO_COMPRA'' ' +
+      '  AND TRIM(OPERACAO) = :OP AND REGISTRO_ID = :REG';
+    LQuery.ParamByName('OP').AsString := AOperacao;
+    LQuery.ParamByName('REG').AsLargeInt := AId;
+    LQuery.Open;
+    Result := LQuery.Fields[0].AsInteger;
+    LQuery.Close;
+  end;
+
+  function DadosLogOperacao(AId: Int64; const AOperacao,
+    ACampo: string): string;
+  begin
+    Result := '';
+    LQuery.Close;
+    LQuery.SQL.Text :=
+      'SELECT ' + ACampo + ' AS VALOR FROM LOG_SISTEMA ' +
+      'WHERE TRIM(TABELA) = ''PEDIDO_COMPRA'' ' +
+      '  AND TRIM(OPERACAO) = :OP AND REGISTRO_ID = :REG ORDER BY ID DESC';
+    LQuery.ParamByName('OP').AsString := AOperacao;
+    LQuery.ParamByName('REG').AsLargeInt := AId;
+    LQuery.Open;
+    if not LQuery.IsEmpty then
+      Result := LQuery.FieldByName('VALOR').AsString;
+    LQuery.Close;
+  end;
+
+  function MaiorItemDoPedido(AId: Int64): Int64;
+  begin
+    LQuery.Close;
+    LQuery.SQL.Text :=
+      'SELECT COALESCE(MAX(ID), 0) FROM PEDIDO_COMPRA_ITEM ' +
+      'WHERE PEDIDO_COMPRA_ID = :PED';
+    LQuery.ParamByName('PED').AsLargeInt := AId;
+    LQuery.Open;
+    Result := LQuery.Fields[0].AsLargeInt;
+    LQuery.Close;
+  end;
+
+  function MenorItemDoPedido(AId: Int64): Int64;
+  begin
+    LQuery.Close;
+    LQuery.SQL.Text :=
+      'SELECT COALESCE(MIN(ID), 0) FROM PEDIDO_COMPRA_ITEM ' +
+      'WHERE PEDIDO_COMPRA_ID = :PED';
+    LQuery.ParamByName('PED').AsLargeInt := AId;
+    LQuery.Open;
+    Result := LQuery.Fields[0].AsLargeInt;
+    LQuery.Close;
+  end;
+
+  function AcharPedidoNaLista(const ALista: TPedidosCompraResumo;
+    AId: Int64): Integer;
+  var
+    I: Integer;
+  begin
+    Result := -1;
+    for I := 0 to High(ALista) do
+      if ALista[I].Id = AId then
+      begin
+        Result := I;
+        Break;
+      end;
+  end;
+
+  function RecusouAtualizarPedido(AId, AFornId: Int64;
+    const AItens: TItensCompraEntrada; ADesconto: Double;
+    const AObs: string): Boolean;
+  begin
+    Result := False;
+    try
+      LPedido.AtualizarPedido(AId, AFornId, AItens, ADesconto, AObs);
+    except
+      on E: Exception do
+        Result := True;
+    end;
+  end;
+
+  function RecusouCancelarPedido(AId: Int64): Boolean;
+  begin
+    Result := False;
+    try
+      LPedido.CancelarPedido(AId);
+    except
+      on E: Exception do
+        Result := True;
+    end;
+  end;
+
+  function InserirNotaEntradaTeste(AFornecedorId: Int64): Int64;
+  begin
+    LQuery.Close;
+    LQuery.SQL.Text :=
+      'INSERT INTO NOTA_ENTRADA (EMPRESA_ID, FORNECEDOR_ID, NUMERO, STATUS, ' +
+      '  OBSERVACOES) VALUES (:EMP, :FORN, :NUM, ''A'', :OBS) RETURNING ID';
+    LQuery.ParamByName('EMP').AsLargeInt := LSessao.EmpresaId;
+    LQuery.ParamByName('FORN').AsLargeInt := AFornecedorId;
+    LQuery.ParamByName('NUM').AsString := 'NF' + Copy(LSufixo, 1, 12);
+    LQuery.ParamByName('OBS').AsString := 'TESTE ' + LSufixo;
+    LQuery.Open;
+    Result := LQuery.FieldByName('ID').AsLargeInt;
+    LQuery.Close;
+    LConexao.Confirmar;
+  end;
+
+  procedure DefinirNotaPedido(AId, ANotaId: Int64);
+  begin
+    LQuery.Close;
+    LQuery.SQL.Text :=
+      'UPDATE PEDIDO_COMPRA SET NOTA_ENTRADA_ID = :NOTA WHERE ID = :ID';
+    LQuery.ParamByName('NOTA').AsLargeInt := ANotaId;
+    LQuery.ParamByName('ID').AsLargeInt := AId;
+    LQuery.ExecSQL;
+    LConexao.Confirmar;
+  end;
+
+  procedure DefinirStatusNota(ANotaId: Int64; const AStatus: string);
+  begin
+    LQuery.Close;
+    LQuery.SQL.Text :=
+      'UPDATE NOTA_ENTRADA SET STATUS = :STS WHERE ID = :ID';
+    LQuery.ParamByName('STS').AsString := AStatus;
+    LQuery.ParamByName('ID').AsLargeInt := ANotaId;
+    LQuery.ExecSQL;
+    LConexao.Confirmar;
+  end;
+
+  function StatusNota(ANotaId: Int64): string;
+  begin
+    Result := '';
+    LQuery.Close;
+    LQuery.SQL.Text := 'SELECT STATUS FROM NOTA_ENTRADA WHERE ID = :ID';
+    LQuery.ParamByName('ID').AsLargeInt := ANotaId;
+    LQuery.Open;
+    if not LQuery.IsEmpty then
+      Result := Trim(LQuery.FieldByName('STATUS').AsString);
+    LQuery.Close;
+  end;
+
+  function RecusouCarregarPedido(AId: Int64): Boolean;
+  begin
+    Result := False;
+    try
+      LPedido.CarregarPedido(AId);
+    except
+      on E: Exception do
+        Result := True;
+    end;
+  end;
+
+  function CriarNotaDoPedido(AId: Int64; AFornecedorId: Int64): Int64;
+  begin
+    Result := InserirNotaEntradaTeste(AFornecedorId);
+    DefinirNotaPedido(AId, Result);
+  end;
+
   // ------------------------------------------------------------------
   // Totais
   // ------------------------------------------------------------------
@@ -791,6 +977,420 @@ var
   end;
 
   // ------------------------------------------------------------------
+  // F6 desktop: listagem, carga, edição e cancelamento
+  // ------------------------------------------------------------------
+
+  procedure TestF6DescricaoStatusCompra;
+  begin
+    try
+      AssertEquals('Aberto', DescricaoStatusCompra('ABERTO'),
+        'ABERTO deve virar Aberto');
+      AssertEquals('Confirmado', DescricaoStatusCompra(' confirmado '),
+        'CONFIRMADO deve virar Confirmado');
+      AssertEquals('Cancelado', DescricaoStatusCompra('CANCELADO'),
+        'CANCELADO deve virar Cancelado');
+      AssertEquals('Outro', DescricaoStatusCompra(' Outro '),
+        'status desconhecido deve ser exibido aparado');
+
+      ASuite.AddResult('TestCompraF6DescricaoStatus', True, '');
+    except
+      on E: Exception do
+        ASuite.AddResult('TestCompraF6DescricaoStatus', False, E.Message);
+    end;
+  end;
+
+  procedure TestF6ListarPedidos;
+  var
+    LIdA, LIdB, LOutra: Int64;
+    LItens: TItensCompraEntrada;
+    LLista: TPedidosCompraResumo;
+    LPosA, LPosB, LPosOutra: Integer;
+    LNumA, LNumB: string;
+  begin
+    try
+      LNumA := 'F6A' + Copy(LSufixo, 1, 8);
+      LNumB := 'F6B' + Copy(LSufixo, 1, 8);
+      SetLength(LItens, 1);
+      LItens[0] := ItemSimples(LMaterialA, 2, 10, 0); // 20
+      LIdA := LPedido.SalvarPedido(LFornecedor, LNumA, LItens, 5);
+      LIdB := LPedido.SalvarPedido(LFornecedor, LNumB, LItens, 0);
+      LOutra := InserirPedidoDireto(999999, LFornecedorOutraEmpresa,
+        'F6X' + Copy(LSufixo, 1, 8));
+
+      LLista := LPedido.ListarPedidos;
+      LPosA := AcharPedidoNaLista(LLista, LIdA);
+      LPosB := AcharPedidoNaLista(LLista, LIdB);
+      LPosOutra := AcharPedidoNaLista(LLista, LOutra);
+      AssertTrue(LPosA >= 0, 'pedido A deve aparecer na listagem');
+      AssertTrue(LPosB >= 0, 'pedido B deve aparecer na listagem');
+      AssertTrue(LPosOutra < 0, 'pedido de outra empresa não deve aparecer');
+      AssertTrue(LPosB < LPosA, 'pedidos mais recentes devem vir primeiro');
+
+      AssertEquals(LNumA, LLista[LPosA].Numero,
+        'a listagem deve trazer o número do pedido A');
+      AssertEquals(NomePessoa(LFornecedor), LLista[LPosA].FornecedorNome,
+        'a listagem deve trazer o nome do fornecedor');
+      AssertEquals('ABERTO', LLista[LPosA].Status,
+        'a listagem deve trazer o status em maiúsculas');
+      AssertTrue(QuaseIgual(15, LLista[LPosA].Total),
+        'a listagem deve trazer o total do pedido A');
+      AssertTrue(LLista[LPosA].DataEmissao > 0,
+        'a listagem deve trazer a data de emissão');
+      AssertTrue(QuaseIgual(20, LLista[LPosB].Total),
+        'a listagem deve trazer o total do pedido B');
+
+      ASuite.AddResult('TestCompraF6ListarPedidos', True, '');
+    except
+      on E: Exception do
+        ASuite.AddResult('TestCompraF6ListarPedidos', False, E.Message);
+    end;
+  end;
+
+  procedure TestF6CarregarPedido;
+  var
+    LId, LOutra: Int64;
+    LItens: TItensCompraEntrada;
+    LNumero, LObs: string;
+    LEmissao, LEntrega: TDateTime;
+    LPed: TPedidoCompraCarregado;
+  begin
+    try
+      LNumero := 'F6G' + Copy(LSufixo, 1, 8);
+      LObs := 'CARGA ' + LSufixo;
+      LEmissao := Trunc(Now) - 1;
+      LEntrega := Trunc(Now) + 3;
+      SetLength(LItens, 2);
+      LItens[0] := ItemSimples(LMaterialA, 2, 10, 1); // 19
+      LItens[1] := ItemSimples(LMaterialB, 1, 5, 0);  // 5
+      LId := LPedido.SalvarPedido(LFornecedor, LNumero, LItens, 4, LObs,
+        'ABERTO', LEmissao, LEntrega);
+
+      LPed := LPedido.CarregarPedido(LId);
+      AssertTrue(LPed.Id = LId, 'CarregarPedido deve devolver o ID');
+      AssertEquals(LNumero, LPed.Numero, 'deve carregar o número');
+      AssertTrue(LPed.FornecedorId = LFornecedor, 'deve carregar o fornecedor');
+      AssertEquals(NomePessoa(LFornecedor), LPed.FornecedorNome,
+        'deve carregar o nome do fornecedor');
+      AssertEquals('ABERTO', LPed.Status, 'deve carregar o status');
+      AssertTrue(QuaseIgual(24, LPed.Subtotal), 'deve carregar o subtotal');
+      AssertTrue(QuaseIgual(4, LPed.Desconto), 'deve carregar o desconto');
+      AssertTrue(QuaseIgual(20, LPed.Total), 'deve carregar o total');
+      AssertTrue(Trunc(LPed.DataEmissao) = LEmissao, 'deve carregar a emissão');
+      AssertTrue(Trunc(LPed.DataEntrega) = LEntrega, 'deve carregar a entrega');
+      AssertEquals(LObs, LPed.Observacoes, 'deve carregar as observações');
+      AssertTrue(LPed.NotaEntradaId = 0, 'pedido sem nota deve trazer nota 0');
+      AssertTrue(Length(LPed.Itens) = 2, 'deve carregar os dois itens');
+
+      AssertTrue(LPed.Itens[0].MaterialId = LMaterialA,
+        'primeiro item deve ser o material A');
+      AssertEquals(DescricaoMaterial(LMaterialA), LPed.Itens[0].Descricao,
+        'deve carregar a descrição do material A');
+      AssertTrue(QuaseIgual(2, LPed.Itens[0].Quantidade),
+        'deve carregar a quantidade do item A');
+      AssertTrue(QuaseIgual(10, LPed.Itens[0].ValorUnitario),
+        'deve carregar o valor unitário do item A');
+      AssertTrue(QuaseIgual(1, LPed.Itens[0].Desconto),
+        'deve carregar o desconto do item A');
+      AssertTrue(QuaseIgual(19, LPed.Itens[0].Total),
+        'deve carregar o total do item A');
+      AssertTrue(LPed.Itens[1].MaterialId = LMaterialB,
+        'segundo item deve ser o material B');
+      AssertTrue(QuaseIgual(5, LPed.Itens[1].Total),
+        'deve carregar o total do item B');
+
+      AssertTrue(RecusouCarregarPedido(0), 'pedido 0 deve ser recusado');
+      AssertTrue(RecusouCarregarPedido(999999999),
+        'pedido inexistente deve ser recusado');
+      LOutra := InserirPedidoDireto(999999, LFornecedorOutraEmpresa,
+        'F6Y' + Copy(LSufixo, 1, 8));
+      AssertTrue(RecusouCarregarPedido(LOutra),
+        'pedido de outra empresa não pode ser carregado');
+
+      ASuite.AddResult('TestCompraF6CarregarPedido', True, '');
+    except
+      on E: Exception do
+        ASuite.AddResult('TestCompraF6CarregarPedido', False, E.Message);
+    end;
+  end;
+
+  procedure TestF6AtualizarPedido;
+  var
+    LId, LItemAntigo, LFornecedor2: Int64;
+    LItens, LItensNovos: TItensCompraEntrada;
+    LNumero, LOBS: string;
+    LEmissao, LEntregaOriginal, LNovaEmissao, LNovaEntrega: TDateTime;
+    LPed: TPedidoCompraCarregado;
+    LTotalNovo: Double;
+  begin
+    try
+      LFornecedor2 := CriarPessoa(NovoNome('FORNECEDOR COMPRA 2'), 'F', 'A',
+        LSessao.EmpresaId);
+      LNumero := 'F6U' + Copy(LSufixo, 1, 8);
+      LOBS := 'ORIGEM ' + LSufixo;
+      LEmissao := Trunc(Now) - 2;
+      LEntregaOriginal := Trunc(Now) + 5;
+      SetLength(LItens, 1);
+      LItens[0] := ItemSimples(LMaterialA, 2, 10, 1); // 19
+      LId := LPedido.SalvarPedido(LFornecedor, LNumero, LItens, 0, LOBS,
+        'ABERTO', LEmissao, LEntregaOriginal);
+      LItemAntigo := MaiorItemDoPedido(LId);
+
+      SetLength(LItensNovos, 2);
+      LItensNovos[0] := ItemSimples(LMaterialA, 3, 10, 0); // 30
+      LItensNovos[1] := ItemSimples(LMaterialB, 2, 5, 1);  // 9
+
+      AssertTrue(LPedido.AtualizarPedido(LId, LFornecedor2, LItensNovos, 4,
+        'NOVA OBS ' + LSufixo), 'AtualizarPedido deve retornar True');
+      AssertEquals(LNumero, TextoPedido('NUMERO', LId),
+        'a edição não pode trocar o número');
+      AssertEquals('ABERTO', TextoPedido('STATUS', LId),
+        'a edição não pode trocar o status');
+      AssertEquals(IntToStr(LFornecedor2),
+        TextoPedido('FORNECEDOR_ID', LId),
+        'a edição deve trocar o fornecedor');
+      AssertTrue(QuaseIgual(39, FloatPedido('SUBTOTAL', LId)),
+        'a edição deve recalcular o subtotal');
+      AssertTrue(QuaseIgual(4, FloatPedido('DESCONTO', LId)),
+        'a edição deve gravar o desconto do pedido');
+      AssertTrue(QuaseIgual(35, FloatPedido('TOTAL', LId)),
+        'a edição deve recalcular o total');
+      AssertEquals('NOVA OBS ' + LSufixo,
+        TextoPedido('OBSERVACOES', LId),
+        'a edição deve gravar as observações');
+      AssertTrue(Trunc(DataPedido('DATA_EMISSAO', LId)) = LEmissao,
+        'sem data informada a emissão deve ser preservada');
+      AssertTrue(NuloPedido('DATA_ENTREGA', LId),
+        'sem data informada a entrega deve ficar nula');
+      AssertTrue(LPedido.QuantidadeItens(LId) = 2,
+        'a edição deve regravar os itens');
+      AssertTrue(MenorItemDoPedido(LId) > LItemAntigo,
+        'os itens antigos devem ser substituídos por novos');
+
+      AssertTrue(ContarLogOperacao(LId, 'U') = 1,
+        'a edição deve gerar auditoria U');
+      AssertTrue(Pos('ITENS=2',
+        DadosLogOperacao(LId, 'U', 'DADOS_NOVOS')) > 0,
+        'a auditoria U deve registrar a quantidade de itens');
+      AssertTrue(Pos('FORNECEDOR_ID=' + IntToStr(LFornecedor),
+        DadosLogOperacao(LId, 'U', 'DADOS_ANTERIORES')) > 0,
+        'a auditoria U deve registrar o fornecedor anterior');
+      AssertTrue(ContarLogOperacao(LId, 'INSERT') = 1,
+        'a auditoria INSERT original deve permanecer');
+
+      LPed := LPedido.CarregarPedido(LId);
+      AssertTrue(LPed.FornecedorId = LFornecedor2,
+        'a carga deve refletir o novo fornecedor');
+      AssertTrue(Length(LPed.Itens) = 2,
+        'a carga deve refletir os novos itens');
+      AssertEquals(DescricaoMaterial(LMaterialB), LPed.Itens[1].Descricao,
+        'a carga deve refletir o segundo item novo');
+      AssertTrue(QuaseIgual(9, LPed.Itens[1].Total),
+        'a carga deve refletir o total do segundo item novo');
+
+      LNovaEmissao := Trunc(Now) - 1;
+      LNovaEntrega := Trunc(Now) + 10;
+      LTotalNovo := TotalDoPedidoCompra(39, 4);
+      AssertTrue(LPedido.AtualizarPedido(LId, LFornecedor2, LItensNovos, 4,
+        'NOVA OBS ' + LSufixo, LNovaEmissao, LNovaEntrega),
+        'segunda edição deve retornar True');
+      AssertTrue(Trunc(DataPedido('DATA_EMISSAO', LId)) = LNovaEmissao,
+        'a edição deve gravar a nova emissão');
+      AssertTrue(Trunc(DataPedido('DATA_ENTREGA', LId)) = LNovaEntrega,
+        'a edição deve gravar a nova entrega');
+      AssertTrue(QuaseIgual(LTotalNovo, FloatPedido('TOTAL', LId)),
+        'segunda edição deve manter o total');
+      AssertTrue(ContarLogOperacao(LId, 'U') = 2,
+        'cada edição deve gerar uma auditoria U');
+
+      ASuite.AddResult('TestCompraF6AtualizarPedido', True, '');
+    except
+      on E: Exception do
+        ASuite.AddResult('TestCompraF6AtualizarPedido', False, E.Message);
+    end;
+  end;
+
+  procedure TestF6AtualizarRecusas;
+  var
+    LId, LOutra, LIdConf, LIdCanc, LIdNota, LNota: Int64;
+    LItens, LMaus: TItensCompraEntrada;
+    LOBS: string;
+  begin
+    try
+      LOBS := 'BASE ' + LSufixo;
+      SetLength(LItens, 1);
+      LItens[0] := ItemSimples(LMaterialA, 1, 10, 0);
+      LId := LPedido.SalvarPedido(LFornecedor, 'F6R' + Copy(LSufixo, 1, 8),
+        LItens, 0, LOBS);
+
+      AssertTrue(RecusouAtualizarPedido(0, LFornecedor, LItens, 0, ''),
+        'editar pedido 0 deve ser recusado');
+      AssertTrue(RecusouAtualizarPedido(999999999, LFornecedor, LItens, 0, ''),
+        'editar pedido inexistente deve ser recusado');
+      LOutra := InserirPedidoDireto(999999, LFornecedorOutraEmpresa,
+        'F6E' + Copy(LSufixo, 1, 8));
+      AssertTrue(RecusouAtualizarPedido(LOutra, LFornecedor, LItens, 0, ''),
+        'editar pedido de outra empresa deve ser recusado');
+      AssertTrue(RecusouAtualizarPedido(LId, LFornecedorInativo, LItens, 0, ''),
+        'editar com fornecedor inativo deve ser recusado');
+      AssertTrue(RecusouAtualizarPedido(LId, LFornecedorOutraEmpresa, LItens,
+        0, ''), 'editar com fornecedor de outra empresa deve ser recusado');
+      AssertTrue(RecusouAtualizarPedido(LId, LCliente, LItens, 0, ''),
+        'editar usando cliente como fornecedor deve ser recusado');
+      AssertTrue(RecusouAtualizarPedido(LId, 0, LItens, 0, ''),
+        'editar sem fornecedor deve ser recusado');
+      AssertTrue(RecusouAtualizarPedido(LId, LFornecedor, nil, 0, ''),
+        'editar sem itens deve ser recusado');
+      AssertTrue(RecusouAtualizarPedido(LId, LFornecedor, LItens, -1, ''),
+        'desconto negativo do pedido deve ser recusado');
+      AssertTrue(RecusouAtualizarPedido(LId, LFornecedor, LItens, 0,
+        StringOfChar('X', 501)),
+        'observações acima de 500 devem ser recusadas');
+
+      SetLength(LMaus, 1);
+      LMaus[0] := ItemSimples(LMaterialOutraEmpresa, 1, 10, 0);
+      AssertTrue(RecusouAtualizarPedido(LId, LFornecedor, LMaus, 0, ''),
+        'material de outra empresa deve ser recusado');
+      LMaus[0] := ItemSimples(999999999, 1, 10, 0);
+      AssertTrue(RecusouAtualizarPedido(LId, LFornecedor, LMaus, 0, ''),
+        'material inexistente deve ser recusado');
+      LMaus[0] := ItemSimples(LMaterialA, 0, 10, 0);
+      AssertTrue(RecusouAtualizarPedido(LId, LFornecedor, LMaus, 0, ''),
+        'quantidade zero deve ser recusada');
+      LMaus[0] := ItemSimples(LMaterialA, -1, 10, 0);
+      AssertTrue(RecusouAtualizarPedido(LId, LFornecedor, LMaus, 0, ''),
+        'quantidade negativa deve ser recusada');
+      LMaus[0] := ItemSimples(LMaterialA, 1, -1, 0);
+      AssertTrue(RecusouAtualizarPedido(LId, LFornecedor, LMaus, 0, ''),
+        'valor unitário negativo deve ser recusado');
+      LMaus[0] := ItemSimples(LMaterialA, 1, 10, -1);
+      AssertTrue(RecusouAtualizarPedido(LId, LFornecedor, LMaus, 0, ''),
+        'desconto negativo do item deve ser recusado');
+
+      { nenhuma recusa pode ter alterado o pedido original }
+      AssertEquals(LOBS, TextoPedido('OBSERVACOES', LId),
+        'recusas não podem alterar as observações');
+      AssertTrue(QuaseIgual(10, FloatPedido('TOTAL', LId)),
+        'recusas não podem alterar o total');
+      AssertTrue(QuaseIgual(0, FloatPedido('DESCONTO', LId)),
+        'recusas não podem alterar o desconto');
+      AssertTrue(LPedido.QuantidadeItens(LId) = 1,
+        'recusas não podem alterar os itens');
+      AssertTrue(ContarLogOperacao(LId, 'U') = 0,
+        'recusas não podem gerar auditoria U');
+
+      LIdConf := LPedido.SalvarPedido(LFornecedor,
+        'F6C' + Copy(LSufixo, 1, 8), LItens, 0, '', 'CONFIRMADO');
+      AssertTrue(RecusouAtualizarPedido(LIdConf, LFornecedor, LItens, 0, ''),
+        'pedido confirmado não pode ser alterado');
+      AssertEquals('CONFIRMADO', TextoPedido('STATUS', LIdConf),
+        'pedido confirmado deve manter o status');
+      LIdCanc := LPedido.SalvarPedido(LFornecedor,
+        'F6K' + Copy(LSufixo, 1, 8), LItens, 0, '', 'CANCELADO');
+      AssertTrue(RecusouAtualizarPedido(LIdCanc, LFornecedor, LItens, 0, ''),
+        'pedido cancelado não pode ser alterado');
+      AssertEquals('CANCELADO', TextoPedido('STATUS', LIdCanc),
+        'pedido cancelado deve manter o status');
+
+      LIdNota := LPedido.SalvarPedido(LFornecedor,
+        'F6N' + Copy(LSufixo, 1, 8), LItens, 0, '');
+      LNota := CriarNotaDoPedido(LIdNota, LFornecedor);
+      AssertTrue(LNota > 0, 'nota de teste deve ser criada');
+      AssertTrue(RecusouAtualizarPedido(LIdNota, LFornecedor, LItens, 0, ''),
+        'pedido com nota de entrada vinculada não pode ser alterado');
+      AssertEquals('ABERTO', TextoPedido('STATUS', LIdNota),
+        'pedido com nota deve manter o status');
+      AssertTrue(ContarLogOperacao(LIdNota, 'U') = 0,
+        'pedido com nota não pode gerar auditoria U');
+
+      ASuite.AddResult('TestCompraF6AtualizarRecusas', True, '');
+    except
+      on E: Exception do
+        ASuite.AddResult('TestCompraF6AtualizarRecusas', False, E.Message);
+    end;
+  end;
+
+  procedure TestF6CancelarPedido;
+  var
+    LId, LIdConf, LIdNota, LIdAbertoNota, LNota, LOutra: Int64;
+    LItens: TItensCompraEntrada;
+  begin
+    try
+      SetLength(LItens, 1);
+      LItens[0] := ItemSimples(LMaterialA, 1, 10, 0);
+      LId := LPedido.SalvarPedido(LFornecedor, 'F6KA' + Copy(LSufixo, 1, 8),
+        LItens, 0, '');
+      AssertTrue(LPedido.CancelarPedido(LId),
+        'cancelar pedido ABERTO deve retornar True');
+      AssertEquals('CANCELADO', TextoPedido('STATUS', LId),
+        'pedido cancelado deve ficar com status CANCELADO');
+      AssertTrue(ContarLogOperacao(LId, 'STATUS') = 1,
+        'cancelamento deve gerar auditoria STATUS');
+      AssertTrue(Pos('STATUS=ABERTO',
+        DadosLogOperacao(LId, 'STATUS', 'DADOS_ANTERIORES')) > 0,
+        'auditoria de cancelamento deve guardar o status anterior');
+      AssertTrue(Pos('STATUS=CANCELADO',
+        DadosLogOperacao(LId, 'STATUS', 'DADOS_NOVOS')) > 0,
+        'auditoria de cancelamento deve guardar o status novo');
+      AssertTrue(RecusouCancelarPedido(LId),
+        'cancelar pedido já cancelado deve ser recusado');
+      AssertEquals('CANCELADO', TextoPedido('STATUS', LId),
+        'recusa não pode alterar o status');
+      AssertTrue(ContarLogOperacao(LId, 'STATUS') = 1,
+        'recusa não pode gerar nova auditoria STATUS');
+
+      LIdConf := LPedido.SalvarPedido(LFornecedor,
+        'F6KB' + Copy(LSufixo, 1, 8), LItens, 0, '', 'CONFIRMADO');
+      AssertTrue(LPedido.CancelarPedido(LIdConf),
+        'pedido CONFIRMADO sem nota pode ser cancelado');
+      AssertEquals('CANCELADO', TextoPedido('STATUS', LIdConf),
+        'pedido confirmado cancelado deve ficar CANCELADO');
+
+      LIdNota := LPedido.SalvarPedido(LFornecedor,
+        'F6KC' + Copy(LSufixo, 1, 8), LItens, 0, '', 'CONFIRMADO');
+      LNota := CriarNotaDoPedido(LIdNota, LFornecedor);
+      AssertTrue(RecusouCancelarPedido(LIdNota),
+        'pedido com nota de entrada ativa não pode ser cancelado');
+      AssertEquals('CONFIRMADO', TextoPedido('STATUS', LIdNota),
+        'recusa com nota ativa deve manter o status');
+      AssertEquals('A', StatusNota(LNota),
+        'a nota ativa deve permanecer aberta');
+      DefinirStatusNota(LNota, 'C');
+      AssertTrue(LPedido.CancelarPedido(LIdNota),
+        'com a nota cancelada o pedido pode ser cancelado');
+      AssertEquals('CANCELADO', TextoPedido('STATUS', LIdNota),
+        'pedido liberado pela nota cancelada deve ficar CANCELADO');
+      AssertTrue(ContarLogOperacao(LIdNota, 'STATUS') = 1,
+        'cancelamento liberado deve gerar uma auditoria STATUS');
+
+      LIdAbertoNota := LPedido.SalvarPedido(LFornecedor,
+        'F6KD' + Copy(LSufixo, 1, 8), LItens, 0, '', 'ABERTO');
+      LNota := CriarNotaDoPedido(LIdAbertoNota, LFornecedor);
+      AssertTrue(RecusouCancelarPedido(LIdAbertoNota),
+        'pedido ABERTO com nota ativa também não pode ser cancelado');
+      AssertEquals('ABERTO', TextoPedido('STATUS', LIdAbertoNota),
+        'recusa em pedido aberto deve manter o status');
+      AssertEquals('A', StatusNota(LNota),
+        'nota vinculada ao pedido aberto deve permanecer ativa');
+
+      LOutra := InserirPedidoDireto(999999, LFornecedorOutraEmpresa,
+        'F6KE' + Copy(LSufixo, 1, 8));
+      AssertTrue(RecusouCancelarPedido(LOutra),
+        'pedido de outra empresa não pode ser cancelado');
+      AssertEquals('ABERTO', TextoPedido('STATUS', LOutra),
+        'pedido de outra empresa deve permanecer ABERTO');
+      AssertTrue(RecusouCancelarPedido(0),
+        'cancelar pedido 0 deve ser recusado');
+      AssertTrue(RecusouCancelarPedido(999999999),
+        'cancelar pedido inexistente deve ser recusado');
+
+      ASuite.AddResult('TestCompraF6CancelarPedido', True, '');
+    except
+      on E: Exception do
+        ASuite.AddResult('TestCompraF6CancelarPedido', False, E.Message);
+    end;
+  end;
+
+  // ------------------------------------------------------------------
   // Limpeza
   // ------------------------------------------------------------------
 
@@ -807,6 +1407,13 @@ var
   begin
     try
       ExecSufixo(
+        'UPDATE PEDIDO_COMPRA SET NOTA_ENTRADA_ID = NULL ' +
+        'WHERE FORNECEDOR_ID IN (' +
+        '  SELECT ID FROM PESSOA WHERE NOME CONTAINING :P1)');
+    except
+    end;
+    try
+      ExecSufixo(
         'DELETE FROM PEDIDO_COMPRA_ITEM WHERE PEDIDO_COMPRA_ID IN (' +
         '  SELECT P.ID FROM PEDIDO_COMPRA P ' +
         '  JOIN PESSOA F ON F.ID = P.FORNECEDOR_ID ' +
@@ -817,6 +1424,17 @@ var
       ExecSufixo(
         'DELETE FROM PEDIDO_COMPRA WHERE FORNECEDOR_ID IN (' +
         '  SELECT ID FROM PESSOA WHERE NOME CONTAINING :P1)');
+    except
+    end;
+    try
+      ExecSufixo(
+        'DELETE FROM NOTA_ENTRADA_ITEM WHERE NOTA_ENTRADA_ID IN (' +
+        '  SELECT ID FROM NOTA_ENTRADA WHERE OBSERVACOES CONTAINING :P1)');
+    except
+    end;
+    try
+      ExecSufixo(
+        'DELETE FROM NOTA_ENTRADA WHERE OBSERVACOES CONTAINING :P1');
     except
     end;
     try
@@ -897,6 +1515,12 @@ begin
     TestRecusarNumeroLongo;
     TestRecusarStatusInvalido;
     TestQuantidadeItensInexistente;
+    TestF6DescricaoStatusCompra;
+    TestF6ListarPedidos;
+    TestF6CarregarPedido;
+    TestF6AtualizarPedido;
+    TestF6AtualizarRecusas;
+    TestF6CancelarPedido;
   finally
     LimparSobraPorSufixo;
     LPedido.Free;

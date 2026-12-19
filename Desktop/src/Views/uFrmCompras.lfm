@@ -274,6 +274,23 @@ object frmCompras: TfrmCompras
       TabOrder = 1
       Text = '0,00'
     end
+    object lblDesconto: TLabel
+      Left = 660
+      Height = 16
+      Top = 8
+      Width = 60
+      Caption = 'Desconto:'
+    end
+    object edtDesconto: TEdit
+      Left = 660
+      Height = 25
+      Top = 24
+      Width = 110
+      Alignment = taRightJustify
+      TabOrder = 3
+      Text = '0,00'
+      OnExit = edtDescontoExit
+    end
     object lblObs: TLabel
       Left = 16
       Height = 16
@@ -296,32 +313,50 @@ object frmCompras: TfrmCompras
     Width = 900
     Align = alBottom
     TabOrder = 4
-    object btnSalvar: TBitBtn
+    object btnAbrir: TBitBtn
       Left = 16
       Height = 32
       Top = 8
       Width = 110
-      Caption = 'Salvar'
-      OnClick = btnSalvarClick
+      Caption = 'Abrir...'
+      OnClick = btnAbrirClick
       TabOrder = 0
     end
-    object btnConfirmar: TBitBtn
+    object btnSalvar: TBitBtn
       Left = 136
       Height = 32
       Top = 8
-      Width = 130
-      Caption = 'Confirmar'
-      OnClick = btnConfirmarClick
+      Width = 100
+      Caption = 'Salvar'
+      OnClick = btnSalvarClick
       TabOrder = 1
     end
-    object btnCancelar: TBitBtn
-      Left = 276
+    object btnConfirmar: TBitBtn
+      Left = 246
       Height = 32
       Top = 8
-      Width = 110
-      Caption = 'Cancelar'
-      OnClick = btnCancelarClick
+      Width = 120
+      Caption = 'Confirmar'
+      OnClick = btnConfirmarClick
       TabOrder = 2
+    end
+    object btnCancelarPedido: TBitBtn
+      Left = 376
+      Height = 32
+      Top = 8
+      Width = 140
+      Caption = 'Cancelar Pedido'
+      OnClick = btnCancelarPedidoClick
+      TabOrder = 3
+    end
+    object btnCancelar: TBitBtn
+      Left = 526
+      Height = 32
+      Top = 8
+      Width = 80
+      Caption = 'Limpar'
+      OnClick = btnCancelarClick
+      TabOrder = 4
     end
     object btnFechar: TBitBtn
       Left = 770
@@ -330,7 +365,7 @@ object frmCompras: TfrmCompras
       Width = 110
       Caption = 'Fechar'
       OnClick = btnFecharClick
-      TabOrder = 3
+      TabOrder = 5
     end
   end
 end

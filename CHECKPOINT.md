@@ -1,4 +1,4 @@
-# CHECKPOINT - último ponto de parada (18/12/2026)
+# CHECKPOINT - último ponto de parada (19/12/2026)
 
 > Documento de retomada. **Leia só este arquivo para continuar.**
 > O log vivo (decisões + backlog + executado) fica em
@@ -15,7 +15,7 @@
    este texto pode estar um passo atrás.
 3. Ler "Estado atual" abaixo e abrir os arquivos citados.
 4. `Scripts\build_desktop.bat` (deve linkar) e `Scripts\run_tests.bat`
-   (deve dar **450/450**). Ruído conhecido: `InitializeFppkg failed`.
+   (deve dar **456/456**). Ruído conhecido: `InitializeFppkg failed`.
    Para o Android: `Scripts\run_tests_android.bat` (**12/12** no `:app`,
    `:bipe`/`:pdv` sem testes JVM; cobre `:app`, `:bipe` e `:pdv`),
    `Scripts\build_pdv.bat` (APK do PDV) e `Scripts\build_bipe.bat` (APK do Bipe).
@@ -35,20 +35,20 @@ Firebird: **31 chars** por identificador e `DEFAULT` **antes** de `NOT NULL`;
 
 ---
 
-## PONTO DE PARADA — save para retomada (18/12/2026, fim do bloco F5 desktop)
+## PONTO DE PARADA — save para retomada (19/12/2026, fim do bloco F6 desktop)
 
-- **ESTADO ATUAL (18/12/2026): HEAD = commit deste bloco** (ver `git log -1`),
+- **ESTADO ATUAL (19/12/2026): HEAD = commit deste bloco** (ver `git log -1`),
   sincronizado com `origin/master`. Arvore limpa: so `tmp_shots/` untracked
   (nunca commitar).
 - Antes de qualquer edicao, **ler o canal** `Documentacao\COMUNICACAO_AGENTES.md`
   e avisar antes de mexer em arquivo compartilhado ou reiniciar a API.
-- API 9000 no ar (PID **12976**) com o F14, `/api/health` ok/banco=ok
+- API 9000 no ar (PID **15316**), `/api/health` ok/banco=ok
   (pool 8). `api_todos.ps1` **7/7 OK** e smoke F14 na 9000 OK.
   **Nao parar/recompilar/reiniciar sem aviso previo no canal.**
 - Ollama local em `127.0.0.1:11434` (opcional para testes de LLM gratuito;
   modelos `llama3.2:3b` e `nomic-embed-text:latest`).
 - Baseline ao voltar: `Scripts\build_desktop.bat` **0/0**,
-  `Scripts\run_tests.bat` **450/450**, `Scripts\run_tests_android.bat`
+  `Scripts\run_tests.bat` **456/456**, `Scripts\run_tests_android.bat`
   **BUILD SUCCESSFUL** (`:app` 12/12), `Scripts\build_bipe.bat`
   **BUILD SUCCESSFUL**, `Scripts\testes\api_todos.ps1` **7/7 OK** (inclui
   `api_assistente.ps1`), `Scripts\testes\api_cors.ps1` **OK**.
@@ -150,7 +150,21 @@ Firebird: **31 chars** por identificador e `DEFAULT` **antes** de `NOT NULL`;
   Editar/Alterar Status/Cancelar/Excluir, permissoes e dialogo modal
   `TfrmStatusPedido`; 4 testes novos em `uPedidoVendaTest` (suite **450/450**;
   build 0/0, smoke 35/35 e E2E de UI temporario OK com banco limpo).
-- Proximo: itens restantes do roadmap (F6 desktop, F9 desktop, F10 API/exclusao
+- **F6 desktop CONCLUIDO (marco 3.111):** listagem, edicao e cancelamento do
+  pedido de compra: `TPedidoCompraService` ganhou `ListarPedidos` (empresa,
+  mais recentes primeiro, nome do fornecedor), `CarregarPedido` (cabecalho/
+  itens por empresa com descricao do material), `AtualizarPedido` (so ABERTO
+  sem nota de entrada; revalida fornecedor/itens/desconto/observacoes; preserva
+  numero/status e substitui itens na mesma transacao; auditoria `U`),
+  `CancelarPedido` (ABERTO/CONFIRMADO -> CANCELADO; bloqueia ja cancelado ou
+  nota vinculada nao cancelada; auditoria `STATUS`) e `DescricaoStatusCompra`;
+  `uFrmCompras` ganhou "Abrir..." com seletor modal `TfrmSelecaoPedidoCompra`,
+  modo edicao (campos bloqueados fora de ABERTO), desconto do pedido/coluna no
+  grid, "Cancelar Pedido" com confirmacao, "Limpar" no lugar de Cancelar e
+  permissoes `VISUALIZAR`/`INSERIR`/`EDITAR`; 6 testes novos em
+  `uPedidoCompraTest` (suite **456/456**; build 0/0, smoke 35/35 e E2E de UI
+  temporario OK com banco limpo).
+- Proximo: itens restantes do roadmap (F9 desktop, F10 API/exclusao
   logica - definir abordagem, T5 cobertura de testes),
   operacao/HTTPS real (proxy reverso
   na frente da API); provedor LLM externo pago segue opcional quando o usuario
@@ -1759,3 +1773,49 @@ em cópia. Build 0 erros · suíte **62/62**. Conteúdo:
   .lfm`, `uFrmListaPedidos.pas/.lfm`, `uPedidoVendaTest.pas`) + docs; sem
   mudanca em API/Android/banco/schema; API 9000 nao foi reiniciada (PID 12976
   segue com o F14).
+
+---
+
+## Atualizacao 19/12/2026 (F6 desktop: pedido de compra)
+
+- **F6 desktop (marco 3.111):** `TPedidoCompraService` ganhou
+  `ListarPedidos` (pedidos da empresa da sessao, mais recentes primeiro, com
+  nome do fornecedor via LEFT JOIN em `PESSOA`, status normalizado),
+  `CarregarPedido` (cabecalho com LEFT JOIN em `PESSOA` e itens com LEFT JOIN
+  em `MATERIAL`/fallback `Material <id>`, filtrado por `EMPRESA_ID`; recusa
+  pedido inexistente/de outra empresa), `AtualizarPedido` (somente `ABERTO` e
+  `COALESCE(NOTA_ENTRADA_ID,0)=0`, revalida fornecedor ativo/materiais da
+  empresa/quantidades/valores/descontos/observacoes, preserva
+  `NUMERO`/`STATUS`/emissao quando nao informada, remove e regrava
+  `PEDIDO_COMPRA_ITEM` na mesma transacao, auditoria `PEDIDO_COMPRA/U` com
+  resumo antes/depois) e `CancelarPedido` (`ABERTO`/`CONFIRMADO` ->
+  `CANCELADO`, bloqueia ja cancelado ou nota de entrada vinculada em status
+  diferente de 'C', UPDATE guardado pelo status atual, auditoria
+  `PEDIDO_COMPRA/STATUS`); exportada `DescricaoStatusCompra`
+  (Aberto/Confirmado/Cancelado).
+- **Tela:** `uFrmCompras.pas/.lfm` ganhou o botao "Abrir..." (permissao
+  `VISUALIZAR`) com seletor modal `TfrmSelecaoPedidoCompra` criado por codigo
+  (linhas `Nº | data | fornecedor | status | total`, Abrir/Cancelar, duplo
+  clique), modo edicao (titulo "Pedido de Compra - Edicao", campos bloqueados
+  fora de `ABERTO`, fornecedor inativo com "(inativo)", combo de status
+  desabilitado), campo `edtDesconto` no painel de totais e coluna Desconto no
+  grid, botao "Cancelar Pedido" com confirmacao, "Limpar" no lugar do antigo
+  Cancelar e permissoes `VISUALIZAR`/`INSERIR`/`EDITAR` (Salvar/Adicionar no
+  modo novo usa `INSERIR`; editar/confirmar/remover/cancelar usa `EDITAR`);
+  salvar em edicao chama `AtualizarPedido` e recarrega o pedido; Confirmar
+  salva e gera a nota via `TNotaEntradaService.CriarDoPedidoCompra`.
+- **Testes/validacao:** helpers de pedido/fornecedor/material/nota/log e 6
+  testes novos em `uPedidoCompraTest` (`TestF6DescricaoStatusCompra`,
+  `TestF6ListarPedidos`, `TestF6CarregarPedido`, `TestF6AtualizarPedido`,
+  `TestF6AtualizarRecusas`, `TestF6CancelarPedido`); `build_desktop.bat`
+  **0/0**; `run_tests.bat` **456/456**; smoke `telas_todas_ui.ps1` **35/35 OK**
+  (Compras com 28 controles); E2E temporario fora do repo OK (abriu Compras,
+  "Abrir..." carregou o pedido semeado com numero/datas/fornecedor/status/
+  totais, adicionou item qtd 2 -> subtotal 100,00, desconto 5,00 -> total
+  95,00, salvou com itens recriados/auditoria `PEDIDO_COMPRA/U`, cancelou com
+  confirmacao e conferiu `STATUS='CANCELADO'`/auditoria `STATUS` e "Cancelado"
+  na tela; 0 sobras no banco e `TESTE_TELAS_DESKTOP.md` restaurado).
+- **Escopo:** apenas desktop (`uPedidoCompraService.pas`, `uFrmCompras.pas/.lfm`,
+  `uPedidoCompraTest.pas`) + docs; sem mudanca em API/Android/banco/schema;
+  API 9000 nao foi reiniciada neste bloco (PID 15316 segue no ar, health
+  ok/banco ok).
