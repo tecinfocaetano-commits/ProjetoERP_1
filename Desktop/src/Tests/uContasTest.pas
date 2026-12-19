@@ -1,4 +1,4 @@
-unit uContasTest;
+﻿unit uContasTest;
 
 {$mode objfpc}{$H+}
 
@@ -339,13 +339,21 @@ var
 
   procedure TestCriarContaReceberComCliente;
   var
-    LId: Int64;
+    LId, LClienteId: Int64;
     LDescricao: string;
   begin
     try
+      LQuery.Close;
+      LQuery.SQL.Text := 'SELECT FIRST 1 ID FROM PESSOA WHERE EMPRESA_ID = :EMP AND TIPO = ''C'' AND ATIVO = ''A'' ORDER BY ID';
+      LQuery.ParamByName('EMP').AsLargeInt := LSessao.EmpresaId;
+      LQuery.Open;
+      AssertFalse(LQuery.IsEmpty, 'precisa existir cliente ativo na empresa 1 para o teste');
+      LClienteId := LQuery.FieldByName('ID').AsLargeInt;
+      LQuery.Close;
+
       LDescricao := NovaDescricao('CONTA RECEBER CLIENTE');
-      LId := LContas.CriarContaReceber(LDescricao, 50, Trunc(Now) + 12, 12345);
-      AssertEquals('12345',
+      LId := LContas.CriarContaReceber(LDescricao, 50, Trunc(Now) + 12, LClienteId);
+      AssertEquals(IntToStr(LClienteId),
         TextoPorId('SELECT CAST(CLIENTE_ID AS VARCHAR(20)) AS VALOR ' +
           'FROM CONTA_RECEBER WHERE ID = :ID', LId),
         'o cliente informado deve ser gravado');
@@ -725,6 +733,270 @@ var
   end;
 
   // ------------------------------------------------------------------
+  // F9: baixa parcial, juros/multa, estorno e vínculo pessoa
+  // ------------------------------------------------------------------
+
+  procedure TestBaixarContaPagarParcial;
+  var
+    LId: Int64;
+  begin
+    try
+      LId := CriarPagar(NovaDescricao('BAIXA PARCIAL'), 10, 100);
+      LContas.BaixarContaPagar(LId, 40);
+
+      AssertEquals('A', TextoPorId(
+        'SELECT STATUS AS VALOR FROM CONTA_PAGAR WHERE ID = :ID', LId),
+        'baixa parcial deve manter a conta aberta');
+      AssertTrue(QuaseIgual(40, FloatPorId(
+        'SELECT VALOR_PAGO AS VALOR FROM CONTA_PAGAR WHERE ID = :ID', LId)),
+        'deve acumular o valor pago parcial');
+      AssertTrue(QuaseIgual(60, FloatPorId(
+        'SELECT (VALOR + COALESCE(VALOR_JUROS,0) + COALESCE(VALOR_MULTA,0) - COALESCE(VALOR_PAGO,0)) AS VALOR FROM CONTA_PAGAR WHERE ID = :ID', LId)),
+        'saldo restante deve ser 60');
+
+      LContas.BaixarContaPagar(LId, 60);
+      AssertEquals('P', TextoPorId(
+        'SELECT STATUS AS VALOR FROM CONTA_PAGAR WHERE ID = :ID', LId),
+        'segunda baixa deve quitar a conta');
+      AssertTrue(QuaseIgual(100, FloatPorId(
+        'SELECT VALOR_PAGO AS VALOR FROM CONTA_PAGAR WHERE ID = :ID', LId)),
+        'valor pago final deve ser o total');
+      AssertTrue(ContarLog('CONTA_PAGAR', 'BAIXA', LId) = 2,
+        'cada baixa deve gerar auditoria');
+
+      ASuite.AddResult('TestContasBaixarContaPagarParcial', True, '');
+    except
+      on E: Exception do
+        ASuite.AddResult('TestContasBaixarContaPagarParcial', False, E.Message);
+    end;
+  end;
+
+  procedure TestBaixarContaComJurosMulta;
+  var
+    LId: Int64;
+    LDeu: Boolean;
+  begin
+    try
+      LId := CriarPagar(NovaDescricao('JUROS MULTA'), 10, 100);
+      LContas.BaixarContaPagar(LId, 0, 5, 2); { quita total: 100 + 5 + 2 }
+
+      AssertEquals('P', TextoPorId(
+        'SELECT STATUS AS VALOR FROM CONTA_PAGAR WHERE ID = :ID', LId),
+        'baixa total com juros/multa deve quitar');
+      AssertTrue(QuaseIgual(107, FloatPorId(
+        'SELECT VALOR_PAGO AS VALOR FROM CONTA_PAGAR WHERE ID = :ID', LId)),
+        'valor pago deve incluir juros e multa');
+      AssertTrue(QuaseIgual(5, FloatPorId(
+        'SELECT COALESCE(VALOR_JUROS,0) AS VALOR FROM CONTA_PAGAR WHERE ID = :ID', LId)),
+        'juros devem ser gravados');
+      AssertTrue(QuaseIgual(2, FloatPorId(
+        'SELECT COALESCE(VALOR_MULTA,0) AS VALOR FROM CONTA_PAGAR WHERE ID = :ID', LId)),
+        'multa deve ser gravada');
+
+      LDeu := False;
+      try
+        LContas.BaixarContaPagar(CriarPagar(NovaDescricao('JUROS NEG'), 5, 50), 10, -1, 0);
+      except
+        on E: Exception do LDeu := True;
+      end;
+      AssertTrue(LDeu, 'juros negativos devem ser recusados');
+
+      LDeu := False;
+      try
+        LContas.BaixarContaPagar(CriarPagar(NovaDescricao('MULTA NEG'), 5, 50), 10, 0, -1);
+      except
+        on E: Exception do LDeu := True;
+      end;
+      AssertTrue(LDeu, 'multa negativa deve ser recusada');
+
+      ASuite.AddResult('TestContasBaixarContaComJurosMulta', True, '');
+    except
+      on E: Exception do
+        ASuite.AddResult('TestContasBaixarContaComJurosMulta', False, E.Message);
+    end;
+  end;
+
+  procedure TestBaixarContaValorAcimaSaldo;
+  var
+    LId: Int64;
+    LDeu: Boolean;
+  begin
+    try
+      LId := CriarPagar(NovaDescricao('ACIMA SALDO'), 10, 100);
+      LContas.BaixarContaPagar(LId, 30);
+      LDeu := False;
+      try
+        LContas.BaixarContaPagar(LId, 80); { saldo real = 70 }
+      except
+        on E: Exception do LDeu := True;
+      end;
+      AssertTrue(LDeu, 'pagamento acima do saldo deve ser recusado');
+      AssertTrue(QuaseIgual(30, FloatPorId(
+        'SELECT VALOR_PAGO AS VALOR FROM CONTA_PAGAR WHERE ID = :ID', LId)),
+        'valor pago deve permanecer o parcial anterior');
+
+      ASuite.AddResult('TestContasBaixarContaValorAcimaSaldo', True, '');
+    except
+      on E: Exception do
+        ASuite.AddResult('TestContasBaixarContaValorAcimaSaldo', False, E.Message);
+    end;
+  end;
+
+  procedure TestEstornarContaPagar;
+  var
+    LId: Int64;
+    LDeu: Boolean;
+  begin
+    try
+      LId := CriarPagar(NovaDescricao('ESTORNO PAGAR'), 10, 80);
+      LContas.BaixarContaPagar(LId, 80, 2, 1);
+      LContas.EstornarContaPagar(LId);
+
+      AssertEquals('A', TextoPorId(
+        'SELECT STATUS AS VALOR FROM CONTA_PAGAR WHERE ID = :ID', LId),
+        'estorno deve reabrir a conta');
+      AssertTrue(QuaseIgual(0, FloatPorId(
+        'SELECT COALESCE(VALOR_PAGO,0) AS VALOR FROM CONTA_PAGAR WHERE ID = :ID', LId)),
+        'estorno deve zerar valor pago');
+      AssertTrue(QuaseIgual(0, FloatPorId(
+        'SELECT COALESCE(VALOR_JUROS,0) AS VALOR FROM CONTA_PAGAR WHERE ID = :ID', LId)),
+        'estorno deve zerar juros');
+      AssertTrue(QuaseIgual(0, FloatPorId(
+        'SELECT COALESCE(VALOR_MULTA,0) AS VALOR FROM CONTA_PAGAR WHERE ID = :ID', LId)),
+        'estorno deve zerar multa');
+      AssertTrue(ContarLog('CONTA_PAGAR', 'ESTORNO', LId) = 1,
+        'estorno deve gerar auditoria ESTORNO');
+
+      LDeu := False;
+      try
+        LContas.EstornarContaPagar(LId);
+      except
+        on E: Exception do LDeu := True;
+      end;
+      AssertTrue(LDeu, 'estornar conta aberta sem pagamento deve ser recusado');
+
+      ASuite.AddResult('TestContasEstornarContaPagar', True, '');
+    except
+      on E: Exception do
+        ASuite.AddResult('TestContasEstornarContaPagar', False, E.Message);
+    end;
+  end;
+
+  procedure TestEstornarContaReceberParcial;
+  var
+    LId: Int64;
+  begin
+    try
+      LId := CriarReceber(NovaDescricao('ESTORNO PARCIAL'), 10, 200);
+      LContas.BaixarContaReceber(LId, 50);
+      AssertEquals('A', TextoPorId(
+        'SELECT STATUS AS VALOR FROM CONTA_RECEBER WHERE ID = :ID', LId),
+        'baixa parcial deve manter aberta');
+      LContas.EstornarContaReceber(LId);
+      AssertEquals('A', TextoPorId(
+        'SELECT STATUS AS VALOR FROM CONTA_RECEBER WHERE ID = :ID', LId),
+        'estorno de parcial deve manter/reabrir como aberta');
+      AssertTrue(QuaseIgual(0, FloatPorId(
+        'SELECT COALESCE(VALOR_PAGO,0) AS VALOR FROM CONTA_RECEBER WHERE ID = :ID', LId)),
+        'estorno deve zerar valor pago');
+      AssertTrue(ContarLog('CONTA_RECEBER', 'ESTORNO', LId) = 1,
+        'estorno deve gerar auditoria');
+
+      ASuite.AddResult('TestContasEstornarContaReceberParcial', True, '');
+    except
+      on E: Exception do
+        ASuite.AddResult('TestContasEstornarContaReceberParcial', False, E.Message);
+    end;
+  end;
+
+  procedure TestCriarContaComPessoaVinculo;
+  var
+    LIdPag, LIdRec: Int64;
+    LDeu: Boolean;
+    LClienteId, LFornecedorId: Int64;
+  begin
+    try
+      LQuery.Close;
+      LQuery.SQL.Text := 'SELECT FIRST 1 ID FROM PESSOA WHERE EMPRESA_ID = :EMP AND TIPO = ''C'' AND ATIVO = ''A'' ORDER BY ID';
+      LQuery.ParamByName('EMP').AsLargeInt := LSessao.EmpresaId;
+      LQuery.Open;
+      AssertFalse(LQuery.IsEmpty, 'precisa existir cliente ativo na empresa 1 para o teste');
+      LClienteId := LQuery.FieldByName('ID').AsLargeInt;
+      LQuery.Close;
+
+      LQuery.SQL.Text := 'SELECT FIRST 1 ID FROM PESSOA WHERE EMPRESA_ID = :EMP AND TIPO = ''F'' AND ATIVO = ''A'' ORDER BY ID';
+      LQuery.ParamByName('EMP').AsLargeInt := LSessao.EmpresaId;
+      LQuery.Open;
+      AssertFalse(LQuery.IsEmpty, 'precisa existir fornecedor ativo na empresa 1 para o teste');
+      LFornecedorId := LQuery.FieldByName('ID').AsLargeInt;
+      LQuery.Close;
+
+      LIdRec := LContas.CriarContaReceber(NovaDescricao('REC CLIENTE'), 55, Trunc(Now) + 5, LClienteId);
+      AssertEquals(IntToStr(LClienteId), TextoPorId(
+        'SELECT CAST(CLIENTE_ID AS VARCHAR(20)) AS VALOR FROM CONTA_RECEBER WHERE ID = :ID', LIdRec),
+        'cliente deve ser gravado');
+
+      LIdPag := LContas.CriarContaPagar(NovaDescricao('PAG FORN'), 66, Trunc(Now) + 5, LFornecedorId);
+      AssertEquals(IntToStr(LFornecedorId), TextoPorId(
+        'SELECT CAST(FORNECEDOR_ID AS VARCHAR(20)) AS VALOR FROM CONTA_PAGAR WHERE ID = :ID', LIdPag),
+        'fornecedor deve ser gravado');
+
+      LDeu := False;
+      try
+        LContas.CriarContaReceber(NovaDescricao('TIPO ERRADO'), 10, Trunc(Now) + 5, LFornecedorId);
+      except
+        on E: Exception do LDeu := True;
+      end;
+      AssertTrue(LDeu, 'fornecedor não pode ser usado como cliente');
+
+      LDeu := False;
+      try
+        LContas.CriarContaPagar(NovaDescricao('TIPO ERRADO'), 10, Trunc(Now) + 5, LClienteId);
+      except
+        on E: Exception do LDeu := True;
+      end;
+      AssertTrue(LDeu, 'cliente não pode ser usado como fornecedor');
+
+      ASuite.AddResult('TestContasCriarContaComPessoaVinculo', True, '');
+    except
+      on E: Exception do
+        ASuite.AddResult('TestContasCriarContaComPessoaVinculo', False, E.Message);
+    end;
+  end;
+
+  procedure TestResolverPessoaId;
+  var
+    LId: Int64;
+    LNome: string;
+    LDeu: Boolean;
+  begin
+    try
+      LQuery.Close;
+      LQuery.SQL.Text := 'SELECT FIRST 1 ID, NOME FROM PESSOA WHERE EMPRESA_ID = :EMP AND TIPO = ''C'' AND ATIVO = ''A'' ORDER BY ID';
+      LQuery.ParamByName('EMP').AsLargeInt := LSessao.EmpresaId;
+      LQuery.Open;
+      LId := LQuery.FieldByName('ID').AsLargeInt;
+      LNome := Trim(LQuery.FieldByName('NOME').AsString);
+      LQuery.Close;
+
+      AssertTrue(LContas.ResolverPessoaId('', False) = 0, 'texto vazio deve devolver 0');
+      AssertTrue(LContas.ResolverPessoaId(LNome, False) = LId, 'deve resolver cliente por nome');
+
+      LDeu := False;
+      try
+        LContas.ResolverPessoaId('NAO EXISTE XYZ 999', False);
+      except
+        on E: Exception do LDeu := True;
+      end;
+      AssertTrue(LDeu, 'pessoa inexistente deve ser recusada');
+
+      ASuite.AddResult('TestContasResolverPessoaId', True, '');
+    except
+      on E: Exception do
+        ASuite.AddResult('TestContasResolverPessoaId', False, E.Message);
+    end;
+  end;
+  // ------------------------------------------------------------------
   // Limpeza
   // ------------------------------------------------------------------
 
@@ -808,7 +1080,13 @@ begin
     TestCarregarContasPagar;
     TestCarregarContasPagarEscopoEmpresa;
     TestCarregarContasReceber;
-    TestCarregarContasValidacoes;
+    TestCarregarContasValidacoes;    TestBaixarContaPagarParcial;
+    TestBaixarContaComJurosMulta;
+    TestBaixarContaValorAcimaSaldo;
+    TestEstornarContaPagar;
+    TestEstornarContaReceberParcial;
+    TestCriarContaComPessoaVinculo;
+    TestResolverPessoaId;
   finally
     LimparSobraPorSufixo;
     LContas.Free;

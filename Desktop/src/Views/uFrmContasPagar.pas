@@ -1,4 +1,4 @@
-unit uFrmContasPagar;
+﻿unit uFrmContasPagar;
 
 {$mode objfpc}{$H+}
 
@@ -30,6 +30,7 @@ type
     pnlBotoes: TPanel;
     btnNovo: TBitBtn;
     btnBaixar: TBitBtn;
+    btnEstornar: TBitBtn;
     btnFechar: TBitBtn;
     dbGrid: TDBGrid;
     DataSource1: TDataSource;
@@ -41,6 +42,7 @@ type
     procedure btnFiltrarClick(Sender: TObject);
     procedure btnNovoClick(Sender: TObject);
     procedure btnBaixarClick(Sender: TObject);
+    procedure btnEstornarClick(Sender: TObject);
     procedure btnFecharClick(Sender: TObject);
     procedure edtPesquisaKeyPress(Sender: TObject; var Key: char);
   private
@@ -87,7 +89,7 @@ procedure TfrmContasPagar.FormShow(Sender: TObject);
 begin
   { Permissoes do grupo (T1): FINANCEIRO/CONTAS_PAGAR }
   AplicarPermissaoAcao(Self, PERM_INSERIR, ['btnNovo']);
-  AplicarPermissaoAcao(Self, PERM_EDITAR, ['btnBaixar']);
+  AplicarPermissaoAcao(Self, PERM_EDITAR, ['btnBaixar', 'btnEstornar']);
 
   try
     edtDataInicio.Text := FormatDateTime('dd/mm/yyyy', IncMonth(Now, -1));
@@ -141,7 +143,7 @@ begin
   while not FQuery.EOF do
   begin
     if FQuery.FieldByName('STATUS_DESC').AsString = 'Aberta' then
-      LAberto := LAberto + FQuery.FieldByName('VALOR').AsFloat
+      LAberto := LAberto + FQuery.FieldByName('SALDO').AsFloat
     else if FQuery.FieldByName('STATUS_DESC').AsString = 'Paga' then
       LPago := LPago + FQuery.FieldByName('VALOR_PAGO').AsFloat;
     FQuery.Next;
@@ -153,18 +155,23 @@ end;
 
 procedure TfrmContasPagar.btnNovoClick(Sender: TObject);
 var
-  LDesc, LValor, LVenc: string;
+  LDesc, LValor, LVenc, LFornecedor: string;
   LContas: TContasService;
+  LFornecedorId: Int64;
 begin
   if not InputQuery('Nova Conta a Pagar', 'Descrição:', LDesc) then Exit;
   if not InputQuery('Nova Conta a Pagar', 'Valor:', LValor) then Exit;
   if not InputQuery('Nova Conta a Pagar', 'Vencimento (DD/MM/AAAA):', LVenc) then Exit;
+  LFornecedor := '';
+  if not InputQuery('Nova Conta a Pagar',
+    'Fornecedor (nome ou CPF/CNPJ, opcional):', LFornecedor) then Exit;
 
   LContas := TContasService.Create;
   try
     try
-      LContas.CriarContaPagar(LDesc, StrToFloatDef(LValor, 0),
-        StrToDateDef(LVenc, Now + 30));
+      LFornecedorId := LContas.ResolverPessoaId(LFornecedor, True);
+      LContas.CriarContaPagar(LDesc, StrToFloatDef(StringReplace(LValor, ',', '.', [rfReplaceAll]), 0),
+        StrToDateDef(LVenc, Now + 30), LFornecedorId);
       CarregarContas;
     except
       on E: Exception do
@@ -178,6 +185,8 @@ end;
 procedure TfrmContasPagar.btnBaixarClick(Sender: TObject);
 var
   LContas: TContasService;
+  LValor, LJuros, LMulta, LSaldo: string;
+  LValorPago, LJurosV, LMultaV: Double;
 begin
   if FQuery.IsEmpty then Exit;
   if FQuery.FieldByName('STATUS_DESC').AsString <> 'Aberta' then
@@ -185,12 +194,53 @@ begin
     MessageDlg('Apenas contas em aberto podem ser baixadas.', mtWarning, [mbOK], 0);
     Exit;
   end;
-  if MessageDlg('Confirma baixa desta conta?', mtConfirmation, [mbYes, mbNo], 0) <> mrYes then Exit;
+
+  LSaldo := FormatFloat('0.00', FQuery.FieldByName('SALDO').AsFloat);
+  LValor := LSaldo;
+  LJuros := '0,00';
+  LMulta := '0,00';
+  if not InputQuery('Baixar Conta a Pagar', 'Valor do pagamento (saldo R$ ' + LSaldo + '):', LValor) then Exit;
+  if not InputQuery('Baixar Conta a Pagar', 'Juros (R$):', LJuros) then Exit;
+  if not InputQuery('Baixar Conta a Pagar', 'Multa (R$):', LMulta) then Exit;
+
+  LValorPago := StrToFloatDef(StringReplace(Trim(LValor), ',', '.', [rfReplaceAll]), -1);
+  LJurosV := StrToFloatDef(StringReplace(Trim(LJuros), ',', '.', [rfReplaceAll]), 0);
+  LMultaV := StrToFloatDef(StringReplace(Trim(LMulta), ',', '.', [rfReplaceAll]), 0);
 
   LContas := TContasService.Create;
   try
     try
-      LContas.BaixarContaPagar(FQuery.FieldByName('ID').AsLargeInt);
+      LContas.BaixarContaPagar(FQuery.FieldByName('ID').AsLargeInt, LValorPago, LJurosV, LMultaV);
+      CarregarContas;
+    except
+      on E: Exception do
+        MessageDlg('Erro: ' + E.Message, mtError, [mbOK], 0);
+    end;
+  finally
+    LContas.Free;
+  end;
+end;
+
+procedure TfrmContasPagar.btnEstornarClick(Sender: TObject);
+var
+  LContas: TContasService;
+  LStatus: string;
+  LValorPago: Double;
+begin
+  if FQuery.IsEmpty then Exit;
+  LStatus := FQuery.FieldByName('STATUS_DESC').AsString;
+  LValorPago := FQuery.FieldByName('VALOR_PAGO').AsFloat;
+  if (LStatus <> 'Paga') and not ((LStatus = 'Aberta') and (LValorPago > 0.0001)) then
+  begin
+    MessageDlg('Apenas contas baixadas (total ou parcial) podem ser estornadas.', mtWarning, [mbOK], 0);
+    Exit;
+  end;
+  if MessageDlg('Confirma o estorno da baixa desta conta?', mtConfirmation, [mbYes, mbNo], 0) <> mrYes then Exit;
+
+  LContas := TContasService.Create;
+  try
+    try
+      LContas.EstornarContaPagar(FQuery.FieldByName('ID').AsLargeInt);
       CarregarContas;
     except
       on E: Exception do

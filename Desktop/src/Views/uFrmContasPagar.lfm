@@ -1,4 +1,4 @@
-object frmContasPagar: TfrmContasPagar
+﻿object frmContasPagar: TfrmContasPagar
   Left = 0
   Height = 500
   Top = 0
@@ -55,7 +55,7 @@ object frmContasPagar: TfrmContasPagar
       Height = 16
       Top = 10
       Width = 25
-      Caption = 'Até:'
+      Caption = 'At�:'
     end
     object edtDataFim: TEdit
       Left = 180
@@ -136,6 +136,15 @@ object frmContasPagar: TfrmContasPagar
       OnClick = btnBaixarClick
       TabOrder = 1
     end
+    object btnEstornar: TBitBtn
+      Left = 232
+      Height = 32
+      Top = 4
+      Width = 100
+      Caption = 'Estornar'
+      OnClick = btnEstornarClick
+      TabOrder = 2
+    end
     object btnFechar: TBitBtn
       Left = 750
       Height = 32
@@ -143,7 +152,7 @@ object frmContasPagar: TfrmContasPagar
       Width = 90
       Caption = 'Fechar'
       OnClick = btnFecharClick
-      TabOrder = 2
+      TabOrder = 3
     end
   end
   object dbGrid: TDBGrid

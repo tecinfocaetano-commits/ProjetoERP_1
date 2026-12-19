@@ -1,4 +1,4 @@
-# CHECKPOINT - último ponto de parada (19/12/2026)
+﻿# CHECKPOINT - último ponto de parada (19/12/2026)
 
 > Documento de retomada. **Leia só este arquivo para continuar.**
 > O log vivo (decisões + backlog + executado) fica em
@@ -48,7 +48,7 @@ Firebird: **31 chars** por identificador e `DEFAULT` **antes** de `NOT NULL`;
 - Ollama local em `127.0.0.1:11434` (opcional para testes de LLM gratuito;
   modelos `llama3.2:3b` e `nomic-embed-text:latest`).
 - Baseline ao voltar: `Scripts\build_desktop.bat` **0/0**,
-  `Scripts\run_tests.bat` **456/456**, `Scripts\run_tests_android.bat`
+  `Scripts\run_tests.bat` **463/463**, `Scripts\run_tests_android.bat`
   **BUILD SUCCESSFUL** (`:app` 12/12), `Scripts\build_bipe.bat`
   **BUILD SUCCESSFUL**, `Scripts\testes\api_todos.ps1` **7/7 OK** (inclui
   `api_assistente.ps1`), `Scripts\testes\api_cors.ps1` **OK**.
@@ -164,7 +164,20 @@ Firebird: **31 chars** por identificador e `DEFAULT` **antes** de `NOT NULL`;
   permissoes `VISUALIZAR`/`INSERIR`/`EDITAR`; 6 testes novos em
   `uPedidoCompraTest` (suite **456/456**; build 0/0, smoke 35/35 e E2E de UI
   temporario OK com banco limpo).
-- Proximo: itens restantes do roadmap (F9 desktop, F10 API/exclusao
+- **F9 desktop CONCLUIDO (marco 3.112):** financeiro (uContasService +
+  uFrmContasPagar/Receber): baixa parcial (acumula VALOR_PAGO, mantem A
+  ate quitar saldo VALOR+JUROS+MULTA-VALOR_PAGO), juros/multa informados na
+  baixa (colunas VALOR_JUROS/VALOR_MULTA em CONTA_PAGAR/RECEBER,
+  migration  26_contas_juros_multa.sql aplicada no DADOS.FDB + rollback;
+  schema_canonico.sql regenerado), estorno total/parcial (reabre A e zera
+  valores/data de pagamento; em receber limpa tambem DATA_RECEBIMENTO/
+  VALOR_RECEBIDO), e lancamento com cliente/fornecedor opcional (nome/CPF-CNPJ,
+  validado por empresa/tipo/ativo via ResolverPessoaId/ValidarPessoaVinculo).
+  UI: botao Estornar + baixa com valor/juros/multa + vinculo opcional no Novo.
+  7 testes novos em uContasTest (suite **463/463**); build 0/0; smoke das
+  telas 16/17 OK (14 controles). Sem mudanca em API/Android; API 9000 nao
+  reiniciada.
+- Proximo: itens restantes do roadmap (F4 desktop CRUD empresa/grupo/unidade/condicao/forma de pagamento, F7 relatorios/exportacao CSV-Excel, F10 API/exclusao
   logica - definir abordagem, T5 cobertura de testes),
   operacao/HTTPS real (proxy reverso
   na frente da API); provedor LLM externo pago segue opcional quando o usuario
