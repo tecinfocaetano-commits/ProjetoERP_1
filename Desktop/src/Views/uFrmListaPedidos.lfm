@@ -1,8 +1,8 @@
 object frmListaPedidos: TfrmListaPedidos
   Left = 0
-  Height = 500
+  Height = 520
   Top = 0
-  Width = 850
+  Width = 1120
   Caption = 'Pedidos de Venda'
   Position = poScreenCenter
   OnCreate = FormCreate
@@ -12,7 +12,7 @@ object frmListaPedidos: TfrmListaPedidos
     Left = 0
     Height = 50
     Top = 0
-    Width = 850
+    Width = 1120
     Align = alTop
     Color = clNavy
     ParentColor = False
@@ -33,7 +33,7 @@ object frmListaPedidos: TfrmListaPedidos
     Left = 0
     Height = 40
     Top = 50
-    Width = 850
+    Width = 1120
     Align = alTop
     TabOrder = 1
     object lblDataInicio: TLabel
@@ -101,60 +101,96 @@ object frmListaPedidos: TfrmListaPedidos
     Left = 0
     Height = 40
     Top = 90
-    Width = 850
+    Width = 1120
     Align = alTop
     TabOrder = 2
     object btnNovoPedido: TBitBtn
       Left = 8
       Height = 32
       Top = 4
-      Width = 120
+      Width = 100
       Caption = 'Novo Pedido'
       OnClick = btnNovoPedidoClick
       TabOrder = 0
     end
     object btnVisualizar: TBitBtn
-      Left = 140
+      Left = 112
       Height = 32
       Top = 4
-      Width = 100
+      Width = 85
       Caption = 'Visualizar'
       OnClick = btnVisualizarClick
       TabOrder = 1
     end
+    object btnEditar: TBitBtn
+      Left = 201
+      Height = 32
+      Top = 4
+      Width = 75
+      Caption = 'Editar'
+      OnClick = btnEditarClick
+      TabOrder = 2
+    end
+    object btnAlterarStatus: TBitBtn
+      Left = 280
+      Height = 32
+      Top = 4
+      Width = 100
+      Caption = 'Alterar Status'
+      OnClick = btnAlterarStatusClick
+      TabOrder = 3
+    end
+    object btnCancelarPedido: TBitBtn
+      Left = 384
+      Height = 32
+      Top = 4
+      Width = 80
+      Caption = 'Cancelar'
+      OnClick = btnCancelarPedidoClick
+      TabOrder = 4
+    end
+    object btnExcluir: TBitBtn
+      Left = 468
+      Height = 32
+      Top = 4
+      Width = 80
+      Caption = 'Excluir'
+      OnClick = btnExcluirClick
+      TabOrder = 5
+    end
     object btnMapaProducao: TBitBtn
-      Left = 248
+      Left = 552
       Height = 32
       Top = 4
       Width = 175
       Caption = 'Gerar Mapa de Produção'
       OnClick = btnMapaProducaoClick
-      TabOrder = 2
+      TabOrder = 6
     end
     object btnImprimir: TBitBtn
-      Left = 435
+      Left = 735
       Height = 32
       Top = 4
-      Width = 100
+      Width = 85
       Caption = 'Imprimir'
       OnClick = btnImprimirClick
-      TabOrder = 3
+      TabOrder = 7
     end
     object btnFechar: TBitBtn
-      Left = 750
+      Left = 1022
       Height = 32
       Top = 4
       Width = 90
       Caption = 'Fechar'
       OnClick = btnFecharClick
-      TabOrder = 4
+      TabOrder = 8
     end
   end
   object dbGrid: TDBGrid
     Left = 0
-    Height = 370
+    Height = 390
     Top = 130
-    Width = 850
+    Width = 1120
     Align = alClient
     DataSource = DataSource1
     Options = [dgTitles, dgIndicator, dgColumnResize, dgColLines, dgRowLines, dgRowSelect, dgAlwaysShowSelection]

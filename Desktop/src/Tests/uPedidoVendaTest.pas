@@ -23,7 +23,15 @@ unit uPedidoVendaTest;
     - validações: cliente ativo tipo 'C' da empresa, pelo menos um
       item, produto da empresa, quantidade > 0, valores não
       negativos, CFOP até 5, observações até 255, número até 20 e
-      status de 1 caractere.
+      status de 1 caractere;
+    - F5 desktop: CarregarPedido (cabeçalho/itens/grade da empresa),
+      AtualizarPedido (troca itens/grade preservando número, emissão
+      e status; bloqueia status fora de P/A, mapa ativo e nota ativa;
+      auditoria 'U'), AlterarStatus (máquina de estados de
+      uPedidoStatus, bloqueio de cancelamento com mapa/nota ativos,
+      auditoria 'STATUS') e ExcluirPedido (somente P/A/C e sem
+      vínculos de mapa, nota, caixa, financeiro ou pagamento;
+      auditoria 'D').
 
   Padrão da suíte: dados com sufixo de timestamp, limpeza explícita
   no finally e nenhum mock de banco.
@@ -33,7 +41,7 @@ interface
 
 uses
   Classes, SysUtils, SQLDB, uAssert, uConexao, uSessao,
-  uGrade, uPedidoVendaService;
+  uGrade, uPedidoStatus, uPedidoVendaService;
 
 type
   { TPedidoVendaTest }
@@ -56,6 +64,7 @@ var
   LSeq: Integer;
   LTopoLog: Int64;
   LCliente: Int64;
+  LCliente2: Int64;
   LClienteInativo: Int64;
   LClienteFornecedor: Int64;
   LClienteOutraEmpresa: Int64;
@@ -72,6 +81,12 @@ var
   begin
     Inc(LSeq);
     Result := APrefixo + ' ' + LSufixo + '-' + IntToStr(LSeq);
+  end;
+
+  function NovoNumeroF5(const APrefixo: string): string;
+  begin
+    Inc(LSeq);
+    Result := APrefixo + Copy(LSufixo, 1, 14) + IntToStr(LSeq mod 1000);
   end;
 
   function NovoDocumento: string;
@@ -168,6 +183,19 @@ var
     LQuery.Open;
     if not LQuery.IsEmpty then
       Result := LQuery.FieldByName('VALOR').AsFloat;
+    LQuery.Close;
+  end;
+
+  function InteiroPedido(const ACampo: string; AId: Int64): Int64;
+  begin
+    Result := 0;
+    LQuery.Close;
+    LQuery.SQL.Text :=
+      'SELECT ' + ACampo + ' AS VALOR FROM PEDIDO_VENDA WHERE ID = :ID';
+    LQuery.ParamByName('ID').AsLargeInt := AId;
+    LQuery.Open;
+    if not LQuery.IsEmpty then
+      Result := LQuery.FieldByName('VALOR').AsLargeInt;
     LQuery.Close;
   end;
 
@@ -287,22 +315,308 @@ var
     LQuery.Close;
   end;
 
-  function InserirPedidoDireto(AEmpresaId, AClienteId: Int64;
-    const ANumero: string): Int64;
+  function ContarLogOperacao(AId: Int64; const AOperacao: string): Integer;
+  begin
+    LQuery.Close;
+    LQuery.SQL.Text :=
+      'SELECT COUNT(*) FROM LOG_SISTEMA WHERE TABELA = ''PEDIDO_VENDA'' ' +
+      '  AND OPERACAO = :OP AND REGISTRO_ID = :REG';
+    LQuery.ParamByName('OP').AsString := AOperacao;
+    LQuery.ParamByName('REG').AsLargeInt := AId;
+    LQuery.Open;
+    Result := LQuery.Fields[0].AsInteger;
+    LQuery.Close;
+  end;
+
+  function DadosLogOperacao(AId: Int64; const AOperacao,
+    ACampo: string): string;
+  begin
+    Result := '';
+    LQuery.Close;
+    LQuery.SQL.Text :=
+      'SELECT ' + ACampo + ' AS VALOR FROM LOG_SISTEMA ' +
+      'WHERE TABELA = ''PEDIDO_VENDA'' AND OPERACAO = :OP ' +
+      '  AND REGISTRO_ID = :REG ORDER BY ID DESC';
+    LQuery.ParamByName('OP').AsString := AOperacao;
+    LQuery.ParamByName('REG').AsLargeInt := AId;
+    LQuery.Open;
+    if not LQuery.IsEmpty then
+      Result := LQuery.FieldByName('VALOR').AsString;
+    LQuery.Close;
+  end;
+
+  function ContarItensPedido(AId: Int64): Integer;
+  begin
+    LQuery.Close;
+    LQuery.SQL.Text :=
+      'SELECT COUNT(*) FROM ITEM_PEDIDO WHERE PEDIDO_VENDA_ID = :PED';
+    LQuery.ParamByName('PED').AsLargeInt := AId;
+    LQuery.Open;
+    Result := LQuery.Fields[0].AsInteger;
+    LQuery.Close;
+  end;
+
+  function ContarGradeDoPedido(AId: Int64): Integer;
+  begin
+    LQuery.Close;
+    LQuery.SQL.Text :=
+      'SELECT COUNT(*) FROM ITEM_PEDIDO_GRADE G ' +
+      'JOIN ITEM_PEDIDO I ON I.ID = G.ITEM_PEDIDO_ID ' +
+      'WHERE I.PEDIDO_VENDA_ID = :PED';
+    LQuery.ParamByName('PED').AsLargeInt := AId;
+    LQuery.Open;
+    Result := LQuery.Fields[0].AsInteger;
+    LQuery.Close;
+  end;
+
+  function PedidoExiste(AId: Int64): Boolean;
+  begin
+    LQuery.Close;
+    LQuery.SQL.Text := 'SELECT COUNT(*) FROM PEDIDO_VENDA WHERE ID = :ID';
+    LQuery.ParamByName('ID').AsLargeInt := AId;
+    LQuery.Open;
+    Result := LQuery.Fields[0].AsInteger > 0;
+    LQuery.Close;
+  end;
+
+  function InserirPedidoStatus(AEmpresaId, AClienteId: Int64;
+    const ANumero, AStatus: string): Int64;
   begin
     LQuery.Close;
     LQuery.SQL.Text :=
       'INSERT INTO PEDIDO_VENDA (EMPRESA_ID, CLIENTE_ID, USUARIO_ID, ' +
       '  NUMERO, STATUS, SUBTOTAL, DESCONTO, TOTAL) ' +
-      'VALUES (:EMP, :CLI, :USR, :NUM, ''P'', 0, 0, 0) RETURNING ID';
+      'VALUES (:EMP, :CLI, :USR, :NUM, :STS, 0, 0, 0) RETURNING ID';
     LQuery.ParamByName('EMP').AsLargeInt := AEmpresaId;
     LQuery.ParamByName('CLI').AsLargeInt := AClienteId;
     LQuery.ParamByName('USR').AsLargeInt := LSessao.UsuarioId;
     LQuery.ParamByName('NUM').AsString := ANumero;
+    LQuery.ParamByName('STS').AsString := AStatus;
     LQuery.Open;
     Result := LQuery.FieldByName('ID').AsLargeInt;
     LQuery.Close;
     LConexao.Confirmar;
+  end;
+
+  function InserirPedidoDireto(AEmpresaId, AClienteId: Int64;
+    const ANumero: string): Int64;
+  begin
+    Result := InserirPedidoStatus(AEmpresaId, AClienteId, ANumero, 'P');
+  end;
+
+  procedure AlterarStatusPedidoDireto(AId: Int64; const AStatus: string);
+  begin
+    LQuery.Close;
+    LQuery.SQL.Text :=
+      'UPDATE PEDIDO_VENDA SET STATUS = :STS WHERE ID = :ID';
+    LQuery.ParamByName('STS').AsString := AStatus;
+    LQuery.ParamByName('ID').AsLargeInt := AId;
+    LQuery.ExecSQL;
+    LConexao.Confirmar;
+  end;
+
+  function InserirMapaStatus(APedidoId: Int64;
+    const AStatus: string): Int64;
+  var
+    LNumero: Integer;
+  begin
+    LQuery.Close;
+    LQuery.SQL.Text :=
+      'SELECT COALESCE(MAX(NUMERO), 0) + 1 AS PROX FROM MAPA_PRODUCAO ' +
+      'WHERE EMPRESA_ID = :EMP';
+    LQuery.ParamByName('EMP').AsLargeInt := LSessao.EmpresaId;
+    LQuery.Open;
+    LNumero := LQuery.FieldByName('PROX').AsInteger;
+    LQuery.Close;
+
+    LQuery.SQL.Text :=
+      'INSERT INTO MAPA_PRODUCAO (EMPRESA_ID, NUMERO, PEDIDO_VENDA_ID, ' +
+      '  STATUS, USUARIO_ID) VALUES (:EMP, :NUM, :PED, :STS, :USR) ' +
+      'RETURNING ID';
+    LQuery.ParamByName('EMP').AsLargeInt := LSessao.EmpresaId;
+    LQuery.ParamByName('NUM').AsInteger := LNumero;
+    LQuery.ParamByName('PED').AsLargeInt := APedidoId;
+    LQuery.ParamByName('STS').AsString := AStatus;
+    LQuery.ParamByName('USR').AsLargeInt := LSessao.UsuarioId;
+    LQuery.Open;
+    Result := LQuery.FieldByName('ID').AsLargeInt;
+    LQuery.Close;
+    LConexao.Confirmar;
+  end;
+
+  procedure AlterarMapaStatusDireto(AId: Int64; const AStatus: string);
+  begin
+    LQuery.Close;
+    LQuery.SQL.Text :=
+      'UPDATE MAPA_PRODUCAO SET STATUS = :STS WHERE ID = :ID';
+    LQuery.ParamByName('STS').AsString := AStatus;
+    LQuery.ParamByName('ID').AsLargeInt := AId;
+    LQuery.ExecSQL;
+    LConexao.Confirmar;
+  end;
+
+  function InserirNotaStatus(APedidoId, AClienteId: Int64;
+    const AStatus: string): Int64;
+  begin
+    LQuery.Close;
+    LQuery.SQL.Text :=
+      'INSERT INTO NOTA_SAIDA (EMPRESA_ID, CLIENTE_ID, PEDIDO_VENDA_ID, ' +
+      '  NUMERO, SERIE, MODELO, NATUREZA_OPERACAO, CFOP, DATA_EMISSAO, ' +
+      '  DATA_SAIDA, STATUS, OBSERVACOES, USUARIO_ID, DATA_CADASTRO) ' +
+      'VALUES (:EMP, :CLI, :PED, :NUM, ''1'', ''55'', ''VENDA DE MERCADORIA'', ' +
+      '  ''5102'', CURRENT_DATE, CURRENT_DATE, :STS, :OBS, :USR, ' +
+      '  CURRENT_TIMESTAMP) RETURNING ID';
+    LQuery.ParamByName('EMP').AsLargeInt := LSessao.EmpresaId;
+    LQuery.ParamByName('CLI').AsLargeInt := AClienteId;
+    LQuery.ParamByName('PED').AsLargeInt := APedidoId;
+    Inc(LSeq);
+    LQuery.ParamByName('NUM').AsString :=
+      'F5' + Copy(LSufixo, 1, 14) + IntToStr(LSeq mod 1000);
+    LQuery.ParamByName('STS').AsString := AStatus;
+    LQuery.ParamByName('OBS').AsString :=
+      'Nota F5 teste ' + LSufixo + '-' + IntToStr(LSeq);
+    LQuery.ParamByName('USR').AsLargeInt := LSessao.UsuarioId;
+    LQuery.Open;
+    Result := LQuery.FieldByName('ID').AsLargeInt;
+    LQuery.Close;
+    LConexao.Confirmar;
+  end;
+
+  procedure AlterarNotaStatusDireto(AId: Int64; const AStatus: string);
+  begin
+    LQuery.Close;
+    LQuery.SQL.Text := 'UPDATE NOTA_SAIDA SET STATUS = :STS WHERE ID = :ID';
+    LQuery.ParamByName('STS').AsString := AStatus;
+    LQuery.ParamByName('ID').AsLargeInt := AId;
+    LQuery.ExecSQL;
+    LConexao.Confirmar;
+  end;
+
+  function InserirMovimentoCaixaF5(APedidoId: Int64): Int64;
+  var
+    LCaixaId: Int64;
+  begin
+    LQuery.Close;
+    LQuery.SQL.Text :=
+      'SELECT FIRST 1 ID FROM CAIXA WHERE EMPRESA_ID = :EMP ORDER BY ID';
+    LQuery.ParamByName('EMP').AsLargeInt := LSessao.EmpresaId;
+    LQuery.Open;
+    LCaixaId := 1;
+    if not LQuery.IsEmpty then
+      LCaixaId := LQuery.FieldByName('ID').AsLargeInt;
+    LQuery.Close;
+
+    LQuery.Close;
+    LQuery.SQL.Text :=
+      'INSERT INTO MOVIMENTO_CAIXA (EMPRESA_ID, CAIXA_ID, TIPO, VALOR, ' +
+      '  DESCRICAO, DATA_MOVIMENTO, USUARIO_ID, PEDIDO_VENDA_ID) ' +
+      'VALUES (:EMP, :CX, ''E'', 1, :DESC, CURRENT_TIMESTAMP, :USR, :PED) ' +
+      'RETURNING ID';
+    LQuery.ParamByName('EMP').AsLargeInt := LSessao.EmpresaId;
+    LQuery.ParamByName('CX').AsLargeInt := LCaixaId;
+    LQuery.ParamByName('DESC').AsString := 'F5 caixa ' + LSufixo;
+    LQuery.ParamByName('USR').AsLargeInt := LSessao.UsuarioId;
+    LQuery.ParamByName('PED').AsLargeInt := APedidoId;
+    LQuery.Open;
+    Result := LQuery.FieldByName('ID').AsLargeInt;
+    LQuery.Close;
+    LConexao.Confirmar;
+  end;
+
+  function InserirFinanceiroF5(APedidoId: Int64): Int64;
+  begin
+    LQuery.Close;
+    LQuery.SQL.Text :=
+      'INSERT INTO FINANCEIRO (EMPRESA_ID, TIPO, DESCRICAO, VALOR, ' +
+      '  DATA_VENCIMENTO, STATUS, PEDIDO_VENDA_ID) ' +
+      'VALUES (:EMP, ''R'', :DESC, 1, CURRENT_DATE, ''A'', :PED) ' +
+      'RETURNING ID';
+    LQuery.ParamByName('EMP').AsLargeInt := LSessao.EmpresaId;
+    LQuery.ParamByName('DESC').AsString := 'F5 fin ' + LSufixo;
+    LQuery.ParamByName('PED').AsLargeInt := APedidoId;
+    LQuery.Open;
+    Result := LQuery.FieldByName('ID').AsLargeInt;
+    LQuery.Close;
+    LConexao.Confirmar;
+  end;
+
+  function InserirPagamentoF5(APedidoId: Int64): Int64;
+  begin
+    Inc(LSeq);
+    LQuery.Close;
+    LQuery.SQL.Text :=
+      'INSERT INTO PAGAMENTO (EMPRESA_ID, USUARIO_ID, PROVEDOR, STATUS, ' +
+      '  VALOR, PEDIDO_VENDA_ID, IDEMPOTENCY_KEY, DATA_CADASTRO) ' +
+      'VALUES (:EMP, :USR, ''TESTE'', ''PENDENTE'', 1, :PED, :KEY, ' +
+      '  CURRENT_TIMESTAMP) RETURNING ID';
+    LQuery.ParamByName('EMP').AsLargeInt := LSessao.EmpresaId;
+    LQuery.ParamByName('USR').AsLargeInt := LSessao.UsuarioId;
+    LQuery.ParamByName('PED').AsLargeInt := APedidoId;
+    LQuery.ParamByName('KEY').AsString :=
+      'F5-' + LSufixo + '-' + IntToStr(LSeq);
+    LQuery.Open;
+    Result := LQuery.FieldByName('ID').AsLargeInt;
+    LQuery.Close;
+    LConexao.Confirmar;
+  end;
+
+  procedure DeletarPorId(const ATabela: string; AId: Int64);
+  begin
+    LQuery.Close;
+    LQuery.SQL.Text := 'DELETE FROM ' + ATabela + ' WHERE ID = :ID';
+    LQuery.ParamByName('ID').AsLargeInt := AId;
+    LQuery.ExecSQL;
+    LConexao.Confirmar;
+  end;
+
+  function CarregarFalhou(AId: Int64): Boolean;
+  var
+    LDummy: TPedidoVendaCarregado;
+  begin
+    Result := False;
+    try
+      LDummy := LPedido.CarregarPedido(AId);
+    except
+      on E: Exception do
+        Result := True;
+    end;
+  end;
+
+  function AtualizarFalhou(AId, AClienteId: Int64;
+    const AItens: TItensPedidoEntrada; ADesconto: Double;
+    const AObs: string = ''; AAcrescimo: Double = 0): Boolean;
+  begin
+    Result := False;
+    try
+      LPedido.AtualizarPedido(AId, AClienteId, AItens, ADesconto, 0, 0,
+        AObs, 0, AAcrescimo);
+    except
+      on E: Exception do
+        Result := True;
+    end;
+  end;
+
+  function AlterarStatusFalhou(AId: Int64;
+    const AStatus: string): Boolean;
+  begin
+    Result := False;
+    try
+      LPedido.AlterarStatus(AId, AStatus);
+    except
+      on E: Exception do
+        Result := True;
+    end;
+  end;
+
+  function ExcluirFalhou(AId: Int64): Boolean;
+  begin
+    Result := False;
+    try
+      LPedido.ExcluirPedido(AId);
+    except
+      on E: Exception do
+        Result := True;
+    end;
   end;
 
   function RecusouSalvar(AClienteId: Int64;
@@ -1014,6 +1328,581 @@ var
   end;
 
   // ------------------------------------------------------------------
+  // F5 desktop: carregar, atualizar, alterar status e excluir
+  // ------------------------------------------------------------------
+
+  procedure TestCarregarPedido;
+  var
+    LItens: TItensPedidoEntrada;
+    LId, LIdNulo, LIdOutra: Int64;
+    LNumero: string;
+    LEntrega: TDateTime;
+    LDados: TPedidoVendaCarregado;
+    LAchouP, LAchouM: Boolean;
+    LQtdP, LQtdM: Double;
+    I: Integer;
+  begin
+    try
+      LNumero := NovoNumeroF5('F5');
+      LEntrega := EncodeDate(2026, 12, 31);
+      SetLength(LItens, 2);
+      LItens[0] := ItemSimples(LProdutoA, 2, 10, 1, '5102');
+      LItens[1] := ItemComGrade(LProdutoB, 5, 2, 3);
+      LItens[1].Quantidade := 5;
+      LItens[1].Desconto := 2;
+      LItens[1].Acrescimo := 4;
+      LId := LPedido.SalvarPedido(LCliente, LNumero, LItens, 1, 1, 1,
+        'Obs carregar', 'P', LEntrega, 2);
+
+      LDados := LPedido.CarregarPedido(LId);
+      AssertTrue(LDados.Id = LId, 'ID do pedido carregado');
+      AssertEquals(LNumero, LDados.Numero, 'numero carregado');
+      AssertTrue(LDados.ClienteId = LCliente, 'cliente carregado');
+      AssertTrue(Pos('CLIENTE PEDIDO', LDados.ClienteNome) > 0,
+        'nome do cliente carregado');
+      AssertEquals('P', LDados.Status, 'status carregado');
+      AssertTrue(QuaseIgual(LDados.Subtotal, 46), 'subtotal 19 + 27 = 46');
+      AssertTrue(QuaseIgual(LDados.Desconto, 1), 'desconto do pedido');
+      AssertTrue(QuaseIgual(LDados.Acrescimo, 2), 'acrescimo do pedido');
+      AssertTrue(QuaseIgual(LDados.Total, 47), 'total 46 - 1 + 2 = 47');
+      AssertTrue(LDados.FormaPagamentoId = 1, 'forma de pagamento carregada');
+      AssertTrue(LDados.CondicaoPagamentoId = 1,
+        'condicao de pagamento carregada');
+      AssertTrue(Abs(LDados.DataEmissao -
+        DataPedido('DATA_EMISSAO', LId)) < 0.001, 'data de emissao carregada');
+      AssertTrue(Abs(LDados.DataEntrega - LEntrega) < 0.001,
+        'data de entrega carregada');
+      AssertEquals('Obs carregar', Trim(LDados.Observacoes),
+        'observacoes carregadas');
+      AssertTrue(Length(LDados.Itens) = 2, 'dois itens carregados');
+      if Length(LDados.Itens) = 2 then
+      begin
+        AssertTrue(LDados.Itens[0].ProdutoId = LProdutoA,
+          'produto do item 0');
+        AssertTrue(Pos('PRODUTO PEDIDO A', LDados.Itens[0].Descricao) > 0,
+          'descricao do item 0');
+        AssertTrue(QuaseIgual(LDados.Itens[0].Quantidade, 2),
+          'quantidade do item 0');
+        AssertTrue(QuaseIgual(LDados.Itens[0].ValorUnitario, 10),
+          'valor unitario do item 0');
+        AssertTrue(QuaseIgual(LDados.Itens[0].Desconto, 1),
+          'desconto do item 0');
+        AssertTrue(QuaseIgual(LDados.Itens[0].Total, 19),
+          'total do item 0');
+        AssertEquals('5102', LDados.Itens[0].Cfop, 'CFOP do item 0');
+        AssertTrue(Length(LDados.Itens[0].Tamanhos) = 0,
+          'item 0 sem grade');
+
+        AssertTrue(LDados.Itens[1].ProdutoId = LProdutoB,
+          'produto do item 1');
+        AssertTrue(Pos('PRODUTO PEDIDO B', LDados.Itens[1].Descricao) > 0,
+          'descricao do item 1');
+        AssertTrue(QuaseIgual(LDados.Itens[1].Quantidade, 5),
+          'quantidade do item 1 = soma da grade');
+        AssertTrue(QuaseIgual(LDados.Itens[1].ValorUnitario, 5),
+          'valor unitario do item 1');
+        AssertTrue(QuaseIgual(LDados.Itens[1].Desconto, 2),
+          'desconto do item 1');
+        AssertTrue(QuaseIgual(LDados.Itens[1].Acrescimo, 4),
+          'acrescimo do item 1');
+        AssertTrue(QuaseIgual(LDados.Itens[1].Total, 27),
+          'total do item 1 = 25 - 2 + 4');
+
+        LAchouP := False;
+        LAchouM := False;
+        LQtdP := 0;
+        LQtdM := 0;
+        for I := 0 to High(LDados.Itens[1].Tamanhos) do
+        begin
+          if Trim(LDados.Itens[1].Tamanhos[I].Tamanho) = 'P' then
+          begin
+            LAchouP := True;
+            LQtdP := LDados.Itens[1].Tamanhos[I].Quantidade;
+          end;
+          if Trim(LDados.Itens[1].Tamanhos[I].Tamanho) = 'M' then
+          begin
+            LAchouM := True;
+            LQtdM := LDados.Itens[1].Tamanhos[I].Quantidade;
+          end;
+        end;
+        AssertTrue(LAchouP and QuaseIgual(LQtdP, 2),
+          'grade do item 1: P com quantidade 2');
+        AssertTrue(LAchouM and QuaseIgual(LQtdM, 3),
+          'grade do item 1: M com quantidade 3');
+      end;
+
+      { pedido mínimo (sem forma/condição/entrega/observação/itens) }
+      LIdNulo := InserirPedidoDireto(LSessao.EmpresaId, LCliente,
+        NovoNumeroF5('F5'));
+      LDados := LPedido.CarregarPedido(LIdNulo);
+      AssertTrue(LDados.FormaPagamentoId = 0, 'forma ausente vira 0');
+      AssertTrue(LDados.CondicaoPagamentoId = 0, 'condicao ausente vira 0');
+      AssertTrue(QuaseIgual(LDados.Acrescimo, 0), 'acrescimo ausente vira 0');
+      AssertTrue(LDados.DataEntrega = 0, 'entrega ausente vira 0');
+      AssertTrue(LDados.DataEmissao > 0, 'emissao preenchida pelo banco');
+      AssertTrue(Length(LDados.Itens) = 0, 'pedido sem itens carrega vazio');
+
+      { pedido inválido, inexistente ou de outra empresa }
+      AssertTrue(CarregarFalhou(0), 'pedido 0 deve ser recusado');
+      AssertTrue(CarregarFalhou(999999999),
+        'pedido inexistente deve ser recusado');
+      LIdOutra := InserirPedidoStatus(999999, LClienteOutraEmpresa,
+        NovoNumeroF5('F5'), 'P');
+      AssertTrue(CarregarFalhou(LIdOutra),
+        'pedido de outra empresa deve ser recusado');
+
+      ASuite.AddResult('TestPedidoCarregar', True, '');
+    except
+      on E: Exception do
+        ASuite.AddResult('TestPedidoCarregar', False, E.Message);
+    end;
+  end;
+
+  procedure TestAtualizarPedido;
+  const
+    STATUS_BLOQUEADOS: array[0..3] of string = ('E', 'D', 'F', 'C');
+  var
+    LItens, LItens2, LItensUm, LItensBad, LItensVazio: TItensPedidoEntrada;
+    LId, LIdBloq, LIdOutra, LPedMapa, LPedNota, LPedA,
+      LMapaId, LNotaId: Int64;
+    LNumero: string;
+    LEmissaoAntes, LEntrega: TDateTime;
+    LItemAntes: Int64;
+    LDados: TPedidoVendaCarregado;
+    I: Integer;
+    LStatus: string;
+  begin
+    try
+      { pedido original: 2 itens (um com grade), desconto 1, acréscimo 2 }
+      LNumero := NovoNumeroF5('F5');
+      SetLength(LItens, 2);
+      LItens[0] := ItemSimples(LProdutoA, 2, 10, 1, '5102');
+      LItens[1] := ItemComGrade(LProdutoB, 5, 2, 3);
+      LItens[1].Quantidade := 5;
+      LId := LPedido.SalvarPedido(LCliente, LNumero, LItens, 1, 1, 1,
+        'Antes', 'P', EncodeDate(2026, 11, 15), 2);
+      LEmissaoAntes := DataPedido('DATA_EMISSAO', LId);
+      LItemAntes := PrimeiroItem(LId);
+
+      { novo conteúdo: item 31 + item com grade 16 = 47;
+        desconto 4 + acréscimo 6 => total 49 }
+      SetLength(LItens2, 2);
+      LItens2[0] := ItemSimples(LProdutoA, 3, 10, 1, '6102');
+      LItens2[0].Acrescimo := 2;
+      LItens2[1] := ItemComGrade(LProdutoB, 8, 1, 1);
+      LItens2[1].Quantidade := 2;
+      LItens2[1].Desconto := 0;
+      LItens2[1].Acrescimo := 0;
+      LEntrega := EncodeDate(2027, 1, 20);
+      AssertTrue(LPedido.AtualizarPedido(LId, LCliente2, LItens2, 4, 1, 1,
+        'Depois', LEntrega, 6), 'atualizar pedido pendente retorna true');
+
+      AssertTrue(PedidoExiste(LId), 'pedido continua existindo');
+      AssertEquals(LNumero, TextoPedido('NUMERO', LId), 'numero preservado');
+      AssertEquals('P', TextoPedido('STATUS', LId), 'status preservado');
+      AssertTrue(InteiroPedido('CLIENTE_ID', LId) = LCliente2,
+        'cliente alterado');
+      AssertTrue(QuaseIgual(FloatPedido('SUBTOTAL', LId), 47),
+        'subtotal atualizado para 47');
+      AssertTrue(QuaseIgual(FloatPedido('DESCONTO', LId), 4),
+        'desconto atualizado para 4');
+      AssertTrue(QuaseIgual(FloatPedido('ACRESCIMO', LId), 6),
+        'acrescimo atualizado para 6');
+      AssertTrue(QuaseIgual(FloatPedido('TOTAL', LId), 49),
+        'total atualizado para 49');
+      AssertEquals('Depois', TextoPedido('OBSERVACOES', LId),
+        'observacoes alteradas');
+      AssertTrue(Abs(DataPedido('DATA_EMISSAO', LId) - LEmissaoAntes) < 0.001,
+        'data de emissao preservada');
+      AssertTrue(Abs(DataPedido('DATA_ENTREGA', LId) - LEntrega) < 0.001,
+        'data de entrega alterada');
+      AssertTrue(ContarItensPedido(LId) = 2, 'itens substituidos (2)');
+      AssertTrue(ContarGradeDoPedido(LId) = 2, 'grades substituidas (2)');
+      AssertTrue(PrimeiroItem(LId) <> LItemAntes, 'itens recriados');
+
+      LDados := LPedido.CarregarPedido(LId);
+      AssertTrue(LDados.ClienteId = LCliente2, 'carregado com cliente 2');
+      AssertTrue(Length(LDados.Itens) = 2, 'carregados 2 itens');
+      if Length(LDados.Itens) = 2 then
+      begin
+        AssertTrue(QuaseIgual(LDados.Itens[0].Total, 31),
+          'item 0 atualizado tem total 31');
+        AssertEquals('6102', LDados.Itens[0].Cfop, 'CFOP do item 0 alterado');
+        AssertTrue(QuaseIgual(LDados.Itens[1].Quantidade, 2),
+          'item 1 com grade tem quantidade 2');
+        AssertTrue(QuaseIgual(LDados.Itens[1].Total, 16),
+          'item 1 atualizado tem total 16');
+        AssertTrue(Length(LDados.Itens[1].Tamanhos) = 2,
+          'item 1 mantem grade com 2 tamanhos');
+      end;
+
+      AssertTrue(ContarLogOperacao(LId, 'U') = 1, 'auditoria U do pedido');
+      AssertTrue(Pos('TOTAL=45',
+        DadosLogOperacao(LId, 'U', 'DADOS_ANTERIORES')) > 0,
+        'log U anterior com total 45');
+      AssertTrue(Pos('SUBTOTAL=44',
+        DadosLogOperacao(LId, 'U', 'DADOS_ANTERIORES')) > 0,
+        'log U anterior com subtotal 44');
+      AssertTrue(Pos('CLIENTE_ID=' + IntToStr(LCliente),
+        DadosLogOperacao(LId, 'U', 'DADOS_ANTERIORES')) > 0,
+        'log U anterior com cliente antigo');
+      AssertTrue(Pos('TOTAL=49',
+        DadosLogOperacao(LId, 'U', 'DADOS_NOVOS')) > 0,
+        'log U novo com total 49');
+      AssertTrue(Pos('ACRESCIMO=6',
+        DadosLogOperacao(LId, 'U', 'DADOS_NOVOS')) > 0,
+        'log U novo com acrescimo 6');
+      AssertTrue(Pos('CLIENTE_ID=' + IntToStr(LCliente2),
+        DadosLogOperacao(LId, 'U', 'DADOS_NOVOS')) > 0,
+        'log U novo com cliente novo');
+
+      { pedido aprovado ('A') também pode ser atualizado e mantém o status }
+      LPedA := InserirPedidoStatus(LSessao.EmpresaId, LCliente,
+        NovoNumeroF5('F5'), 'A');
+      AssertTrue(LPedido.AtualizarPedido(LPedA, LCliente, LItens2, 0, 0, 0,
+        'Aprovado', 0, 0), 'atualizar pedido aprovado retorna true');
+      AssertEquals('A', TextoPedido('STATUS', LPedA),
+        'status aprovado preservado');
+      AssertTrue(ContarItensPedido(LPedA) = 2,
+        'itens do pedido aprovado gravados');
+
+      { status fora de P/A não podem ser atualizados }
+      for I := Low(STATUS_BLOQUEADOS) to High(STATUS_BLOQUEADOS) do
+      begin
+        LStatus := STATUS_BLOQUEADOS[I];
+        LIdBloq := InserirPedidoStatus(LSessao.EmpresaId, LCliente,
+          NovoNumeroF5('F5'), LStatus);
+        AssertTrue(AtualizarFalhou(LIdBloq, LCliente, LItens2, 0, 'x'),
+          'status ' + LStatus + ' deve bloquear atualizacao');
+        AssertEquals(LStatus, TextoPedido('STATUS', LIdBloq),
+          'status ' + LStatus + ' preservado');
+        AssertTrue(ContarItensPedido(LIdBloq) = 0,
+          'status ' + LStatus + ' nao gravou itens');
+        AssertTrue(ContarLogOperacao(LIdBloq, 'U') = 0,
+          'status ' + LStatus + ' nao auditou U');
+      end;
+
+      SetLength(LItensUm, 1);
+      LItensUm[0] := ItemSimples(LProdutoA, 1, 10, 0, '5102');
+
+      { mapa de produção ativo bloqueia; concluído libera }
+      LPedMapa := LPedido.SalvarPedido(LCliente, NovoNumeroF5('F5'),
+        LItensUm, 0, 0, 0, 'Mapa', 'P');
+      LMapaId := InserirMapaStatus(LPedMapa, 'ABERTO');
+      AssertTrue(AtualizarFalhou(LPedMapa, LCliente2, LItens2, 0, 'Novo'),
+        'mapa ativo deve bloquear atualizacao');
+      LDados := LPedido.CarregarPedido(LPedMapa);
+      AssertTrue(LDados.ClienteId = LCliente,
+        'cliente preservado apos bloqueio por mapa');
+      AssertTrue(Length(LDados.Itens) = 1,
+        'itens preservados apos bloqueio por mapa');
+      AssertEquals('Mapa', Trim(LDados.Observacoes),
+        'observacoes preservadas apos bloqueio por mapa');
+      AssertTrue(ContarLogOperacao(LPedMapa, 'U') = 0,
+        'bloqueio por mapa nao audita U');
+      AlterarMapaStatusDireto(LMapaId, 'CONCLUIDO');
+      AssertTrue(LPedido.AtualizarPedido(LPedMapa, LCliente2, LItens2, 0, 0,
+        0, 'Mapa ok', 0, 0), 'mapa concluido nao bloqueia atualizacao');
+      AssertTrue(InteiroPedido('CLIENTE_ID', LPedMapa) = LCliente2,
+        'pedido atualizado apos concluir mapa');
+
+      { nota de saída ativa bloqueia; cancelada libera }
+      LPedNota := LPedido.SalvarPedido(LCliente, NovoNumeroF5('F5'),
+        LItensUm, 0, 0, 0, 'Nota', 'P');
+      LNotaId := InserirNotaStatus(LPedNota, LCliente, 'A');
+      AssertTrue(AtualizarFalhou(LPedNota, LCliente2, LItens2, 0, 'Novo'),
+        'nota ativa deve bloquear atualizacao');
+      AssertTrue(ContarItensPedido(LPedNota) = 1,
+        'itens preservados apos bloqueio por nota');
+      AssertTrue(ContarLogOperacao(LPedNota, 'U') = 0,
+        'bloqueio por nota nao audita U');
+      AlterarNotaStatusDireto(LNotaId, 'C');
+      AssertTrue(LPedido.AtualizarPedido(LPedNota, LCliente2, LItens2, 0, 0,
+        0, 'Nota ok', 0, 0), 'nota cancelada nao bloqueia atualizacao');
+      AssertEquals('Nota ok', TextoPedido('OBSERVACOES', LPedNota),
+        'pedido atualizado apos cancelar nota');
+
+      { validações de entrada, isolamento e auditoria }
+      LIdBloq := InserirPedidoDireto(LSessao.EmpresaId, LCliente,
+        NovoNumeroF5('F5'));
+      LItensVazio := nil;
+      SetLength(LItensBad, 1);
+      LItensBad[0] := ItemSimples(LProdutoOutraEmpresa, 1, 10, 0, '5102');
+      AssertTrue(AtualizarFalhou(LIdBloq, LClienteInativo, LItens2, 0, 'x'),
+        'cliente inativo recusado na atualizacao');
+      AssertTrue(AtualizarFalhou(LIdBloq, LClienteFornecedor, LItens2, 0, 'x'),
+        'fornecedor recusado na atualizacao');
+      AssertTrue(AtualizarFalhou(LIdBloq, LClienteOutraEmpresa, LItens2, 0, 'x'),
+        'cliente de outra empresa recusado na atualizacao');
+      AssertTrue(AtualizarFalhou(LIdBloq, LCliente, LItensVazio, 0, 'x'),
+        'pedido sem itens recusado na atualizacao');
+      AssertTrue(AtualizarFalhou(LIdBloq, LCliente, LItensBad, 0, 'x'),
+        'produto de outra empresa recusado na atualizacao');
+      AssertTrue(AtualizarFalhou(LIdBloq, LCliente, LItens2, -1, 'x'),
+        'desconto negativo recusado na atualizacao');
+      AssertTrue(AtualizarFalhou(LIdBloq, LCliente, LItens2, 0, 'x', -1),
+        'acrescimo negativo recusado na atualizacao');
+      AssertTrue(AtualizarFalhou(LIdBloq, LCliente, LItens2, 0,
+        StringOfChar('x', 256)), 'observacoes longas recusadas na atualizacao');
+      AssertTrue(AtualizarFalhou(0, LCliente, LItens2, 0, 'x'),
+        'pedido 0 recusado na atualizacao');
+      AssertTrue(AtualizarFalhou(999999999, LCliente, LItens2, 0, 'x'),
+        'pedido inexistente recusado na atualizacao');
+      LIdOutra := InserirPedidoStatus(999999, LClienteOutraEmpresa,
+        NovoNumeroF5('F5'), 'P');
+      AssertTrue(AtualizarFalhou(LIdOutra, LCliente, LItens2, 0, 'x'),
+        'pedido de outra empresa recusado na atualizacao');
+      AssertTrue(ContarItensPedido(LIdBloq) = 0,
+        'nenhuma atualizacao invalida gravou itens');
+      AssertTrue(ContarLogOperacao(LIdBloq, 'U') = 0,
+        'nenhuma atualizacao invalida auditou U');
+
+      ASuite.AddResult('TestPedidoAtualizar', True, '');
+    except
+      on E: Exception do
+        ASuite.AddResult('TestPedidoAtualizar', False, E.Message);
+    end;
+  end;
+
+  procedure TestAlterarStatus;
+  const
+    CAMINHO: array[0..4] of string = ('A', 'E', 'D', 'F', 'C');
+  var
+    LId, LId2, LIdOutra, LPedMapa, LPedNota, LMapaId, LNotaId: Int64;
+    I: Integer;
+    LAnterior, LNovo: string;
+  begin
+    try
+      { caminho completo P -> A -> E -> D -> F -> C }
+      LAnterior := PEDIDO_STATUS_PENDENTE;
+      LId := InserirPedidoStatus(LSessao.EmpresaId, LCliente,
+        NovoNumeroF5('F5'), LAnterior);
+      for I := Low(CAMINHO) to High(CAMINHO) do
+      begin
+        LNovo := CAMINHO[I];
+        AssertTrue(LPedido.AlterarStatus(LId, LNovo),
+          'transicao ' + LAnterior + ' -> ' + LNovo + ' retorna true');
+        AssertEquals(LNovo, TextoPedido('STATUS', LId),
+          'status apos transicao para ' + LNovo);
+        AssertTrue(ContarLogOperacao(LId, 'STATUS') = I + 1,
+          'auditoria STATUS apos ' + LNovo);
+        AssertEquals('STATUS=' + LAnterior,
+          DadosLogOperacao(LId, 'STATUS', 'DADOS_ANTERIORES'),
+          'log anterior da transicao ' + LAnterior);
+        AssertEquals('STATUS=' + LNovo,
+          DadosLogOperacao(LId, 'STATUS', 'DADOS_NOVOS'),
+          'log novo da transicao ' + LNovo);
+        LAnterior := LNovo;
+      end;
+
+      { repetir o mesmo status é no-op (true, sem auditoria) }
+      AssertTrue(LPedido.AlterarStatus(LId, 'C'),
+        'mesmo status cancelado retorna true');
+      AssertTrue(ContarLogOperacao(LId, 'STATUS') = 5,
+        'mesmo status cancelado nao audita');
+      LId2 := InserirPedidoStatus(LSessao.EmpresaId, LCliente,
+        NovoNumeroF5('F5'), 'P');
+      AssertTrue(LPedido.AlterarStatus(LId2, 'P'),
+        'mesmo status pendente retorna true');
+      AssertEquals('P', TextoPedido('STATUS', LId2),
+        'status pendente mantido no no-op');
+      AssertTrue(ContarLogOperacao(LId2, 'STATUS') = 0,
+        'no-op pendente nao audita');
+
+      { status inválido, transição inválida e isolamento de empresa }
+      AssertTrue(AlterarStatusFalhou(LId2, 'X'), 'codigo X recusado');
+      AssertTrue(AlterarStatusFalhou(LId2, ''), 'codigo vazio recusado');
+      AssertTrue(AlterarStatusFalhou(LId2, 'O'), 'codigo O recusado');
+      AssertTrue(AlterarStatusFalhou(LId2, 'D'),
+        'transicao P -> D deve ser recusada');
+      AssertEquals('P', TextoPedido('STATUS', LId2),
+        'status permanece P apos recusas');
+      AssertTrue(ContarLogOperacao(LId2, 'STATUS') = 0,
+        'recusas de status nao auditam');
+      AssertTrue(AlterarStatusFalhou(0, 'A'), 'pedido 0 recusado');
+      AssertTrue(AlterarStatusFalhou(999999999, 'A'),
+        'pedido inexistente recusado');
+      LIdOutra := InserirPedidoStatus(999999, LClienteOutraEmpresa,
+        NovoNumeroF5('F5'), 'P');
+      AssertTrue(AlterarStatusFalhou(LIdOutra, 'A'),
+        'pedido de outra empresa recusado');
+      AssertEquals('P', TextoPedido('STATUS', LIdOutra),
+        'pedido de outra empresa permanece P');
+
+      { cancelar bloqueia com mapa ativo e libera após cancelar o mapa }
+      LPedMapa := InserirPedidoStatus(LSessao.EmpresaId, LCliente,
+        NovoNumeroF5('F5'), 'P');
+      LMapaId := InserirMapaStatus(LPedMapa, 'EM_PRODUCAO');
+      AssertTrue(AlterarStatusFalhou(LPedMapa, 'C'),
+        'cancelar com mapa ativo deve falhar');
+      AssertEquals('P', TextoPedido('STATUS', LPedMapa),
+        'status P mantido com mapa ativo');
+      AssertTrue(ContarLogOperacao(LPedMapa, 'STATUS') = 0,
+        'cancelamento bloqueado por mapa nao audita');
+      AlterarMapaStatusDireto(LMapaId, 'CANCELADO');
+      AssertTrue(LPedido.AlterarStatus(LPedMapa, 'C'),
+        'cancelar apos cancelar o mapa');
+      AssertEquals('C', TextoPedido('STATUS', LPedMapa),
+        'pedido cancelado com mapa cancelado');
+      AssertTrue(ContarLogOperacao(LPedMapa, 'STATUS') = 1,
+        'cancelamento efetivo auditado');
+
+      { cancelar bloqueia com nota ativa e libera após cancelar a nota }
+      LPedNota := InserirPedidoStatus(LSessao.EmpresaId, LCliente,
+        NovoNumeroF5('F5'), 'P');
+      LNotaId := InserirNotaStatus(LPedNota, LCliente, 'A');
+      AssertTrue(AlterarStatusFalhou(LPedNota, 'C'),
+        'cancelar com nota ativa deve falhar');
+      AssertEquals('P', TextoPedido('STATUS', LPedNota),
+        'status P mantido com nota ativa');
+      AssertTrue(ContarLogOperacao(LPedNota, 'STATUS') = 0,
+        'cancelamento bloqueado por nota nao audita');
+      AlterarNotaStatusDireto(LNotaId, 'C');
+      AssertTrue(LPedido.AlterarStatus(LPedNota, 'C'),
+        'cancelar apos cancelar a nota');
+      AssertEquals('C', TextoPedido('STATUS', LPedNota),
+        'pedido cancelado com nota cancelada');
+      AssertTrue(ContarLogOperacao(LPedNota, 'STATUS') = 1,
+        'cancelamento com nota cancelada auditado');
+
+      ASuite.AddResult('TestPedidoAlterarStatus', True, '');
+    except
+      on E: Exception do
+        ASuite.AddResult('TestPedidoAlterarStatus', False, E.Message);
+    end;
+  end;
+
+  procedure TestExcluirPedido;
+  const
+    STATUS_BLOQUEADOS: array[0..3] of string = ('E', 'D', 'F', 'O');
+  var
+    LItens: TItensPedidoEntrada;
+    LId, LId2, LPedMapa, LPedNota, LPedCaixa, LPedFin, LPedPag,
+      LLinkId, LIdOutra: Int64;
+    LNumero: string;
+    I: Integer;
+  begin
+    try
+      { exclusão efetiva de pendente com itens e grade }
+      LNumero := NovoNumeroF5('F5');
+      SetLength(LItens, 2);
+      LItens[0] := ItemSimples(LProdutoA, 1, 10, 0, '5102');
+      LItens[1] := ItemComGrade(LProdutoB, 4, 2, 1);
+      LItens[1].Quantidade := 3;
+      LId := LPedido.SalvarPedido(LCliente, LNumero, LItens, 0, 0, 0,
+        'Excluir', 'P');
+      AssertTrue(ContarItensPedido(LId) = 2,
+        'pedido tem 2 itens antes da exclusao');
+      AssertTrue(ContarGradeDoPedido(LId) = 2,
+        'pedido tem 2 grades antes da exclusao');
+      AssertTrue(LPedido.ExcluirPedido(LId),
+        'excluir pedido pendente retorna true');
+      AssertFalse(PedidoExiste(LId), 'cabecalho do pedido removido');
+      AssertTrue(ContarItensPedido(LId) = 0, 'itens do pedido removidos');
+      AssertTrue(ContarGradeDoPedido(LId) = 0, 'grades do pedido removidas');
+      AssertTrue(ContarLogOperacao(LId, 'D') = 1, 'auditoria D da exclusao');
+      AssertTrue(Pos('NUMERO=' + LNumero,
+        DadosLogOperacao(LId, 'D', 'DADOS_ANTERIORES')) > 0,
+        'log D com numero');
+      AssertTrue(Pos('CLIENTE_ID=' + IntToStr(LCliente),
+        DadosLogOperacao(LId, 'D', 'DADOS_ANTERIORES')) > 0,
+        'log D com cliente');
+      AssertTrue(Pos('STATUS=P',
+        DadosLogOperacao(LId, 'D', 'DADOS_ANTERIORES')) > 0,
+        'log D com status');
+      AssertTrue(Pos('TOTAL=22',
+        DadosLogOperacao(LId, 'D', 'DADOS_ANTERIORES')) > 0,
+        'log D com total');
+
+      { aprovado e cancelado também podem ser excluídos }
+      LId2 := InserirPedidoStatus(LSessao.EmpresaId, LCliente,
+        NovoNumeroF5('F5'), 'A');
+      AssertTrue(LPedido.ExcluirPedido(LId2), 'excluir pedido aprovado');
+      AssertFalse(PedidoExiste(LId2), 'pedido aprovado removido');
+      LId2 := InserirPedidoStatus(LSessao.EmpresaId, LCliente,
+        NovoNumeroF5('F5'), 'P');
+      AssertTrue(LPedido.AlterarStatus(LId2, 'C'),
+        'cancelar pedido antes de excluir');
+      AssertTrue(LPedido.ExcluirPedido(LId2), 'excluir pedido cancelado');
+      AssertFalse(PedidoExiste(LId2), 'pedido cancelado removido');
+
+      { status E, D, F e O não podem ser excluídos }
+      for I := Low(STATUS_BLOQUEADOS) to High(STATUS_BLOQUEADOS) do
+      begin
+        LId2 := InserirPedidoStatus(LSessao.EmpresaId, LCliente,
+          NovoNumeroF5('F5'), STATUS_BLOQUEADOS[I]);
+        AssertTrue(ExcluirFalhou(LId2),
+          'status ' + STATUS_BLOQUEADOS[I] + ' deve bloquear exclusao');
+        AssertTrue(PedidoExiste(LId2),
+          'pedido ' + STATUS_BLOQUEADOS[I] + ' permanece');
+      end;
+
+      { cada vínculo bloqueia a exclusão até ser removido }
+      LPedMapa := InserirPedidoStatus(LSessao.EmpresaId, LCliente,
+        NovoNumeroF5('F5'), 'P');
+      LLinkId := InserirMapaStatus(LPedMapa, 'ABERTO');
+      AssertTrue(ExcluirFalhou(LPedMapa), 'mapa deve bloquear exclusao');
+      AssertTrue(PedidoExiste(LPedMapa), 'pedido com mapa permanece');
+      DeletarPorId('MAPA_PRODUCAO', LLinkId);
+      AssertTrue(LPedido.ExcluirPedido(LPedMapa),
+        'excluir apos remover mapa');
+
+      LPedNota := InserirPedidoStatus(LSessao.EmpresaId, LCliente,
+        NovoNumeroF5('F5'), 'P');
+      LLinkId := InserirNotaStatus(LPedNota, LCliente, 'A');
+      AssertTrue(ExcluirFalhou(LPedNota), 'nota deve bloquear exclusao');
+      AssertTrue(PedidoExiste(LPedNota), 'pedido com nota permanece');
+      DeletarPorId('NOTA_SAIDA', LLinkId);
+      AssertTrue(LPedido.ExcluirPedido(LPedNota),
+        'excluir apos remover nota');
+
+      LPedCaixa := InserirPedidoStatus(LSessao.EmpresaId, LCliente,
+        NovoNumeroF5('F5'), 'P');
+      LLinkId := InserirMovimentoCaixaF5(LPedCaixa);
+      AssertTrue(ExcluirFalhou(LPedCaixa),
+        'movimento de caixa deve bloquear exclusao');
+      AssertTrue(PedidoExiste(LPedCaixa), 'pedido com caixa permanece');
+      DeletarPorId('MOVIMENTO_CAIXA', LLinkId);
+      AssertTrue(LPedido.ExcluirPedido(LPedCaixa),
+        'excluir apos remover movimento de caixa');
+
+      LPedFin := InserirPedidoStatus(LSessao.EmpresaId, LCliente,
+        NovoNumeroF5('F5'), 'P');
+      LLinkId := InserirFinanceiroF5(LPedFin);
+      AssertTrue(ExcluirFalhou(LPedFin), 'financeiro deve bloquear exclusao');
+      AssertTrue(PedidoExiste(LPedFin), 'pedido com financeiro permanece');
+      DeletarPorId('FINANCEIRO', LLinkId);
+      AssertTrue(LPedido.ExcluirPedido(LPedFin),
+        'excluir apos remover financeiro');
+
+      LPedPag := InserirPedidoStatus(LSessao.EmpresaId, LCliente,
+        NovoNumeroF5('F5'), 'P');
+      LLinkId := InserirPagamentoF5(LPedPag);
+      AssertTrue(ExcluirFalhou(LPedPag), 'pagamento deve bloquear exclusao');
+      AssertTrue(PedidoExiste(LPedPag), 'pedido com pagamento permanece');
+      DeletarPorId('PAGAMENTO', LLinkId);
+      AssertTrue(LPedido.ExcluirPedido(LPedPag),
+        'excluir apos remover pagamento');
+
+      { pedido inválido, inexistente ou de outra empresa }
+      AssertTrue(ExcluirFalhou(0), 'pedido 0 recusado na exclusao');
+      AssertTrue(ExcluirFalhou(999999999),
+        'pedido inexistente recusado na exclusao');
+      LIdOutra := InserirPedidoStatus(999999, LClienteOutraEmpresa,
+        NovoNumeroF5('F5'), 'P');
+      AssertTrue(ExcluirFalhou(LIdOutra),
+        'pedido de outra empresa recusado na exclusao');
+      AssertTrue(PedidoExiste(LIdOutra),
+        'pedido de outra empresa permanece apos recusa');
+
+      ASuite.AddResult('TestPedidoExcluir', True, '');
+    except
+      on E: Exception do
+        ASuite.AddResult('TestPedidoExcluir', False, E.Message);
+    end;
+  end;
+
+  // ------------------------------------------------------------------
   // Limpeza
   // ------------------------------------------------------------------
 
@@ -1028,6 +1917,77 @@ var
 
   procedure LimparSobraPorSufixo;
   begin
+    { vínculos criados pelos testes de F5 (mapa/nota/caixa/financeiro/
+      pagamento) precisam sair antes do pedido; mapas e notas podem ter
+      itens/grade que também precisam ser removidos antes }
+    try
+      ExecSufixo(
+        'DELETE FROM MAPA_PRODUCAO_ITEM_GRADE WHERE MAPA_PRODUCAO_ITEM_ID IN (' +
+        '  SELECT I.ID FROM MAPA_PRODUCAO_ITEM I ' +
+        '  JOIN MAPA_PRODUCAO M ON M.ID = I.MAPA_PRODUCAO_ID ' +
+        '  JOIN PEDIDO_VENDA P ON P.ID = M.PEDIDO_VENDA_ID ' +
+        '  JOIN PESSOA C ON C.ID = P.CLIENTE_ID ' +
+        '  WHERE C.NOME CONTAINING :P1)');
+    except
+    end;
+    try
+      ExecSufixo(
+        'DELETE FROM MAPA_PRODUCAO_ITEM WHERE MAPA_PRODUCAO_ID IN (' +
+        '  SELECT M.ID FROM MAPA_PRODUCAO M ' +
+        '  JOIN PEDIDO_VENDA P ON P.ID = M.PEDIDO_VENDA_ID ' +
+        '  JOIN PESSOA C ON C.ID = P.CLIENTE_ID ' +
+        '  WHERE C.NOME CONTAINING :P1)');
+    except
+    end;
+    try
+      ExecSufixo(
+        'DELETE FROM MAPA_PRODUCAO WHERE PEDIDO_VENDA_ID IN (' +
+        '  SELECT P.ID FROM PEDIDO_VENDA P ' +
+        '  JOIN PESSOA C ON C.ID = P.CLIENTE_ID ' +
+        '  WHERE C.NOME CONTAINING :P1)');
+    except
+    end;
+    try
+      ExecSufixo(
+        'DELETE FROM NOTA_SAIDA_ITEM WHERE NOTA_SAIDA_ID IN (' +
+        '  SELECT N.ID FROM NOTA_SAIDA N ' +
+        '  JOIN PEDIDO_VENDA P ON P.ID = N.PEDIDO_VENDA_ID ' +
+        '  JOIN PESSOA C ON C.ID = P.CLIENTE_ID ' +
+        '  WHERE C.NOME CONTAINING :P1)');
+    except
+    end;
+    try
+      ExecSufixo(
+        'DELETE FROM NOTA_SAIDA WHERE PEDIDO_VENDA_ID IN (' +
+        '  SELECT P.ID FROM PEDIDO_VENDA P ' +
+        '  JOIN PESSOA C ON C.ID = P.CLIENTE_ID ' +
+        '  WHERE C.NOME CONTAINING :P1)');
+    except
+    end;
+    try
+      ExecSufixo(
+        'DELETE FROM PAGAMENTO WHERE PEDIDO_VENDA_ID IN (' +
+        '  SELECT P.ID FROM PEDIDO_VENDA P ' +
+        '  JOIN PESSOA C ON C.ID = P.CLIENTE_ID ' +
+        '  WHERE C.NOME CONTAINING :P1)');
+    except
+    end;
+    try
+      ExecSufixo(
+        'DELETE FROM FINANCEIRO WHERE PEDIDO_VENDA_ID IN (' +
+        '  SELECT P.ID FROM PEDIDO_VENDA P ' +
+        '  JOIN PESSOA C ON C.ID = P.CLIENTE_ID ' +
+        '  WHERE C.NOME CONTAINING :P1)');
+    except
+    end;
+    try
+      ExecSufixo(
+        'DELETE FROM MOVIMENTO_CAIXA WHERE PEDIDO_VENDA_ID IN (' +
+        '  SELECT P.ID FROM PEDIDO_VENDA P ' +
+        '  JOIN PESSOA C ON C.ID = P.CLIENTE_ID ' +
+        '  WHERE C.NOME CONTAINING :P1)');
+    except
+    end;
     try
       ExecSufixo(
         'DELETE FROM ITEM_PEDIDO_GRADE WHERE ITEM_PEDIDO_ID IN (' +
@@ -1094,6 +2054,8 @@ begin
 
     LCliente := CriarPessoa(NovoNome('CLIENTE PEDIDO'), 'C', 'A',
       LSessao.EmpresaId);
+    LCliente2 := CriarPessoa(NovoNome('CLIENTE PEDIDO 2'), 'C', 'A',
+      LSessao.EmpresaId);
     LClienteInativo := CriarPessoa(NovoNome('CLIENTE INATIVO'), 'C', 'I',
       LSessao.EmpresaId);
     LClienteFornecedor := CriarPessoa(NovoNome('FORNECEDOR PEDIDO'), 'F',
@@ -1134,6 +2096,10 @@ begin
     TestRecusarNumeroLongo;
     TestRecusarStatusInvalido;
     TestQuantidadeItensInexistente;
+    TestCarregarPedido;
+    TestAtualizarPedido;
+    TestAlterarStatus;
+    TestExcluirPedido;
   finally
     LimparSobraPorSufixo;
     LPedido.Free;

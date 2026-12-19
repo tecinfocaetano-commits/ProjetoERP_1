@@ -1,4 +1,4 @@
-# CHECKPOINT - último ponto de parada (17/12/2026)
+# CHECKPOINT - último ponto de parada (18/12/2026)
 
 > Documento de retomada. **Leia só este arquivo para continuar.**
 > O log vivo (decisões + backlog + executado) fica em
@@ -15,7 +15,7 @@
    este texto pode estar um passo atrás.
 3. Ler "Estado atual" abaixo e abrir os arquivos citados.
 4. `Scripts\build_desktop.bat` (deve linkar) e `Scripts\run_tests.bat`
-   (deve dar **446/446**). Ruído conhecido: `InitializeFppkg failed`.
+   (deve dar **450/450**). Ruído conhecido: `InitializeFppkg failed`.
    Para o Android: `Scripts\run_tests_android.bat` (**12/12** no `:app`,
    `:bipe`/`:pdv` sem testes JVM; cobre `:app`, `:bipe` e `:pdv`),
    `Scripts\build_pdv.bat` (APK do PDV) e `Scripts\build_bipe.bat` (APK do Bipe).
@@ -35,9 +35,9 @@ Firebird: **31 chars** por identificador e `DEFAULT` **antes** de `NOT NULL`;
 
 ---
 
-## PONTO DE PARADA — save para retomada (17/12/2026, fim do bloco F15)
+## PONTO DE PARADA — save para retomada (18/12/2026, fim do bloco F5 desktop)
 
-- **ESTADO ATUAL (17/12/2026): HEAD = commit deste bloco** (ver `git log -1`),
+- **ESTADO ATUAL (18/12/2026): HEAD = commit deste bloco** (ver `git log -1`),
   sincronizado com `origin/master`. Arvore limpa: so `tmp_shots/` untracked
   (nunca commitar).
 - Antes de qualquer edicao, **ler o canal** `Documentacao\COMUNICACAO_AGENTES.md`
@@ -48,7 +48,7 @@ Firebird: **31 chars** por identificador e `DEFAULT` **antes** de `NOT NULL`;
 - Ollama local em `127.0.0.1:11434` (opcional para testes de LLM gratuito;
   modelos `llama3.2:3b` e `nomic-embed-text:latest`).
 - Baseline ao voltar: `Scripts\build_desktop.bat` **0/0**,
-  `Scripts\run_tests.bat` **446/446**, `Scripts\run_tests_android.bat`
+  `Scripts\run_tests.bat` **450/450**, `Scripts\run_tests_android.bat`
   **BUILD SUCCESSFUL** (`:app` 12/12), `Scripts\build_bipe.bat`
   **BUILD SUCCESSFUL**, `Scripts\testes\api_todos.ps1` **7/7 OK** (inclui
   `api_assistente.ps1`), `Scripts\testes\api_cors.ps1` **OK**.
@@ -139,8 +139,19 @@ Firebird: **31 chars** por identificador e `DEFAULT` **antes** de `NOT NULL`;
   7 testes novos em `uBackupTest` (suite **446/446**; smoke 35/35 e E2E de
   UI temporario OK com backup/restauracao reais, banco limpo e
   `MAPA_IDS_MENU.md` regenerado; API 9000 nao reiniciada).
-- Proximo: itens restantes do roadmap (F10 API/exclusao logica - definir
-  abordagem, T5 cobertura de testes),
+- **F5 desktop CONCLUIDO (marco 3.110):** ciclo de vida do pedido de venda no
+  desktop: `TPedidoVendaService.CarregarPedido` (cabecalho/itens/grade por
+  empresa), `AtualizarPedido` (so P/A, bloqueia mapa/nota ativos, substitui
+  itens/grade preservando numero/emissao/status, auditoria `U`),
+  `AlterarStatus` (maquina de estados de `uPedidoStatus`, bloqueia cancelar
+  com mapa/nota ativos, auditoria `STATUS`) e `ExcluirPedido` (so P/A/C, sem
+  vinculos mapa/nota/caixa/financeiro/pagamento, remove itens/grade, auditoria
+  `D`); `uFrmPedidoVenda` em modo edicao e `uFrmListaPedidos` com botoes
+  Editar/Alterar Status/Cancelar/Excluir, permissoes e dialogo modal
+  `TfrmStatusPedido`; 4 testes novos em `uPedidoVendaTest` (suite **450/450**;
+  build 0/0, smoke 35/35 e E2E de UI temporario OK com banco limpo).
+- Proximo: itens restantes do roadmap (F6 desktop, F9 desktop, F10 API/exclusao
+  logica - definir abordagem, T5 cobertura de testes),
   operacao/HTTPS real (proxy reverso
   na frente da API); provedor LLM externo pago segue opcional quando o usuario
   fornecer chave (nunca commitar).
@@ -1708,3 +1719,43 @@ em cópia. Build 0 erros · suíte **62/62**. Conteúdo:
 - **Escopo:** apenas desktop (`uProdutoService.pas`, `uFrmProdutos.pas/.lfm`,
   `uCadastrosFase1Test.pas`) + docs; sem mudanca em API/Android/banco/schema;
   API 9000 nao foi reiniciada (binario segue com o F14).
+
+---
+
+## Atualizacao 18/12/2026 (F5 desktop: ciclo de vida do pedido de venda)
+
+- **F5 desktop (marco 3.110):** `TPedidoVendaService` ganhou
+  `CarregarPedido` (cabecalho com LEFT JOIN em `PESSOA`, itens com LEFT JOIN
+  em `PRODUTO` e grade efetiva via `TGradeService.GradeDoItemPedido`, filtrado
+  por `EMPRESA_ID`), `AtualizarPedido` (somente 'P'/'A', bloqueia mapa/nota
+  ativos, revalida cliente/itens/produtos/descontos/observacoes, preserva
+  `NUMERO`/`DATA_EMISSAO`/`STATUS`, remove e regrava itens/grade na mesma
+  transacao, auditoria `PEDIDO_VENDA/U` com resumo antes/depois),
+  `AlterarStatus` (valida codigo/transicao via `uPedidoStatus`, mesmo status
+  e no-op, cancelar bloqueia mapa/nota ativos, UPDATE guardado pelo status
+  atual, auditoria `STATUS`) e `ExcluirPedido` (somente 'P'/'A'/'C', bloqueia
+  vinculos em `MAPA_PRODUCAO`/`NOTA_SAIDA`/`MOVIMENTO_CAIXA`/`FINANCEIRO`/
+  `PAGAMENTO`, remove grades/itens/cabecalho, auditoria `D`).
+- **Telas:** `uFrmPedidoVenda.pas/.lfm` ganhou modo edicao (`PedidoId` ativa
+  `FormShow`: titulo "Pedido de Venda - Edicao", carrega cabecalho/itens/grade,
+  combo de status de `TPedidoStatus` desabilitado, cliente inativo com sufixo
+  "(inativo)"; salvar usa `AtualizarPedido` preservando a data de entrega, sem
+  alterar o fluxo de novo pedido). `uFrmListaPedidos.pas/.lfm` foi alargada
+  para 1120x520 e ganhou os botoes Editar, Alterar Status, Cancelar e Excluir
+  (permissoes via `AplicarPermissaoAcao`/`PodeExecutarAcao`), SQL com
+  `STATUS_COD` e dialogo modal `TfrmStatusPedido` (criado por codigo) listando
+  somente as transicoes permitidas; a lista recarrega apos cada acao.
+- **Testes/validacao:** 4 testes novos em `uPedidoVendaTest`
+  (`TestCarregarPedido`, `TestAtualizarPedido`, `TestAlterarStatus`,
+  `TestExcluirPedido`) e `LimparSobraPorSufixo` ampliada para remover
+  mapas/notas/itens/grade/vinculos; `build_desktop.bat` **0/0**;
+  `run_tests.bat` **450/450**; smoke `telas_todas_ui.ps1` **35/35 OK**; E2E
+  temporario fora do repo OK (abriu a Lista de Pedidos, clicou Editar, conferiu
+  numero/totais, adicionou item 001 2x75=150, alterou desconto para 5 e salvou
+  com total 175, alterou status P->A pelo dialogo "Aprovado", cancelou e
+  excluiu; auditoria U/STATUS x2/D conferida, 0 sobras no banco e
+  `TESTE_TELAS_DESKTOP.md` restaurado).
+- **Escopo:** apenas desktop (`uPedidoVendaService.pas`, `uFrmPedidoVenda.pas/
+  .lfm`, `uFrmListaPedidos.pas/.lfm`, `uPedidoVendaTest.pas`) + docs; sem
+  mudanca em API/Android/banco/schema; API 9000 nao foi reiniciada (PID 12976
+  segue com o F14).

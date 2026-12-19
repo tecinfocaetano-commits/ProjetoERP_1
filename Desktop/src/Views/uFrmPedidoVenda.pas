@@ -13,7 +13,7 @@ uses
   Classes, SysUtils, Forms, Controls, Graphics, Dialogs, StdCtrls,
   ExtCtrls, Buttons, DBGrids, DB, SQLDB, Grids, DateUtils,
   uConexao, uSessao, uGrade, uGradeService, uFrmGradeQuantidades,
-  uPedidoVendaService,
+  uPedidoVendaService, uPedidoStatus,
   uPermissao, uPermissaoUI, uAssistenteWidget;
 
 type
@@ -69,6 +69,7 @@ type
     lblObs: TLabel;
     mmoObs: TMemo;
     procedure FormCreate(Sender: TObject);
+    procedure FormShow(Sender: TObject);
     procedure FormDestroy(Sender: TObject);
     procedure btnBuscarProdClick(Sender: TObject);
     procedure btnAddItemClick(Sender: TObject);
@@ -86,6 +87,8 @@ type
     FGrades: array of TGradeTamanhos;
     FProdutoId: Int64;
     FPedidoId: Int64;
+    FEditando: Boolean;
+    FDataEntrega: TDateTime;
     procedure CarregarClientes;
     procedure CarregarFormasPagamento;
     procedure CarregarCondicoesPagamento;
@@ -93,6 +96,8 @@ type
     procedure RecalcularTotais;
     procedure LimparFormulario;
     function ProximoNumero: Integer;
+    function IndiceComboPorId(ACombo: TComboBox; AId: Int64): Integer;
+    procedure CarregarPedidoNaTela;
     procedure AjustarGrades;
     procedure RemoverGradeDaLinha(ARow: Integer);
     procedure AplicarGradeNaLinha(ARow: Integer;
@@ -114,6 +119,8 @@ implementation
 {$R *.lfm}
 
 procedure TfrmPedidoVenda.FormCreate(Sender: TObject);
+var
+  LStatus: TPedidoStatus;
 begin
   if FindComponent('btnAssistenteIAFloat') = nil then
     AnexarAssistenteIA(Self, 'PEDIDO_VENDA');
@@ -123,6 +130,8 @@ begin
     FConexao.Conectar;
   FProdutoId := 0;
   FPedidoId := 0;
+  FEditando := False;
+  FDataEntrega := 0;
 
   { Permissoes do grupo (T1): VENDAS/PEDIDO_VENDA }
   AplicarPermissaoAcao(Self, PERM_INSERIR, ['btnSalvar', 'btnAddItem']);
@@ -142,7 +151,118 @@ begin
 
   edtData.Text := FormatDateTime('dd/mm/yyyy', Now);
   edtNumero.Text := IntToStr(ProximoNumero);
+
+  { status exibido apenas para consulta: a alteração é feita pela Lista
+    de Pedidos (TPedidoVendaService.AlterarStatus / uPedidoStatus) }
+  cmbStatus.Items.Clear;
+  for LStatus := Low(TPedidoStatus) to High(TPedidoStatus) do
+    cmbStatus.Items.Add(DescricaoDoStatusEnum(LStatus));
   cmbStatus.ItemIndex := 0;
+  cmbStatus.Enabled := False;
+end;
+
+procedure TfrmPedidoVenda.FormShow(Sender: TObject);
+begin
+  if (FPedidoId > 0) and (not FEditando) then
+    CarregarPedidoNaTela;
+end;
+
+function TfrmPedidoVenda.IndiceComboPorId(ACombo: TComboBox;
+  AId: Int64): Integer;
+var
+  I: Integer;
+begin
+  Result := -1;
+  if AId <= 0 then
+    Exit;
+  for I := 0 to ACombo.Items.Count - 1 do
+    if Int64(PtrInt(ACombo.Items.Objects[I])) = AId then
+    begin
+      Result := I;
+      Break;
+    end;
+end;
+
+procedure TfrmPedidoVenda.CarregarPedidoNaTela;
+var
+  LPedido: TPedidoVendaService;
+  LDados: TPedidoVendaCarregado;
+  I, LRow, LIdx: Integer;
+  LTamanhos: TGradeTamanhos;
+begin
+  LPedido := TPedidoVendaService.Create;
+  try
+    try
+      LDados := LPedido.CarregarPedido(FPedidoId);
+    except
+      on E: Exception do
+      begin
+        MessageDlg('Erro ao carregar pedido: ' + E.Message, mtError, [mbOK], 0);
+        Close;
+        Exit;
+      end;
+    end;
+  finally
+    LPedido.Free;
+  end;
+
+  FEditando := True;
+  FDataEntrega := LDados.DataEntrega;
+  lblTitulo.Caption := 'Pedido de Venda - Edição';
+  lblTitulo.Width := 400;
+  edtNumero.Text := LDados.Numero;
+  if LDados.DataEmissao > 0 then
+    edtData.Text := FormatDateTime('dd/mm/yyyy', LDados.DataEmissao);
+  cmbStatus.ItemIndex := Ord(StatusDoCodigo(LDados.Status));
+
+  LIdx := IndiceComboPorId(cmbCliente, LDados.ClienteId);
+  { cliente pode ter sido inativado depois do pedido: mantém visível para
+    o usuário ver o vínculo original (o Service volta a validar ao salvar) }
+  if (LIdx < 0) and (LDados.ClienteId > 0) then
+  begin
+    cmbCliente.Items.AddObject(LDados.ClienteNome + ' (inativo)',
+      TObject(PtrInt(LDados.ClienteId)));
+    LIdx := cmbCliente.Items.Count - 1;
+  end;
+  cmbCliente.ItemIndex := LIdx;
+  cmbFormaPag.ItemIndex := IndiceComboPorId(cmbFormaPag,
+    LDados.FormaPagamentoId);
+  cmbCondPag.ItemIndex := IndiceComboPorId(cmbCondPag,
+    LDados.CondicaoPagamentoId);
+  edtDesconto.Text := FormatFloat('#,##0.00', LDados.Desconto);
+  edtAcrescimo.Text := FormatFloat('#,##0.00', LDados.Acrescimo);
+  mmoObs.Text := LDados.Observacoes;
+
+  sgItens.RowCount := 1;
+  SetLength(FGrades, 1);
+  FGrades[0] := nil;
+  for I := 0 to High(LDados.Itens) do
+  begin
+    LRow := sgItens.RowCount;
+    sgItens.RowCount := LRow + 1;
+    sgItens.Cells[0, LRow] := IntToStr(LDados.Itens[I].ProdutoId);
+    sgItens.Cells[1, LRow] := LDados.Itens[I].Descricao;
+    sgItens.Cells[2, LRow] := FormatFloat('#,##0.0000',
+      LDados.Itens[I].Quantidade);
+    sgItens.Cells[3, LRow] := FormatFloat('#,##0.0000',
+      LDados.Itens[I].ValorUnitario);
+    sgItens.Cells[4, LRow] := FormatFloat('#,##0.00',
+      LDados.Itens[I].Desconto);
+    sgItens.Cells[5, LRow] := FormatFloat('#,##0.00',
+      LDados.Itens[I].Acrescimo);
+    sgItens.Cells[6, LRow] := FormatFloat('#,##0.00', LDados.Itens[I].Total);
+    sgItens.Cells[7, LRow] := LDados.Itens[I].Cfop;
+    sgItens.Cells[8, LRow] := '';
+    AjustarGrades;
+    LTamanhos := LDados.Itens[I].Tamanhos;
+    if Length(LTamanhos) > 0 then
+      AplicarGradeNaLinha(LRow, LTamanhos);
+  end;
+  RecalcularTotais;
+
+  { em edição a gravação exige permissão de editar, não de inserir }
+  AplicarPermissaoAcao(Self, PERM_EDITAR,
+    ['btnSalvar', 'btnAddItem', 'btnRemoverItem', 'btnGradeItem']);
 end;
 
 procedure TfrmPedidoVenda.ConfigurarGridItens;
@@ -578,6 +698,7 @@ var
   LItens: TItensPedidoEntrada;
   LPedido: TPedidoVendaService;
   LNumero: string;
+  LDesconto, LAcrescimo: Double;
   I: Integer;
 begin
   if cmbCliente.ItemIndex < 0 then
@@ -618,15 +739,28 @@ begin
   end;
 
   LNumero := Trim(edtNumero.Text);
+  LDesconto := StrToFloatDef(edtDesconto.Text, 0);
+  LAcrescimo := StrToFloatDef(edtAcrescimo.Text, 0);
   LPedido := TPedidoVendaService.Create;
   try
     try
-      FPedidoId := LPedido.SalvarPedido(LClienteId, LNumero, LItens,
-        StrToFloatDef(edtDesconto.Text, 0), LFormaPagId, LCondPagId,
-        mmoObs.Text, 'P', 0, StrToFloatDef(edtAcrescimo.Text, 0));
-      MessageDlg('Pedido salvo com sucesso! Nº ' + LNumero,
-        mtInformation, [mbOK], 0);
-      LimparFormulario;
+      if FEditando and (FPedidoId > 0) then
+      begin
+        LPedido.AtualizarPedido(FPedidoId, LClienteId, LItens, LDesconto,
+          LFormaPagId, LCondPagId, mmoObs.Text, FDataEntrega, LAcrescimo);
+        MessageDlg('Pedido atualizado com sucesso! Nº ' + LNumero,
+          mtInformation, [mbOK], 0);
+        ModalResult := mrOk;
+      end
+      else
+      begin
+        FPedidoId := LPedido.SalvarPedido(LClienteId, LNumero, LItens,
+          LDesconto, LFormaPagId, LCondPagId, mmoObs.Text, 'P', 0,
+          LAcrescimo);
+        MessageDlg('Pedido salvo com sucesso! Nº ' + LNumero,
+          mtInformation, [mbOK], 0);
+        LimparFormulario;
+      end;
     except
       on E: Exception do
         MessageDlg('Erro ao salvar pedido: ' + E.Message, mtError, [mbOK], 0);
@@ -638,18 +772,27 @@ end;
 
 procedure TfrmPedidoVenda.LimparFormulario;
 begin
+  FEditando := False;
+  FDataEntrega := 0;
+  lblTitulo.Caption := 'Pedido de Venda';
+  lblTitulo.Width := 200;
   edtNumero.Text := IntToStr(ProximoNumero);
   edtData.Text := FormatDateTime('dd/mm/yyyy', Now);
   cmbCliente.ItemIndex := -1;
   cmbFormaPag.ItemIndex := -1;
   cmbCondPag.ItemIndex := -1;
   cmbStatus.ItemIndex := 0;
+  edtProduto.Clear;
+  lblProdutoDesc.Caption := '';
+  edtQtd.Text := '1';
+  edtVlrUnit.Text := '0,00';
+  edtDescItem.Text := '0,00';
+  edtAcrescItem.Text := '0,00';
   sgItens.RowCount := 1;
   edtSubtotal.Text := '0,00';
   edtDesconto.Text := '0,00';
   edtAcrescimo.Text := '0,00';
   edtTotal.Text := '0,00';
-  edtAcrescItem.Text := '0,00';
   mmoObs.Clear;
   FProdutoId := 0;
   FPedidoId := 0;
