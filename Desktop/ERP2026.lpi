@@ -120,6 +120,14 @@
         <IsPartOfProject Value="True"/>
       </Unit>
       <Unit>
+        <Filename Value="src/Models/uCondicaoPagamento.pas"/>
+        <IsPartOfProject Value="True"/>
+      </Unit>
+      <Unit>
+        <Filename Value="src/Models/uFormaPagamento.pas"/>
+        <IsPartOfProject Value="True"/>
+      </Unit>
+      <Unit>
         <Filename Value="src/Repositories/uRepositoryBase.pas"/>
         <IsPartOfProject Value="True"/>
       </Unit>
@@ -173,6 +181,26 @@
       </Unit>
       <Unit>
         <Filename Value="src/Services/uGradeService.pas"/>
+        <IsPartOfProject Value="True"/>
+      </Unit>
+      <Unit>
+        <Filename Value="src/Services/uEmpresaService.pas"/>
+        <IsPartOfProject Value="True"/>
+      </Unit>
+      <Unit>
+        <Filename Value="src/Services/uGrupoService.pas"/>
+        <IsPartOfProject Value="True"/>
+      </Unit>
+      <Unit>
+        <Filename Value="src/Services/uUnidadeService.pas"/>
+        <IsPartOfProject Value="True"/>
+      </Unit>
+      <Unit>
+        <Filename Value="src/Services/uCondicaoPagamentoService.pas"/>
+        <IsPartOfProject Value="True"/>
+      </Unit>
+      <Unit>
+        <Filename Value="src/Services/uFormaPagamentoService.pas"/>
         <IsPartOfProject Value="True"/>
       </Unit>
       <Unit>
@@ -291,6 +319,41 @@
         <Filename Value="src/Views/uFrmCidade.pas"/>
         <IsPartOfProject Value="True"/>
         <ComponentName Value="frmCidade"/>
+        <HasResources Value="True"/>
+        <ResourceBaseClass Value="Form"/>
+      </Unit>
+      <Unit>
+        <Filename Value="src/Views/uFrmEmpresa.pas"/>
+        <IsPartOfProject Value="True"/>
+        <ComponentName Value="frmEmpresa"/>
+        <HasResources Value="True"/>
+        <ResourceBaseClass Value="Form"/>
+      </Unit>
+      <Unit>
+        <Filename Value="src/Views/uFrmGrupo.pas"/>
+        <IsPartOfProject Value="True"/>
+        <ComponentName Value="frmGrupo"/>
+        <HasResources Value="True"/>
+        <ResourceBaseClass Value="Form"/>
+      </Unit>
+      <Unit>
+        <Filename Value="src/Views/uFrmUnidade.pas"/>
+        <IsPartOfProject Value="True"/>
+        <ComponentName Value="frmUnidade"/>
+        <HasResources Value="True"/>
+        <ResourceBaseClass Value="Form"/>
+      </Unit>
+      <Unit>
+        <Filename Value="src/Views/uFrmCondicaoPagamento.pas"/>
+        <IsPartOfProject Value="True"/>
+        <ComponentName Value="frmCondicaoPagamento"/>
+        <HasResources Value="True"/>
+        <ResourceBaseClass Value="Form"/>
+      </Unit>
+      <Unit>
+        <Filename Value="src/Views/uFrmFormaPagamento.pas"/>
+        <IsPartOfProject Value="True"/>
+        <ComponentName Value="frmFormaPagamento"/>
         <HasResources Value="True"/>
         <ResourceBaseClass Value="Form"/>
       </Unit>
@@ -468,6 +531,10 @@
       </Unit>
       <Unit>
         <Filename Value="src/Tests/uFrmUsuariosTest.pas"/>
+        <IsPartOfProject Value="True"/>
+      </Unit>
+      <Unit>
+        <Filename Value="src/Tests/uCadastrosF4Test.pas"/>
         <IsPartOfProject Value="True"/>
       </Unit>
       <Unit>

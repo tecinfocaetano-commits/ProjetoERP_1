@@ -70,7 +70,7 @@ const
 { Catálogo canônico: uma linha por tela do menu principal. A ordem
   segue o menu (Suprimentos, Produção, Financeiro, Fiscal, Cadastros,
   Estoque, PDV, Relatórios, IA, Sistema). }
-  CATALOGO_TELAS: array[0..34] of TTelaPermissao = (
+  CATALOGO_TELAS: array[0..39] of TTelaPermissao = (
     (FormClass: 'TfrmMaterial';        Modulo: MODULO_SUPRIMENTOS; Tela: 'MATERIAIS';         Descricao: 'Suprimentos > Materiais'),
     (FormClass: 'TfrmCompras';         Modulo: MODULO_SUPRIMENTOS; Tela: 'COMPRAS';          Descricao: 'Suprimentos > Compras'),
     (FormClass: 'TfrmConsumoMaterial';  Modulo: MODULO_SUPRIMENTOS; Tela: TELA_CONSUMO;      Descricao: 'Suprimentos > Consumo de Materiais'),
@@ -105,7 +105,12 @@ const
     (FormClass: 'TfrmCopiloto';         Modulo: MODULO_IA;          Tela: 'COPILOTO';         Descricao: 'IA Copiloto > Abrir Copiloto'),
     (FormClass: 'TfrmConfiguracoes';    Modulo: MODULO_SISTEMA;     Tela: TELA_CONFIGURACOES; Descricao: 'Sistema > Configurações'),
     (FormClass: 'TfrmPermissoes';       Modulo: MODULO_SISTEMA;     Tela: TELA_PERMISSOES;   Descricao: 'Sistema > Permissões'),
-    (FormClass: 'TfrmBackup';           Modulo: MODULO_SISTEMA;     Tela: TELA_BACKUP;       Descricao: 'Sistema > Backup')
+    (FormClass: 'TfrmBackup';           Modulo: MODULO_SISTEMA;     Tela: TELA_BACKUP;       Descricao: 'Sistema > Backup'),
+    (FormClass: 'TfrmEmpresa';          Modulo: MODULO_CADASTROS;   Tela: 'EMPRESAS';          Descricao: 'Cadastros > Empresas'),
+    (FormClass: 'TfrmGrupo';            Modulo: MODULO_CADASTROS;   Tela: 'GRUPOS';            Descricao: 'Cadastros > Grupos'),
+    (FormClass: 'TfrmUnidade';          Modulo: MODULO_CADASTROS;   Tela: 'UNIDADES';          Descricao: 'Cadastros > Unidades'),
+    (FormClass: 'TfrmCondicaoPagamento'; Modulo: MODULO_CADASTROS;  Tela: 'CONDICOES_PAGAMENTO'; Descricao: 'Cadastros > Condições de Pagamento'),
+    (FormClass: 'TfrmFormaPagamento';   Modulo: MODULO_CADASTROS;   Tela: 'FORMAS_PAGAMENTO';  Descricao: 'Cadastros > Formas de Pagamento')
   );
 
 { Verdadeiro quando o usuário logado pode executar a ação. }

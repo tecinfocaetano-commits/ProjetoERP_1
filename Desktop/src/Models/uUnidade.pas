@@ -20,12 +20,16 @@ type
     FNome: string;
     FAbreviatura: string;
     FAtivo: string;
+    FSigla: string;
+    FDescricao: string;
   public
     constructor Create; override;
 
     property Nome: string read FNome write FNome;
     property Abreviatura: string read FAbreviatura write FAbreviatura;
     property Ativo: string read FAtivo write FAtivo;
+    property Sigla: string read FSigla write FSigla;
+    property Descricao: string read FDescricao write FDescricao;
   end;
 
 implementation
@@ -38,6 +42,8 @@ begin
   FNome := '';
   FAbreviatura := '';
   FAtivo := 'A';
+  FSigla := '';
+  FDescricao := '';
 end;
 
 end.

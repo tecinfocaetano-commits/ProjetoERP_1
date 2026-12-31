@@ -67,6 +67,10 @@
         <IsPartOfProject Value="True"/>
       </Unit>
       <Unit>
+        <Filename Value="src\Tests\uCadastrosF4Test.pas"/>
+        <IsPartOfProject Value="True"/>
+      </Unit>
+      <Unit>
         <Filename Value="src\Tests\uBackupTest.pas"/>
         <IsPartOfProject Value="True"/>
       </Unit>

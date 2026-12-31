@@ -1,0 +1,89 @@
+inherited frmUnidade: TfrmUnidade
+  Height = 560
+  Width = 850
+  Caption = 'Unidades'
+  OnCreate = FormCreate
+  OnDestroy = FormDestroy
+  inherited PageControl1: TPageControl
+    inherited tsCadastro: TTabSheet
+      object lblNome: TLabel
+        Left = 16
+        Height = 16
+        Top = 8
+        Width = 55
+        Caption = 'Nome: *'
+        Font.Style = [fsBold]
+        ParentFont = False
+      end
+      object edtNome: TEdit
+        Left = 16
+        Height = 25
+        Top = 26
+        Width = 420
+        MaxLength = 100
+        TabOrder = 0
+      end
+      object lblStatus: TLabel
+        Left = 456
+        Height = 16
+        Top = 8
+        Width = 50
+        Caption = 'Situação:'
+      end
+      object cmbStatus: TComboBox
+        Left = 456
+        Height = 25
+        Top = 26
+        Width = 120
+        Style = csDropDownList
+        TabOrder = 1
+      end
+      object lblSigla: TLabel
+        Left = 16
+        Height = 16
+        Top = 68
+        Width = 45
+        Caption = 'Sigla:'
+      end
+      object edtSigla: TEdit
+        Left = 16
+        Height = 25
+        Top = 86
+        Width = 100
+        MaxLength = 6
+        TabOrder = 2
+      end
+      object lblAbreviatura: TLabel
+        Left = 132
+        Height = 16
+        Top = 68
+        Width = 75
+        Caption = 'Abreviatura:'
+      end
+      object edtAbreviatura: TEdit
+        Left = 132
+        Height = 25
+        Top = 86
+        Width = 140
+        MaxLength = 10
+        TabOrder = 3
+      end
+      object lblDescricao: TLabel
+        Left = 16
+        Height = 16
+        Top = 128
+        Width = 70
+        Caption = 'Descrição:'
+      end
+      object memDescricao: TMemo
+        Left = 16
+        Height = 130
+        Top = 146
+        Width = 560
+        MaxLength = 255
+        ScrollBars = ssVertical
+        TabOrder = 4
+      end
+    end
+  end
+end

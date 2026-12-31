@@ -181,6 +181,26 @@ object frmPrincipal: TfrmPrincipal
         Caption = 'Cidades'
         OnClick = mnuCadCidadesClick
       end
+      object mnuCadEmpresas: TMenuItem
+        Caption = 'Empresas'
+        OnClick = mnuCadEmpresasClick
+      end
+      object mnuCadGrupos: TMenuItem
+        Caption = 'Grupos'
+        OnClick = mnuCadGruposClick
+      end
+      object mnuCadUnidades: TMenuItem
+        Caption = 'Unidades'
+        OnClick = mnuCadUnidadesClick
+      end
+      object mnuCadCondicoesPagamento: TMenuItem
+        Caption = 'Condições de Pagamento'
+        OnClick = mnuCadCondicoesPagamentoClick
+      end
+      object mnuCadFormasPagamento: TMenuItem
+        Caption = 'Formas de Pagamento'
+        OnClick = mnuCadFormasPagamentoClick
+      end
       object mnuSep1: TMenuItem
         Caption = '-'
       end

@@ -1,0 +1,285 @@
+inherited frmEmpresa: TfrmEmpresa
+  Height = 660
+  Width = 920
+  Caption = 'Empresas'
+  OnCreate = FormCreate
+  OnDestroy = FormDestroy
+  inherited PageControl1: TPageControl
+    inherited tsCadastro: TTabSheet
+      object lblRazaoSocial: TLabel
+        Left = 16
+        Height = 16
+        Top = 8
+        Width = 90
+        Caption = 'Razão Social: *'
+        Font.Style = [fsBold]
+        ParentFont = False
+      end
+      object edtRazaoSocial: TEdit
+        Left = 16
+        Height = 25
+        Top = 26
+        Width = 540
+        MaxLength = 100
+        TabOrder = 0
+      end
+      object lblStatus: TLabel
+        Left = 570
+        Height = 16
+        Top = 8
+        Width = 50
+        Caption = 'Situação:'
+      end
+      object cmbStatus: TComboBox
+        Left = 570
+        Height = 25
+        Top = 26
+        Width = 120
+        Style = csDropDownList
+        TabOrder = 1
+      end
+      object lblNomeFantasia: TLabel
+        Left = 16
+        Height = 16
+        Top = 60
+        Width = 105
+        Caption = 'Nome Fantasia: *'
+        Font.Style = [fsBold]
+        ParentFont = False
+      end
+      object edtNomeFantasia: TEdit
+        Left = 16
+        Height = 25
+        Top = 78
+        Width = 540
+        MaxLength = 100
+        TabOrder = 2
+      end
+      object lblCnpj: TLabel
+        Left = 570
+        Height = 16
+        Top = 60
+        Width = 40
+        Caption = 'CNPJ:'
+      end
+      object edtCnpj: TEdit
+        Left = 570
+        Height = 25
+        Top = 78
+        Width = 200
+        MaxLength = 18
+        TabOrder = 3
+      end
+      object lblIe: TLabel
+        Left = 16
+        Height = 16
+        Top = 112
+        Width = 25
+        Caption = 'IE:'
+      end
+      object edtIe: TEdit
+        Left = 16
+        Height = 25
+        Top = 130
+        Width = 180
+        MaxLength = 20
+        TabOrder = 4
+      end
+      object lblIm: TLabel
+        Left = 204
+        Height = 16
+        Top = 112
+        Width = 30
+        Caption = 'IM:'
+      end
+      object edtIm: TEdit
+        Left = 204
+        Height = 25
+        Top = 130
+        Width = 180
+        MaxLength = 20
+        TabOrder = 5
+      end
+      object lblTelefone: TLabel
+        Left = 392
+        Height = 16
+        Top = 112
+        Width = 55
+        Caption = 'Telefone:'
+      end
+      object edtTelefone: TEdit
+        Left = 392
+        Height = 25
+        Top = 130
+        Width = 180
+        MaxLength = 20
+        TabOrder = 6
+      end
+      object lblEmail: TLabel
+        Left = 580
+        Height = 16
+        Top = 112
+        Width = 45
+        Caption = 'E-mail:'
+      end
+      object edtEmail: TEdit
+        Left = 580
+        Height = 25
+        Top = 130
+        Width = 296
+        MaxLength = 150
+        TabOrder = 7
+      end
+      object lblEndereco: TLabel
+        Left = 16
+        Height = 16
+        Top = 164
+        Width = 60
+        Caption = 'Endereço:'
+      end
+      object edtEndereco: TEdit
+        Left = 16
+        Height = 25
+        Top = 182
+        Width = 420
+        MaxLength = 200
+        TabOrder = 8
+      end
+      object lblNumero: TLabel
+        Left = 444
+        Height = 16
+        Top = 164
+        Width = 50
+        Caption = 'Número:'
+      end
+      object edtNumero: TEdit
+        Left = 444
+        Height = 25
+        Top = 182
+        Width = 90
+        MaxLength = 20
+        TabOrder = 9
+      end
+      object lblComplemento: TLabel
+        Left = 542
+        Height = 16
+        Top = 164
+        Width = 80
+        Caption = 'Complemento:'
+      end
+      object edtComplemento: TEdit
+        Left = 542
+        Height = 25
+        Top = 182
+        Width = 334
+        MaxLength = 100
+        TabOrder = 10
+      end
+      object lblBairro: TLabel
+        Left = 16
+        Height = 16
+        Top = 216
+        Width = 45
+        Caption = 'Bairro:'
+      end
+      object edtBairro: TEdit
+        Left = 16
+        Height = 25
+        Top = 234
+        Width = 280
+        MaxLength = 100
+        TabOrder = 11
+      end
+      object lblCidade: TLabel
+        Left = 304
+        Height = 16
+        Top = 216
+        Width = 50
+        Caption = 'Cidade:'
+      end
+      object edtCidade: TEdit
+        Left = 304
+        Height = 25
+        Top = 234
+        Width = 280
+        MaxLength = 100
+        TabOrder = 12
+      end
+      object lblUf: TLabel
+        Left = 592
+        Height = 16
+        Top = 216
+        Width = 20
+        Caption = 'UF:'
+      end
+      object edtUf: TEdit
+        Left = 592
+        Height = 25
+        Top = 234
+        Width = 60
+        MaxLength = 2
+        TabOrder = 13
+      end
+      object lblCep: TLabel
+        Left = 660
+        Height = 16
+        Top = 216
+        Width = 35
+        Caption = 'CEP:'
+      end
+      object edtCep: TEdit
+        Left = 660
+        Height = 25
+        Top = 234
+        Width = 120
+        MaxLength = 10
+        TabOrder = 14
+      end
+      object lblRegime: TLabel
+        Left = 16
+        Height = 16
+        Top = 268
+        Width = 120
+        Caption = 'Regime Tributário:'
+      end
+      object cmbRegime: TComboBox
+        Left = 16
+        Height = 25
+        Top = 286
+        Width = 260
+        Style = csDropDownList
+        TabOrder = 15
+      end
+      object lblCrt: TLabel
+        Left = 284
+        Height = 16
+        Top = 268
+        Width = 35
+        Caption = 'CRT:'
+      end
+      object cmbCrt: TComboBox
+        Left = 284
+        Height = 25
+        Top = 286
+        Width = 260
+        Style = csDropDownList
+        TabOrder = 16
+      end
+      object lblLogo: TLabel
+        Left = 552
+        Height = 16
+        Top = 268
+        Width = 40
+        Caption = 'Logo:'
+      end
+      object edtLogo: TEdit
+        Left = 552
+        Height = 25
+        Top = 286
+        Width = 324
+        MaxLength = 255
+        TabOrder = 17
+      end
+    end
+  end
+end

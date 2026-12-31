@@ -31,6 +31,10 @@ type
     FTelefone: string;
     FEmail: string;
     FAtivo: string;
+    FIM: string;
+    FLogo: string;
+    FRegimeTributario: Integer;
+    FCRT: Integer;
   public
     constructor Create; override;
 
@@ -48,6 +52,10 @@ type
     property Telefone: string read FTelefone write FTelefone;
     property Email: string read FEmail write FEmail;
     property Ativo: string read FAtivo write FAtivo;
+    property IM: string read FIM write FIM;
+    property Logo: string read FLogo write FLogo;
+    property RegimeTributario: Integer read FRegimeTributario write FRegimeTributario;
+    property CRT: Integer read FCRT write FCRT;
   end;
 
 implementation
@@ -71,6 +79,10 @@ begin
   FTelefone := '';
   FEmail := '';
   FAtivo := 'A';
+  FIM := '';
+  FLogo := '';
+  FRegimeTributario := 1;
+  FCRT := 1;
 end;
 
 end.

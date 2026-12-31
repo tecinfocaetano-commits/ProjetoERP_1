@@ -1,4 +1,4 @@
-﻿# CHECKPOINT - último ponto de parada (19/12/2026)
+# CHECKPOINT - último ponto de parada (31/12/2026)
 
 > Documento de retomada. **Leia só este arquivo para continuar.**
 > O log vivo (decisões + backlog + executado) fica em
@@ -15,7 +15,7 @@
    este texto pode estar um passo atrás.
 3. Ler "Estado atual" abaixo e abrir os arquivos citados.
 4. `Scripts\build_desktop.bat` (deve linkar) e `Scripts\run_tests.bat`
-   (deve dar **456/456**). Ruído conhecido: `InitializeFppkg failed`.
+   (deve dar **479/479**). Ruído conhecido: `InitializeFppkg failed`.
    Para o Android: `Scripts\run_tests_android.bat` (**12/12** no `:app`,
    `:bipe`/`:pdv` sem testes JVM; cobre `:app`, `:bipe` e `:pdv`),
    `Scripts\build_pdv.bat` (APK do PDV) e `Scripts\build_bipe.bat` (APK do Bipe).
@@ -35,7 +35,7 @@ Firebird: **31 chars** por identificador e `DEFAULT` **antes** de `NOT NULL`;
 
 ---
 
-## PONTO DE PARADA — save para retomada (19/12/2026, fim do bloco F6 desktop)
+## PONTO DE PARADA — save para retomada (31/12/2026, fim do bloco F4 desktop)
 
 - **ESTADO ATUAL (19/12/2026): HEAD = commit deste bloco** (ver `git log -1`),
   sincronizado com `origin/master`. Arvore limpa: so `tmp_shots/` untracked
@@ -48,7 +48,7 @@ Firebird: **31 chars** por identificador e `DEFAULT` **antes** de `NOT NULL`;
 - Ollama local em `127.0.0.1:11434` (opcional para testes de LLM gratuito;
   modelos `llama3.2:3b` e `nomic-embed-text:latest`).
 - Baseline ao voltar: `Scripts\build_desktop.bat` **0/0**,
-  `Scripts\run_tests.bat` **463/463**, `Scripts\run_tests_android.bat`
+  `Scripts\run_tests.bat` **479/479**, `Scripts\run_tests_android.bat`
   **BUILD SUCCESSFUL** (`:app` 12/12), `Scripts\build_bipe.bat`
   **BUILD SUCCESSFUL**, `Scripts\testes\api_todos.ps1` **7/7 OK** (inclui
   `api_assistente.ps1`), `Scripts\testes\api_cors.ps1` **OK**.
@@ -177,11 +177,21 @@ Firebird: **31 chars** por identificador e `DEFAULT` **antes** de `NOT NULL`;
   7 testes novos em uContasTest (suite **463/463**); build 0/0; smoke das
   telas 16/17 OK (14 controles). Sem mudanca em API/Android; API 9000 nao
   reiniciada.
-- Proximo: itens restantes do roadmap (F4 desktop CRUD empresa/grupo/unidade/condicao/forma de pagamento, F7 relatorios/exportacao CSV-Excel, F10 API/exclusao
-  logica - definir abordagem, T5 cobertura de testes),
-  operacao/HTTPS real (proxy reverso
-  na frente da API); provedor LLM externo pago segue opcional quando o usuario
-  fornecer chave (nunca commitar).
+- **F4 desktop CONCLUIDO (marco 3.113):** CRUDs de Empresa, Grupo, Unidade,
+  Condicao de Pagamento e Forma de Pagamento em Cadastros: 5 telas no padrao
+  TfrmCadastroBase (`uFrmEmpresa/Grupo/Unidade/CondicaoPagamento/FormaPagamento`)
+  ligadas ao menu (IDs 33-37) e ao catalogo de permissoes (40 telas, seeds
+  007/020 aplicados no DADOS.FDB), com 5 Services transacionais e auditoria em
+  `LOG_SISTEMA`, validacoes, unicidade e bloqueio de exclusao por vinculos
+  (sem FK no banco, checagens nos Services); filtros com CAST padronizado em
+  `VARCHAR(1000)` (corrige truncamento em filtro longo, com regressao em
+  Unidade/Forma); 16 testes novos em `uCadastrosF4Test` (suite **479/479**;
+  build 0/0, smoke 40/40 e E2E de UI temporario OK com banco limpo).
+- Proximo: itens restantes do roadmap (F7 desktop relatorios/exportacao
+  CSV-Excel, T5 cobertura de testes, F10 API/exclusao logica - definir
+  abordagem), operacao/HTTPS real (proxy reverso na frente da API); provedor
+  LLM externo pago segue opcional quando o usuario fornecer chave (nunca
+  commitar).
 - Bloqueios externos: credenciais sandbox MP + `PAG_WEBHOOK_SECRET` (nunca
   commitar), homologacao NFS-e real (CNPJ/IE/e-CNPJ/prefeitura/CSC), bats admin
   Firebird, teste do pacote `Deploy\ERP2026_Cliente.zip` em maquina limpa.

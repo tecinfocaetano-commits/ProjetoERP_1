@@ -51,19 +51,24 @@ PostMessage(hMain, 0x0111, 11, 0);   // ID 11 = Mapa de Producao
 | 30 | Cadastros | Países | ? | ? |
 | 31 | Cadastros | Estados | ? | ? |
 | 32 | Cadastros | Cidades | ? | ? |
+| 33 | Cadastros | Empresas | mnuCadEmpresas | TfrmEmpresa |
+| 34 | Cadastros | Grupos | mnuCadGrupos | TfrmGrupo |
+| 35 | Cadastros | Unidades | mnuCadUnidades | TfrmUnidade |
+| 36 | Cadastros | Condições de Pagamento | mnuCadCondicoesPagamento | TfrmCondicaoPagamento |
+| 37 | Cadastros | Formas de Pagamento | mnuCadFormasPagamento | TfrmFormaPagamento |
 | - | Cadastros | (separador) | - | - |
-| 34 | Cadastros | Usuários | mnuCadUsuarios | TfrmUsuarios |
-| 36 | Estoque | Movimentação | mnuEstMovimentacao | TfrmMovEstoque |
-| 37 | Estoque | Inventário | mnuEstInventario | TfrmInventario |
-| 38 | Estoque | Kardex | mnuEstKardex | TfrmKardex |
-| 40 | PDV | Abrir PDV | mnuPDVAbrirPDV | TfrmPDV |
-| 42 | Relatórios | Central de Relatórios... | mnuRelCentral | TfrmCentralRelatorios (caminhos/.lrf, modelo ativo, atalho p/ tela do Mapa) |
-| 44 | IA Copiloto | Abrir Copiloto ERP | mnuIACopiloto | TfrmCopiloto |
-| 46 | Sistema | Configurações | mnuSisConfiguracoes | TfrmConfiguracoes (editor da CONFIGURACAO da empresa) |
-| 47 | Sistema | Permissões | mnuSisPermissoes | TfrmPermissoes (editor da matriz PERMISSAO) |
-| 48 | Sistema | Backup | mnuSisBackup | TfrmBackup (backup/restauracao; permissao BACKUP) |
+| 39 | Cadastros | Usuários | mnuCadUsuarios | TfrmUsuarios |
+| 41 | Estoque | Movimentação | mnuEstMovimentacao | TfrmMovEstoque |
+| 42 | Estoque | Inventário | mnuEstInventario | TfrmInventario |
+| 43 | Estoque | Kardex | mnuEstKardex | TfrmKardex |
+| 45 | PDV | Abrir PDV | mnuPDVAbrirPDV | TfrmPDV |
+| 47 | Relatórios | Central de Relatórios... | mnuRelCentral | TfrmCentralRelatorios (caminhos/.lrf, modelo ativo, atalho p/ tela do Mapa) |
+| 49 | IA Copiloto | Abrir Copiloto ERP | mnuIACopiloto | TfrmCopiloto |
+| 51 | Sistema | Configurações | mnuSisConfiguracoes | TfrmConfiguracoes (editor da CONFIGURACAO da empresa) |
+| 52 | Sistema | Permissões | mnuSisPermissoes | TfrmPermissoes (editor da matriz PERMISSAO) |
+| 53 | Sistema | Backup | mnuSisBackup | TfrmBackup (backup/restauracao; permissao BACKUP) |
 | - | Sistema | (separador) | - | - |
-| 50 | Sistema | Sair | mnuSisSair | Close do formulario principal |
+| 55 | Sistema | Sair | mnuSisSair | Close do formulario principal |
 
 Notas:
 

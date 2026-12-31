@@ -1,0 +1,73 @@
+inherited frmCondicaoPagamento: TfrmCondicaoPagamento
+  Height = 540
+  Width = 850
+  Caption = 'Condições de Pagamento'
+  OnCreate = FormCreate
+  OnDestroy = FormDestroy
+  inherited PageControl1: TPageControl
+    inherited tsCadastro: TTabSheet
+      object lblDescricao: TLabel
+        Left = 16
+        Height = 16
+        Top = 8
+        Width = 80
+        Caption = 'Descrição: *'
+        Font.Style = [fsBold]
+        ParentFont = False
+      end
+      object edtDescricao: TEdit
+        Left = 16
+        Height = 25
+        Top = 26
+        Width = 420
+        MaxLength = 100
+        TabOrder = 0
+      end
+      object lblStatus: TLabel
+        Left = 456
+        Height = 16
+        Top = 8
+        Width = 50
+        Caption = 'Situação:'
+      end
+      object cmbStatus: TComboBox
+        Left = 456
+        Height = 25
+        Top = 26
+        Width = 120
+        Style = csDropDownList
+        TabOrder = 1
+      end
+      object lblParcelas: TLabel
+        Left = 16
+        Height = 16
+        Top = 68
+        Width = 55
+        Caption = 'Parcelas:'
+      end
+      object edtParcelas: TEdit
+        Left = 16
+        Height = 25
+        Top = 86
+        Width = 100
+        MaxLength = 4
+        TabOrder = 2
+      end
+      object lblDias: TLabel
+        Left = 132
+        Height = 16
+        Top = 68
+        Width = 130
+        Caption = 'Dias entre parcelas:'
+      end
+      object edtDias: TEdit
+        Left = 132
+        Height = 25
+        Top = 86
+        Width = 100
+        MaxLength = 4
+        TabOrder = 3
+      end
+    end
+  end
+end

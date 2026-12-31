@@ -20,6 +20,7 @@ uses
   uFrmUsuariosTest,
   uProducaoTest,
   uTelasAdmTest,
+  uCadastrosF4Test,
   uBackupTest,
   uGeograficoTest,
   uCadastrosFase1Test,
@@ -98,6 +99,10 @@ begin
 
     // Executar testes das telas de administração (30/10/2026)
     TTelasAdmTest.RunAllTests(LSuite);
+    WriteLn('');
+
+    // Executar testes dos cadastros da F4 (empresa/grupo/unidade/condicao/forma)
+    TCadastrosF4Test.RunAllTests(LSuite);
     WriteLn('');
 
     // Executar testes de backup/restauracao pela aplicacao (F15)

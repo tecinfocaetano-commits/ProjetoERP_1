@@ -28,6 +28,11 @@ type
     mnuCadPaises: TMenuItem;
     mnuCadEstados: TMenuItem;
     mnuCadCidades: TMenuItem;
+    mnuCadEmpresas: TMenuItem;
+    mnuCadGrupos: TMenuItem;
+    mnuCadUnidades: TMenuItem;
+    mnuCadCondicoesPagamento: TMenuItem;
+    mnuCadFormasPagamento: TMenuItem;
     mnuSep1: TMenuItem;
     mnuCadUsuarios: TMenuItem;
     mnuEstoque: TMenuItem;
@@ -84,6 +89,11 @@ type
     procedure mnuCadPaisesClick(Sender: TObject);
     procedure mnuCadEstadosClick(Sender: TObject);
     procedure mnuCadCidadesClick(Sender: TObject);
+    procedure mnuCadEmpresasClick(Sender: TObject);
+    procedure mnuCadGruposClick(Sender: TObject);
+    procedure mnuCadUnidadesClick(Sender: TObject);
+    procedure mnuCadCondicoesPagamentoClick(Sender: TObject);
+    procedure mnuCadFormasPagamentoClick(Sender: TObject);
     procedure mnuCadUsuariosClick(Sender: TObject);
     procedure mnuEstMovimentacaoClick(Sender: TObject);
     procedure mnuEstInventarioClick(Sender: TObject);
@@ -142,6 +152,8 @@ uses
   uFrmProdutoFiscal, uFrmMaterial,
   uFrmMovimentoFinanceiro, uFrmCompras,
   uFrmPais, uFrmEstado, uFrmCidade, uFrmGrade,
+  uFrmEmpresa, uFrmGrupo, uFrmUnidade, uFrmCondicaoPagamento,
+  uFrmFormaPagamento,
   uFrmCaixa, uFrmConfiguracoes, uFrmPermissoes, uFrmBackup,
   uFrmCentralRelatorios, uApiSaude, uBackupService;
 
@@ -274,8 +286,8 @@ end;
   precisa descobrir a recusa só depois de clicar. }
 procedure TfrmPrincipal.AplicarPermissoesNoMenu;
 var
-  LPar: array[0..34] of TMenuItem;
-  LClasses: array[0..34] of TFormClass;
+  LPar: array[0..39] of TMenuItem;
+  LClasses: array[0..39] of TFormClass;
   I: Integer;
   LModulo, LTela: string;
 
@@ -322,6 +334,11 @@ begin
   LPar[32] := mnuSisConfiguracoes;  LClasses[32] := TfrmConfiguracoes;
   LPar[33] := mnuSisPermissoes;     LClasses[33] := TfrmPermissoes;
   LPar[34] := mnuSisBackup;         LClasses[34] := TfrmBackup;
+  LPar[35] := mnuCadEmpresas;       LClasses[35] := TfrmEmpresa;
+  LPar[36] := mnuCadGrupos;         LClasses[36] := TfrmGrupo;
+  LPar[37] := mnuCadUnidades;       LClasses[37] := TfrmUnidade;
+  LPar[38] := mnuCadCondicoesPagamento; LClasses[38] := TfrmCondicaoPagamento;
+  LPar[39] := mnuCadFormasPagamento; LClasses[39] := TfrmFormaPagamento;
 
   for I := Low(LPar) to High(LPar) do
     Marcar(LPar[I], LClasses[I]);
@@ -416,6 +433,31 @@ end;
 procedure TfrmPrincipal.mnuCadCidadesClick(Sender: TObject);
 begin
   AbrirFormulario(TfrmCidade);
+end;
+
+procedure TfrmPrincipal.mnuCadEmpresasClick(Sender: TObject);
+begin
+  AbrirFormulario(TfrmEmpresa);
+end;
+
+procedure TfrmPrincipal.mnuCadGruposClick(Sender: TObject);
+begin
+  AbrirFormulario(TfrmGrupo);
+end;
+
+procedure TfrmPrincipal.mnuCadUnidadesClick(Sender: TObject);
+begin
+  AbrirFormulario(TfrmUnidade);
+end;
+
+procedure TfrmPrincipal.mnuCadCondicoesPagamentoClick(Sender: TObject);
+begin
+  AbrirFormulario(TfrmCondicaoPagamento);
+end;
+
+procedure TfrmPrincipal.mnuCadFormasPagamentoClick(Sender: TObject);
+begin
+  AbrirFormulario(TfrmFormaPagamento);
 end;
 
 procedure TfrmPrincipal.mnuCadUsuariosClick(Sender: TObject);
