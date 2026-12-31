@@ -1,16 +1,22 @@
 object frmCentralRelatorios: TfrmCentralRelatorios
-  Height = 480
-  Width = 900
+  Left = 0
+  Height = 720
+  Top = 0
+  Width = 1120
+  Caption = 'Central de Relatórios'
   OnCreate = FormCreate
   OnDestroy = FormDestroy
-  Caption = 'Central de Relatórios'
+  OnShow = FormShow
+  Position = poScreenCenter
+  LCLVersion = '3.0.0.0'
   object pnlTopo: TPanel
     Left = 0
     Height = 60
     Top = 0
-    Width = 884
+    Width = 1104
     Align = alTop
     BevelOuter = bvNone
+    TabOrder = 0
     object lblTitulo: TLabel
       Left = 16
       Height = 16
@@ -24,51 +30,217 @@ object frmCentralRelatorios: TfrmCentralRelatorios
       Left = 16
       Height = 16
       Top = 34
-      Width = 700
+      Width = 900
       Caption = 'Modelo ativo: talão = Modelo I   |   mapa = Modelo I'
     end
   end
-  object gridRelatorios: TStringGrid
+  object pnlFiltro: TPanel
     Left = 0
-    Height = 320
+    Height = 88
     Top = 60
-    Width = 884
-    Align = alClient
-    TabOrder = 0
-  end
-  object pnlBotoes: TPanel
-    Left = 0
-    Height = 50
-    Top = 380
-    Width = 884
-    Align = alBottom
+    Width = 1104
+    Align = alTop
     BevelOuter = bvNone
-    object btnAbrirMapa: TBitBtn
-      Left = 16
-      Height = 30
+    TabOrder = 1
+    object lblRelatorio: TLabel
+      Left = 12
+      Height = 16
+      Top = 14
+      Width = 60
+      Caption = 'Relatório:'
+    end
+    object cmbRelatorio: TComboBox
+      Left = 80
+      Height = 25
       Top = 10
-      Width = 220
-      Caption = '&Abrir Mapa de Produção...'
-      OnClick = btnAbrirMapaClick
+      Width = 260
+      ItemHeight = 15
+      OnChange = cmbRelatorioChange
+      Style = csDropDownList
       TabOrder = 0
     end
-    object btnAtualizar: TBitBtn
-      Left = 250
-      Height = 30
-      Top = 10
-      Width = 110
-      Caption = 'At&ualizar'
-      OnClick = btnAtualizarClick
-      TabOrder = 1
+    object lblDataInicio: TLabel
+      Left = 354
+      Height = 16
+      Top = 14
+      Width = 68
+      Caption = 'Data início:'
     end
-    object btnFechar: TBitBtn
-      Left = 780
-      Height = 30
+    object edtDataInicio: TEdit
+      Left = 432
+      Height = 25
       Top = 10
       Width = 90
-      Caption = '&Fechar'
-      OnClick = btnFecharClick
+      MaxLength = 10
+      TabOrder = 1
+    end
+    object lblDataFim: TLabel
+      Left = 534
+      Height = 16
+      Top = 14
+      Width = 56
+      Caption = 'Data fim:'
+    end
+    object edtDataFim: TEdit
+      Left = 596
+      Height = 25
+      Top = 10
+      Width = 90
+      MaxLength = 10
       TabOrder = 2
     end
+    object lblStatusFiltro: TLabel
+      Left = 698
+      Height = 16
+      Top = 14
+      Width = 44
+      Caption = 'Status:'
+    end
+    object cmbStatusFiltro: TComboBox
+      Left = 748
+      Height = 25
+      Top = 10
+      Width = 180
+      ItemHeight = 15
+      Style = csDropDownList
+      TabOrder = 3
+    end
+    object btnGerar: TBitBtn
+      Left = 950
+      Height = 30
+      Top = 8
+      Width = 136
+      Caption = '&Gerar'
+      OnClick = btnGerarClick
+      TabOrder = 5
+    end
+    object lblPesquisa: TLabel
+      Left = 12
+      Height = 16
+      Top = 54
+      Width = 60
+      Caption = 'Pesquisar:'
+    end
+    object edtPesquisa: TEdit
+      Left = 80
+      Height = 25
+      Top = 50
+      Width = 520
+      OnKeyPress = edtPesquisaKeyPress
+      TabOrder = 4
+    end
+    object lblRegistros: TLabel
+      Left = 620
+      Height = 16
+      Top = 55
+      Width = 440
+      Caption = 'Registros: 0'
+    end
+  end
+  object dbGridResultados: TDBGrid
+    Left = 0
+    Height = 346
+    Top = 148
+    Width = 1104
+    Align = alClient
+    DataSource = DataSource1
+    Options = [dgTitles, dgIndicator, dgColumnResize, dgColLines, dgRowLines, dgRowSelect, dgAlwaysShowSelection]
+    ReadOnly = True
+    TabOrder = 2
+  end
+  object pnlRodape: TPanel
+    Left = 0
+    Height = 226
+    Top = 494
+    Width = 1104
+    Align = alBottom
+    BevelOuter = bvNone
+    TabOrder = 3
+    object pnlModelos: TPanel
+      Left = 0
+      Height = 176
+      Top = 0
+      Width = 1104
+      Align = alClient
+      BevelOuter = bvNone
+      TabOrder = 0
+      object lblModelosGrid: TLabel
+        Left = 0
+        Height = 22
+        Top = 0
+        Width = 1104
+        Align = alTop
+        Caption = '  Modelos .lrf (diagnóstico)'
+        Font.Style = [fsBold]
+        Layout = tlCenter
+        ParentFont = False
+      end
+      object gridRelatorios: TStringGrid
+        Left = 0
+        Height = 154
+        Top = 22
+        Width = 1104
+        Align = alClient
+        TabOrder = 0
+      end
+    end
+    object pnlBotoes: TPanel
+      Left = 0
+      Height = 50
+      Top = 176
+      Width = 1104
+      Align = alBottom
+      BevelOuter = bvNone
+      TabOrder = 1
+      object btnAtualizar: TBitBtn
+        Left = 12
+        Height = 30
+        Top = 10
+        Width = 110
+        Caption = 'At&ualizar'
+        OnClick = btnAtualizarClick
+        TabOrder = 0
+      end
+      object btnAbrirMapa: TBitBtn
+        Left = 130
+        Height = 30
+        Top = 10
+        Width = 200
+        Caption = '&Abrir Mapa de Produção...'
+        OnClick = btnAbrirMapaClick
+        TabOrder = 1
+      end
+      object btnExportarCSV: TBitBtn
+        Left = 346
+        Height = 30
+        Top = 10
+        Width = 140
+        Caption = 'Exportar &CSV'
+        OnClick = btnExportarCSVClick
+        TabOrder = 2
+      end
+      object btnExportarXLSX: TBitBtn
+        Left = 494
+        Height = 30
+        Top = 10
+        Width = 160
+        Caption = 'Exportar &Excel (XLSX)'
+        OnClick = btnExportarXLSXClick
+        TabOrder = 3
+      end
+      object btnFechar: TBitBtn
+        Left = 1000
+        Height = 30
+        Top = 10
+        Width = 90
+        Caption = '&Fechar'
+        OnClick = btnFecharClick
+        TabOrder = 4
+      end
+    end
+  end
+  object DataSource1: TDataSource
+    Left = 1040
+    Top = 160
   end
 end

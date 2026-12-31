@@ -15,7 +15,7 @@
    este texto pode estar um passo atrás.
 3. Ler "Estado atual" abaixo e abrir os arquivos citados.
 4. `Scripts\build_desktop.bat` (deve linkar) e `Scripts\run_tests.bat`
-   (deve dar **479/479**). Ruído conhecido: `InitializeFppkg failed`.
+   (deve dar **490/490**). Ruído conhecido: `InitializeFppkg failed`.
    Para o Android: `Scripts\run_tests_android.bat` (**12/12** no `:app`,
    `:bipe`/`:pdv` sem testes JVM; cobre `:app`, `:bipe` e `:pdv`),
    `Scripts\build_pdv.bat` (APK do PDV) e `Scripts\build_bipe.bat` (APK do Bipe).
@@ -35,20 +35,20 @@ Firebird: **31 chars** por identificador e `DEFAULT` **antes** de `NOT NULL`;
 
 ---
 
-## PONTO DE PARADA — save para retomada (31/12/2026, fim do bloco F4 desktop)
+## PONTO DE PARADA — save para retomada (31/12/2026, fim do bloco F7 desktop)
 
-- **ESTADO ATUAL (19/12/2026): HEAD = commit deste bloco** (ver `git log -1`),
+- **ESTADO ATUAL (31/12/2026): HEAD = commit deste bloco** (ver `git log -1`),
   sincronizado com `origin/master`. Arvore limpa: so `tmp_shots/` untracked
   (nunca commitar).
 - Antes de qualquer edicao, **ler o canal** `Documentacao\COMUNICACAO_AGENTES.md`
   e avisar antes de mexer em arquivo compartilhado ou reiniciar a API.
-- API 9000 no ar (PID **15316**), `/api/health` ok/banco=ok
+- API 9000 no ar (PID **7344**), `/api/health` ok/banco=ok
   (pool 8). `api_todos.ps1` **7/7 OK** e smoke F14 na 9000 OK.
   **Nao parar/recompilar/reiniciar sem aviso previo no canal.**
 - Ollama local em `127.0.0.1:11434` (opcional para testes de LLM gratuito;
   modelos `llama3.2:3b` e `nomic-embed-text:latest`).
 - Baseline ao voltar: `Scripts\build_desktop.bat` **0/0**,
-  `Scripts\run_tests.bat` **479/479**, `Scripts\run_tests_android.bat`
+  `Scripts\run_tests.bat` **490/490**, `Scripts\run_tests_android.bat`
   **BUILD SUCCESSFUL** (`:app` 12/12), `Scripts\build_bipe.bat`
   **BUILD SUCCESSFUL**, `Scripts\testes\api_todos.ps1` **7/7 OK** (inclui
   `api_assistente.ps1`), `Scripts\testes\api_cors.ps1` **OK**.
@@ -187,11 +187,29 @@ Firebird: **31 chars** por identificador e `DEFAULT` **antes** de `NOT NULL`;
   `VARCHAR(1000)` (corrige truncamento em filtro longo, com regressao em
   Unidade/Forma); 16 testes novos em `uCadastrosF4Test` (suite **479/479**;
   build 0/0, smoke 40/40 e E2E de UI temporario OK com banco limpo).
-- Proximo: itens restantes do roadmap (F7 desktop relatorios/exportacao
-  CSV-Excel, T5 cobertura de testes, F10 API/exclusao logica - definir
-  abordagem), operacao/HTTPS real (proxy reverso na frente da API); provedor
-  LLM externo pago segue opcional quando o usuario fornecer chave (nunca
-  commitar).
+- **F7 desktop CONCLUIDO (marco 3.114):** relatorios operacionais e exportacao
+  CSV/XLSX: novo `uRelatorioService.pas` (`TRelatorioService`) com 7 relatorios
+  isolados por `EMPRESA_ID` (pedidos de venda, vendas por produto, contas a
+  receber, contas a pagar, estoque atual, produtos e clientes), SQL
+  parametrizado, filtros de periodo inclusivo/status/pesquisa, validacao de
+  periodo no service, agregacao de vendas por produto (pedidos nao cancelados)
+  e de estoque atual (quantidade/minimo/maximo/custo medio/valor/situacao),
+  exportacao CSV (UTF-8 com BOM, `;`, CRLF, aspas, datas dd/mm/aaaa e decimais
+  com virgula) e XLSX OpenXML real via `zipper` (6 partes, cabecalho congelado,
+  strings inline e escape XML); `uFrmCentralRelatorios.pas/.lfm` ganharam
+  combo de relatorio, periodo, status dependente do relatorio, pesquisa,
+  Gerar, `DBGrid` de resultados e Exportar CSV/Excel com `TSaveDialog`
+  protegidos por `PERM_VISUALIZAR`, mantendo o diagnostico dos modelos `.lrf`
+  e o atalho do Mapa; 11 testes novos em `uRelatorioTest.pas` registrados em
+  `Tests.lpi`/`uTestRunner.pas` (suite **490/490**; build 0/0, smoke 40/40 com
+  a Central em 18 controles e E2E de UI temporario OK com exportacao CSV/XLSX
+  conferida, banco limpo e arquivos removidos; `TESTE_TELAS_DESKTOP.md`
+  regenerado). Sem mudanca em API/Android/schema/menu; API 9000 nao reiniciada
+  (PID 7344, health ok/banco ok/pool 8).
+- Proximo: itens restantes do roadmap (T5 cobertura de testes; F10 API/
+  exclusao logica - definir abordagem), operacao/HTTPS real (proxy reverso na
+  frente da API); provedor LLM externo pago segue opcional quando o usuario
+  fornecer chave (nunca commitar).
 - Bloqueios externos: credenciais sandbox MP + `PAG_WEBHOOK_SECRET` (nunca
   commitar), homologacao NFS-e real (CNPJ/IE/e-CNPJ/prefeitura/CSC), bats admin
   Firebird, teste do pacote `Deploy\ERP2026_Cliente.zip` em maquina limpa.

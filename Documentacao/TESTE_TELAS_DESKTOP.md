@@ -1,6 +1,6 @@
 ﻿# Teste de UI em todas as telas do desktop
 
-Gerado por `Scripts\testes\telas_todas_ui.ps1` em 31/12/2026 20:23 (HEAD `9898580`).
+Gerado por `Scripts\testes\telas_todas_ui.ps1` em 31/12/2026 20:42 (HEAD `daf59f7`).
 
 **Resultado: 40 OK, 0 aviso(s), 0 falha(s)** - 40 telas do menu.
 
@@ -45,7 +45,7 @@ sao lidos e fechados, e a tela por tras continua sendo validada.
 | 33 | 42 | Estoque > Inventário | Inventário de Estoque | 10 | **OK** | - |
 | 34 | 43 | Estoque > Kardex | Kardex do Produto | 12 | **OK** | - |
 | 35 | 45 | PDV > Abrir PDV | Abertura de Caixa | 4 | **OK** | - |
-| 36 | 47 | Relatórios > Central de Relatórios... | Central de Relatórios | 6 | **OK** | - |
+| 36 | 47 | Relatórios > Central de Relatórios... | Central de Relatórios | 18 | **OK** | - |
 | 37 | 49 | IA Copiloto > Abrir Copiloto ERP | Copiloto ERP - Assistente Inteligente | 19 | **OK** | - |
 | 38 | 51 | Sistema > Configurações | Configurações | 20 | **OK** | - |
 | 39 | 52 | Sistema > Permissões | Permissões | 16 | **OK** | - |

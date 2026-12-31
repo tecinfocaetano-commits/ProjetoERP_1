@@ -35,6 +35,7 @@ uses
   uMovimentoFinanceiroTest,
   uInventarioTest,
   uKardexTest,
+  uRelatorioTest,
   uProducaoFluxoTest,
   uNFeTest,
   uNFSeTest,
@@ -159,6 +160,10 @@ begin
 
     // Executar testes do Kardex (08/11/2026)
     TKardexTest.RunAllTests(LSuite);
+    WriteLn('');
+
+    // Executar testes dos relatórios operacionais e exportação (F7)
+    TRelatorioTest.RunAllTests(LSuite);
     WriteLn('');
 
     // Executar testes do Fluxo de Produção (08/11/2026)
