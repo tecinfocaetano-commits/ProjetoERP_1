@@ -1,4 +1,4 @@
-# CHECKPOINT - último ponto de parada (31/12/2026, fim do bloco T5)
+# CHECKPOINT - último ponto de parada (01/01/2027, T5 - E2E da Central de Relatórios)
 
 > Documento de retomada. **Leia só este arquivo para continuar.**
 > O log vivo (decisões + backlog + executado) fica em
@@ -35,14 +35,17 @@ Firebird: **31 chars** por identificador e `DEFAULT` **antes** de `NOT NULL`;
 
 ---
 
-## PONTO DE PARADA — save para retomada (31/12/2026, fim do bloco T5)
+## PONTO DE PARADA — save para retomada (01/01/2027, T5 - E2E da Central de Relatórios)
 
-- **ESTADO ATUAL (31/12/2026): HEAD = 9601cc2 (T5), sincronizado com
-  `origin/master`. Árvore limpa: só `tmp_shots/` untracked (nunca commitar).
+- **ESTADO ATUAL (01/01/2027): HEAD = commit deste bloco (ver `git log -1`),
+  sincronizado com `origin/master`. Árvore limpa: só `tmp_shots/` untracked
+  (nunca commitar).
 - Antes de qualquer edição, **ler o canal** `Documentacao\COMUNICACAO_AGENTES.md`
   e avisar antes de mexer em arquivo compartilhado ou reiniciar a API.
-- API 9000 no ar (PID 2840), `/api/health` ok/banco=ok (pool 8).
-  `api_todos.ps1` **7/7 OK**.
+- API 9000 não estava no ar durante a validação local do T5 (porta 9000 sem
+  listener). O E2E da Central dispensou o aviso de API offline respondendo
+  "Não" e não subiu/reiniciou a API; os smokes da API não foram rodados neste
+  bloco. Ao retomar, subir a API (com aviso no canal) antes dos smokes.
 - Baseline ao voltar: `Scripts\build_desktop.bat` **0/0**,
   `Scripts\run_tests.bat` **490/490**, `Scripts\run_tests_android.bat`
   **BUILD SUCCESSFUL** (`:app` 12/12), `Scripts\build_bipe.bat`
@@ -51,8 +54,8 @@ Firebird: **31 chars** por identificador e `DEFAULT` **antes** de `NOT NULL`;
   `Scripts\testes\api_cors.ps1` **OK**.
   `schema_roundtrip.ps1`/`banco_fresco.ps1` reexecutados OK: 688 campos,
   55 tabelas, 54 generators.
-- T5 (cobertura de testes) CONCLUIDO: E2E permanente `Scripts\testes\relatorios_ui.ps1` (Central de Relatórios F7, ID 47) incluído na bateria `.github\workflows\bateria.yml`; smoke local 1/1 OK. Build desktop 0/0, testes 490/490. API 9000 não reiniciada.
-- **Próximo passo:** ver ROADMAP (itens não iniciados) ou aguardar direção do usuário.
+- T5 (cobertura de testes) CONCLUIDO (marco 3.115): E2E permanente completo `Scripts\testes\relatorios_ui.ps1` da Central de Relatórios (F7) na bateria `.github\workflows\bateria.yml`: menu por caption (sem ID fixo), 7 relatórios/matriz de filtros e status, período invertido, geração de Produtos filtrada, exportação CSV/XLSX pela tela conferida (BOM/cabeçalho/escape/CRLF; PK/6 partes OpenXML/XML/números/cabeçalho congelado), limpeza de produto/arquivos e fechamento com confirmação. Validado localmente 2x (exit 0, 0 sobras); `TESTE_TELAS_DESKTOP.md` restaurado (smoke 40/40). Sem mudança em API/Android/schema/produto; API 9000 não reiniciada.
+- **Próximo passo:** F10 API (`DELETE /api/clientes`): decidir com o usuário a abordagem de exclusão lógica antes de implementar (ROADMAP seção 3); itens fiscais/dependências externas (F16/F17, homologação NFS-e, Mercado Pago) aguardam decisão/credenciais do usuário.
 - **F8 Android CONCLUIDO (marco 3.102):** `ConsultarClientesActivity`
   acessivel pelo menu do Dashboard ("Consulta de clientes (online)");
   `cardFaturamento`/`cardAReceber`/`cardAPagar` abrem o `FinanceiroActivity`;
