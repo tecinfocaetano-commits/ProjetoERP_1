@@ -46,6 +46,10 @@ jobs:
         shell: pwsh
         run: powershell -NoProfile -ExecutionPolicy Bypass -File Scripts\testes\permissoes_menu.ps1
 
+      - name: E2E Central de Relatórios (F7)
+        shell: pwsh
+        run: powershell -NoProfile -ExecutionPolicy Bypass -File Scripts\testes\relatorios_ui.ps1
+
   api-smoke:
     name: Smokes da API (9000)
     runs-on: self-hosted
