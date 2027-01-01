@@ -646,6 +646,7 @@ public final class BancoLocal {
                 e.descricao = nulo(c.getString(c.getColumnIndexOrThrow(ErpDbHelper.E_DESCRICAO)));
                 e.quantidade = c.getDouble(c.getColumnIndexOrThrow(ErpDbHelper.E_QUANTIDADE));
                 e.estoqueMinimo = c.getDouble(c.getColumnIndexOrThrow(ErpDbHelper.E_MINIMO));
+                e.precoCusto = c.getDouble(c.getColumnIndexOrThrow(ErpDbHelper.E_PRECO_CUSTO));
                 e.valorEstoque = c.getDouble(c.getColumnIndexOrThrow(ErpDbHelper.E_VALOR));
                 lista.add(e);
             }
@@ -674,6 +675,7 @@ public final class BancoLocal {
                 valores.put(ErpDbHelper.E_DESCRICAO, texto(e.descricao));
                 valores.put(ErpDbHelper.E_QUANTIDADE, e.quantidade);
                 valores.put(ErpDbHelper.E_MINIMO, e.estoqueMinimo);
+                valores.put(ErpDbHelper.E_PRECO_CUSTO, e.precoCusto);
                 valores.put(ErpDbHelper.E_VALOR, e.valorEstoque);
                 valores.put(ErpDbHelper.E_ATUALIZADO_EM, agora);
                 db.insertOrThrow(ErpDbHelper.T_ESTOQUE, null, valores);
@@ -692,20 +694,26 @@ public final class BancoLocal {
         return listarContas(ErpDbHelper.T_CONTA_RECEBER, ErpDbHelper.CR_ID,
                 ErpDbHelper.CR_EMPRESA, ErpDbHelper.CR_ID_SERVIDOR,
                 ErpDbHelper.CR_PESSOA_NOME, ErpDbHelper.CR_DESCRICAO,
-                ErpDbHelper.CR_VALOR, ErpDbHelper.CR_VENCIMENTO, ErpDbHelper.CR_STATUS);
+                ErpDbHelper.CR_VALOR, ErpDbHelper.CR_VENCIMENTO, ErpDbHelper.CR_STATUS,
+                ErpDbHelper.CR_SALDO, ErpDbHelper.CR_VALOR_PAGO,
+                ErpDbHelper.CR_JUROS, ErpDbHelper.CR_MULTA);
     }
 
     public List<ContaLocal> listarContasPagar() {
         return listarContas(ErpDbHelper.T_CONTA_PAGAR, ErpDbHelper.CP_ID,
                 ErpDbHelper.CP_EMPRESA, ErpDbHelper.CP_ID_SERVIDOR,
                 ErpDbHelper.CP_PESSOA_NOME, ErpDbHelper.CP_DESCRICAO,
-                ErpDbHelper.CP_VALOR, ErpDbHelper.CP_VENCIMENTO, ErpDbHelper.CP_STATUS);
+                ErpDbHelper.CP_VALOR, ErpDbHelper.CP_VENCIMENTO, ErpDbHelper.CP_STATUS,
+                ErpDbHelper.CP_SALDO, ErpDbHelper.CP_VALOR_PAGO,
+                ErpDbHelper.CP_JUROS, ErpDbHelper.CP_MULTA);
     }
 
     private List<ContaLocal> listarContas(String tabela, String colId, String colEmpresa,
                                           String colIdServidor, String colPessoa,
                                           String colDescricao, String colValor,
-                                          String colVencimento, String colStatus) {
+                                          String colVencimento, String colStatus,
+                                          String colSaldo, String colValorPago,
+                                          String colJuros, String colMulta) {
         List<ContaLocal> lista = new ArrayList<>();
         Cursor c = helper.getReadableDatabase().rawQuery(
                 "SELECT * FROM " + tabela + " WHERE " + colEmpresa + " = ?"
@@ -721,6 +729,10 @@ public final class BancoLocal {
                 conta.valor = c.getDouble(c.getColumnIndexOrThrow(colValor));
                 conta.vencimento = nulo(c.getString(c.getColumnIndexOrThrow(colVencimento)));
                 conta.status = nulo(c.getString(c.getColumnIndexOrThrow(colStatus)));
+                conta.saldo = c.getDouble(c.getColumnIndexOrThrow(colSaldo));
+                conta.valorPago = c.getDouble(c.getColumnIndexOrThrow(colValorPago));
+                conta.juros = c.getDouble(c.getColumnIndexOrThrow(colJuros));
+                conta.multa = c.getDouble(c.getColumnIndexOrThrow(colMulta));
                 lista.add(conta);
             }
         } finally {
@@ -734,6 +746,8 @@ public final class BancoLocal {
                 ErpDbHelper.CR_ID_SERVIDOR, ErpDbHelper.CR_PESSOA_NOME,
                 ErpDbHelper.CR_DESCRICAO, ErpDbHelper.CR_VALOR,
                 ErpDbHelper.CR_VENCIMENTO, ErpDbHelper.CR_STATUS,
+                ErpDbHelper.CR_SALDO, ErpDbHelper.CR_VALOR_PAGO,
+                ErpDbHelper.CR_JUROS, ErpDbHelper.CR_MULTA,
                 ErpDbHelper.CR_ATUALIZADO_EM, contas);
     }
 
@@ -742,12 +756,16 @@ public final class BancoLocal {
                 ErpDbHelper.CP_ID_SERVIDOR, ErpDbHelper.CP_PESSOA_NOME,
                 ErpDbHelper.CP_DESCRICAO, ErpDbHelper.CP_VALOR,
                 ErpDbHelper.CP_VENCIMENTO, ErpDbHelper.CP_STATUS,
+                ErpDbHelper.CP_SALDO, ErpDbHelper.CP_VALOR_PAGO,
+                ErpDbHelper.CP_JUROS, ErpDbHelper.CP_MULTA,
                 ErpDbHelper.CP_ATUALIZADO_EM, contas);
     }
 
     private void substituirContas(String tabela, String colEmpresa, String colIdServidor,
                                   String colPessoa, String colDescricao, String colValor,
                                   String colVencimento, String colStatus,
+                                  String colSaldo, String colValorPago,
+                                  String colJuros, String colMulta,
                                   String colAtualizadoEm, List<ContaLocal> contas) {
         SQLiteDatabase db = helper.getWritableDatabase();
         long agora = System.currentTimeMillis();
@@ -766,6 +784,10 @@ public final class BancoLocal {
                 valores.put(colValor, conta.valor);
                 valores.put(colVencimento, texto(conta.vencimento));
                 valores.put(colStatus, texto(conta.status));
+                valores.put(colSaldo, conta.saldo);
+                valores.put(colValorPago, conta.valorPago);
+                valores.put(colJuros, conta.juros);
+                valores.put(colMulta, conta.multa);
                 valores.put(colAtualizadoEm, agora);
                 db.insertOrThrow(tabela, null, valores);
             }

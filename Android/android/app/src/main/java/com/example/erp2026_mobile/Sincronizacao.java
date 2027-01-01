@@ -433,6 +433,7 @@ public final class Sincronizacao {
             item.descricao = Fmt.limpar(o.optString("descricao"));
             item.quantidade = o.optDouble("quantidade", 0);
             item.estoqueMinimo = o.optDouble("estoque_minimo", 0);
+            item.precoCusto = o.optDouble("preco_custo", 0);
             item.valorEstoque = o.optDouble("valor_estoque", 0);
             itens.add(item);
         }
@@ -463,14 +464,7 @@ public final class Sincronizacao {
         JSONArray arr = new JSONArray(res.body);
         List<ContaLocal> contas = new ArrayList<>();
         for (int i = 0; i < arr.length(); i++) {
-            JSONObject o = arr.getJSONObject(i);
-            ContaLocal conta = new ContaLocal();
-            conta.idServidor = o.optLong("id");
-            conta.pessoaNome = Fmt.limpar(o.optString("cliente"));
-            conta.descricao = Fmt.limpar(o.optString("descricao"));
-            conta.valor = o.optDouble("valor", 0);
-            conta.vencimento = Fmt.limpar(o.optString("vencimento"));
-            contas.add(conta);
+            contas.add(lerConta(arr.getJSONObject(i), "cliente"));
         }
         BancoLocal.get(contexto).substituirContasReceberServidor(contas);
         return contas.size();
@@ -485,17 +479,27 @@ public final class Sincronizacao {
         JSONArray arr = new JSONArray(res.body);
         List<ContaLocal> contas = new ArrayList<>();
         for (int i = 0; i < arr.length(); i++) {
-            JSONObject o = arr.getJSONObject(i);
-            ContaLocal conta = new ContaLocal();
-            conta.idServidor = o.optLong("id");
-            conta.pessoaNome = Fmt.limpar(o.optString("fornecedor"));
-            conta.descricao = Fmt.limpar(o.optString("descricao"));
-            conta.valor = o.optDouble("valor", 0);
-            conta.vencimento = Fmt.limpar(o.optString("vencimento"));
-            contas.add(conta);
+            contas.add(lerConta(arr.getJSONObject(i), "fornecedor"));
         }
         BancoLocal.get(contexto).substituirContasPagarServidor(contas);
         return contas.size();
+    }
+
+    /** F3: a API devolve saldo/juros/multa/valor_pago/status junto da conta. */
+    private static ContaLocal lerConta(JSONObject o, String campoPessoa) {
+        ContaLocal conta = new ContaLocal();
+        conta.idServidor = o.optLong("id");
+        conta.pessoaNome = Fmt.limpar(o.optString(campoPessoa));
+        conta.descricao = Fmt.limpar(o.optString("descricao"));
+        conta.valor = o.optDouble("valor", 0);
+        conta.vencimento = Fmt.limpar(o.optString("vencimento"));
+        String status = Fmt.limpar(o.optString("status"));
+        conta.status = status.isEmpty() ? "A" : status;
+        conta.saldo = o.optDouble("saldo", conta.valor);
+        conta.valorPago = o.optDouble("valor_pago", 0);
+        conta.juros = o.optDouble("juros", 0);
+        conta.multa = o.optDouble("multa", 0);
+        return conta;
     }
 
     // ------------------------------------------------------------------

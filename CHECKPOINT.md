@@ -1,4 +1,4 @@
-# CHECKPOINT - último ponto de parada (01/01/2027, T5 - E2E da Central de Relatórios)
+# CHECKPOINT - último ponto de parada (01/01/2027, F3 Android - estoque/financeiro e baixas na API)
 
 > Documento de retomada. **Leia só este arquivo para continuar.**
 > O log vivo (decisões + backlog + executado) fica em
@@ -35,27 +35,30 @@ Firebird: **31 chars** por identificador e `DEFAULT` **antes** de `NOT NULL`;
 
 ---
 
-## PONTO DE PARADA — save para retomada (01/01/2027, T5 - E2E da Central de Relatórios)
+## PONTO DE PARADA — save para retomada (01/01/2027, F3 Android - estoque/financeiro e baixas na API)
 
 - **ESTADO ATUAL (01/01/2027): HEAD = commit deste bloco (ver `git log -1`),
   sincronizado com `origin/master`. Árvore limpa: só `tmp_shots/` untracked
   (nunca commitar).
 - Antes de qualquer edição, **ler o canal** `Documentacao\COMUNICACAO_AGENTES.md`
   e avisar antes de mexer em arquivo compartilhado ou reiniciar a API.
-- API 9000 não estava no ar durante a validação local do T5 (porta 9000 sem
-  listener). O E2E da Central dispensou o aviso de API offline respondendo
-  "Não" e não subiu/reiniciou a API; os smokes da API não foram rodados neste
-  bloco. Ao retomar, subir a API (com aviso no canal) antes dos smokes.
+- API 9000 online com o F3 (PID **9616**, health ok/banco ok/pool 8) após
+  rebuild/restart avisados no canal. `Scripts\testes\api_todos.ps1` **8/8 OK**
+  (inclui o novo `api_financeiro_baixa.ps1`). Ao retomar, conferir
+  listener/health antes dos smokes; se reiniciar a API, avisar no canal antes.
 - Baseline ao voltar: `Scripts\build_desktop.bat` **0/0**,
   `Scripts\run_tests.bat` **490/490**, `Scripts\run_tests_android.bat`
-  **BUILD SUCCESSFUL** (`:app` 12/12), `Scripts\build_bipe.bat`
-  **BUILD SUCCESSFUL**, `Scripts\build_pdv.bat` **BUILD SUCCESSFUL**.
-  `Scripts\testes\api_todos.ps1` **7/7 OK** (inclui `api_assistente.ps1`),
+  **BUILD SUCCESSFUL** (`:app` 21/21 = 3 Dashboard + 9 Sincronizacao + 9 F3),
+  `Scripts\build_bipe.bat` **BUILD SUCCESSFUL**,
+  `Scripts\build_pdv.bat` **BUILD SUCCESSFUL**.
+  `Scripts\testes\api_todos.ps1` **8/8 OK** (inclui `api_assistente.ps1` e
+  `api_financeiro_baixa.ps1`),
   `Scripts\testes\api_cors.ps1` **OK**.
   `schema_roundtrip.ps1`/`banco_fresco.ps1` reexecutados OK: 688 campos,
   55 tabelas, 54 generators.
 - T5 (cobertura de testes) CONCLUIDO (marco 3.115): E2E permanente completo `Scripts\testes\relatorios_ui.ps1` da Central de Relatórios (F7) na bateria `.github\workflows\bateria.yml`: menu por caption (sem ID fixo), 7 relatórios/matriz de filtros e status, período invertido, geração de Produtos filtrada, exportação CSV/XLSX pela tela conferida (BOM/cabeçalho/escape/CRLF; PK/6 partes OpenXML/XML/números/cabeçalho congelado), limpeza de produto/arquivos e fechamento com confirmação. Validado localmente 2x (exit 0, 0 sobras); `TESTE_TELAS_DESKTOP.md` restaurado (smoke 40/40). Sem mudança em API/Android/schema/produto; API 9000 não reiniciada.
-- **Próximo passo:** F10 API (`DELETE /api/clientes`): decidir com o usuário a abordagem de exclusão lógica antes de implementar (ROADMAP seção 3); itens fiscais/dependências externas (F16/F17, homologação NFS-e, Mercado Pago) aguardam decisão/credenciais do usuário.
+- F3 Android CONCLUIDO (marco 3.116): estoque e financeiro operacionais no app e baixas de título na API. API: `POST /api/financeiro/receber/:id/baixa` e `POST /api/financeiro/pagar/:id/baixa` (corpo opcional valor_pago/juros/multa, `valor_pago<=0` quita o saldo via `TContasService.BaixarContaReceber/Pagar` com transação/auditoria `BAIXA`; respostas 200 com status/saldo/valor_pago/juros/multa, validação 400, 401 sem token/empresa); GETs financeiros expõem `status`/`valor_pago`/`juros`/`multa`/`saldo` e GET de estoque `preco_custo` (aditivos). Android: `EstoqueActivity` com "Movimento" (E/S/A/I, quantidade, custo, documento/observação via `POST /api/estoque/movimento`) e `FinanceiroActivity` com "Dar baixa" (valor/juros/multa via `.../baixa`), diálogos com confirmação/erro/401, POST online e recarga do cache; `ErpDbHelper.VERSAO=5` (`preco_custo`, `saldo`, `valor_pago`, `juros`, `multa`; migração v3/v4 com fallback saldo=valor); `android:id` existentes preservados. Testes: `F3OperacoesTest` (9) + `SincronizacaoTest` (9) + `DashboardActivityTest` (3) = `:app` **21/21**; `build_android.bat` OK; smoke `api_financeiro_baixa.ps1` (GET, baixas parciais/totais, 400, isolamento, 6 logs BAIXA, cleanup) e `api_todos.ps1` **8/8 OK**; 0 sobras F3 no banco; desktop 490/490 preservado. Sem mudança de schema.
+- **Próximo passo:** F2 Android/API (espelho de caixa, PDV, produção e notas fiscais na API) é o próximo item não bloqueado do roadmap; F10 API (`DELETE /api/clientes`) segue aguardando decisão sobre exclusão lógica (ROADMAP seção 3); itens fiscais/dependências externas (F16/F17, homologação NFS-e, Mercado Pago) aguardam decisão/credenciais do usuário.
 - **F8 Android CONCLUIDO (marco 3.102):** `ConsultarClientesActivity`
   acessivel pelo menu do Dashboard ("Consulta de clientes (online)");
   `cardFaturamento`/`cardAReceber`/`cardAPagar` abrem o `FinanceiroActivity`;

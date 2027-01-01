@@ -2,7 +2,7 @@ package com.example.erp2026_mobile;
 
 /**
  * Posicao de estoque guardada no cache local para consulta sem conexao.
- * Somente leitura: movimentos continuam sendo feitos no desktop/API.
+ * Movimentos sao enviados online pela tela de Estoque (F3).
  */
 public class EstoqueLocal {
 
@@ -12,6 +12,7 @@ public class EstoqueLocal {
     public String descricao = "";
     public double quantidade;
     public double estoqueMinimo;
+    public double precoCusto;
     public double valorEstoque;
 
     public EstoqueLocal() {

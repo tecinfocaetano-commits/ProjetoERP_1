@@ -1,5 +1,7 @@
 package com.example.erp2026_mobile;
 
+import org.json.JSONObject;
+
 import java.io.BufferedReader;
 import java.io.InputStream;
 import java.io.InputStreamReader;
@@ -55,6 +57,21 @@ public final class ApiClient {
                 return "HTTP " + status;
             }
             return "HTTP " + status + " - " + body;
+        }
+
+        /** Mensagem do campo "error" da API; cai para "HTTP <status>" se faltar. */
+        public String mensagemErro() {
+            try {
+                if (body != null && !body.isEmpty()) {
+                    String detalhe = new JSONObject(body).optString("error", "");
+                    if (!detalhe.isEmpty()) {
+                        return detalhe;
+                    }
+                }
+            } catch (Exception ignorado) {
+                // corpo sem JSON valido: usa o status HTTP
+            }
+            return "HTTP " + status;
         }
     }
 

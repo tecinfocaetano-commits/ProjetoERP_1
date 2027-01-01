@@ -31,6 +31,34 @@ public final class Fmt {
         return texto == null ? "" : texto.trim();
     }
 
+    /**
+     * Converte um numero digitado pelo usuario: aceita "1234,56", "1.234,56",
+     * "1234.56" e "R$ 10,00". Lanca NumberFormatException quando vazio/invalido.
+     */
+    public static double decimal(String texto) {
+        if (texto == null) {
+            throw new NumberFormatException("vazio");
+        }
+        String t = texto.trim().replace("R$", "").replace(" ", "");
+        if (t.isEmpty()) {
+            throw new NumberFormatException("vazio");
+        }
+        boolean temVirgula = t.indexOf(',') >= 0;
+        boolean temPonto = t.indexOf('.') >= 0;
+        if (temVirgula && temPonto) {
+            // Formato pt-BR completo: ponto separa milhar e virgula e decimal.
+            t = t.replace(".", "").replace(',', '.');
+        } else if (temVirgula) {
+            t = t.replace(',', '.');
+        }
+        return Double.parseDouble(t);
+    }
+
+    /** Valor para preencher um campo de edicao (ex.: 1234.5 -> "1234,50"). */
+    public static String editavel(double valor) {
+        return String.format(BR, "%.2f", valor);
+    }
+
     /** Monta "Cidade/UF" ignorando as partes vazias. */
     public static String cidadeUf(String cidade, String uf) {
         String c = limpar(cidade);

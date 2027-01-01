@@ -88,6 +88,7 @@ begin
       LObj.Add('quantidade', LQuery.FieldByName('QUANTIDADE').AsFloat);
       LObj.Add('estoque_minimo', LQuery.FieldByName('ESTOQUE_MINIMO').AsFloat);
       LObj.Add('estoque_maximo', LQuery.FieldByName('ESTOQUE_MAXIMO').AsFloat);
+      LObj.Add('preco_custo', LQuery.FieldByName('PRECO_CUSTO').AsFloat);
       LObj.Add('valor_estoque', LQuery.FieldByName('VALOR_ESTOQUE').AsFloat);
       LArray.Add(LObj);
       LQuery.Next;

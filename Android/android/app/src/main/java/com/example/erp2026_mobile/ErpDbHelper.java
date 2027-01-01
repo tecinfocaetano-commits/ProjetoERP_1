@@ -24,8 +24,11 @@ public class ErpDbHelper extends SQLiteOpenHelper {
 
     public static final String NOME_BANCO = "erp2026.db";
 
-    /** v4: F9 - backoff, status e dead-letter na fila de sincronizacao. */
-    public static final int VERSAO = 4;
+    /**
+     * v5: F3 - saldo/valores das contas e custo unitario do estoque no cache
+     * (necessarios para a baixa de titulo e o movimento de estoque no app).
+     */
+    public static final int VERSAO = 5;
 
     // ---- clientes -------------------------------------------------
     public static final String T_CLIENTE = "cliente_local";
@@ -123,6 +126,7 @@ public class ErpDbHelper extends SQLiteOpenHelper {
     public static final String E_DESCRICAO = "descricao";
     public static final String E_QUANTIDADE = "quantidade";
     public static final String E_MINIMO = "estoque_minimo";
+    public static final String E_PRECO_CUSTO = "preco_custo";
     public static final String E_VALOR = "valor_estoque";
     public static final String E_ATUALIZADO_EM = "atualizado_em";
 
@@ -136,6 +140,10 @@ public class ErpDbHelper extends SQLiteOpenHelper {
     public static final String CR_VALOR = "valor";
     public static final String CR_VENCIMENTO = "vencimento";
     public static final String CR_STATUS = "status";
+    public static final String CR_SALDO = "saldo";
+    public static final String CR_VALOR_PAGO = "valor_pago";
+    public static final String CR_JUROS = "juros";
+    public static final String CR_MULTA = "multa";
     public static final String CR_ATUALIZADO_EM = "atualizado_em";
 
     public static final String T_CONTA_PAGAR = "conta_pagar_local";
@@ -147,6 +155,10 @@ public class ErpDbHelper extends SQLiteOpenHelper {
     public static final String CP_VALOR = "valor";
     public static final String CP_VENCIMENTO = "vencimento";
     public static final String CP_STATUS = "status";
+    public static final String CP_SALDO = "saldo";
+    public static final String CP_VALOR_PAGO = "valor_pago";
+    public static final String CP_JUROS = "juros";
+    public static final String CP_MULTA = "multa";
     public static final String CP_ATUALIZADO_EM = "atualizado_em";
 
     public ErpDbHelper(Context contexto) {
@@ -282,6 +294,7 @@ public class ErpDbHelper extends SQLiteOpenHelper {
                 + E_DESCRICAO + " TEXT, "
                 + E_QUANTIDADE + " REAL NOT NULL DEFAULT 0, "
                 + E_MINIMO + " REAL NOT NULL DEFAULT 0, "
+                + E_PRECO_CUSTO + " REAL NOT NULL DEFAULT 0, "
                 + E_VALOR + " REAL NOT NULL DEFAULT 0, "
                 + E_ATUALIZADO_EM + " INTEGER NOT NULL DEFAULT 0"
                 + ")");
@@ -297,6 +310,10 @@ public class ErpDbHelper extends SQLiteOpenHelper {
                 + CR_VALOR + " REAL NOT NULL DEFAULT 0, "
                 + CR_VENCIMENTO + " TEXT, "
                 + CR_STATUS + " TEXT, "
+                + CR_SALDO + " REAL NOT NULL DEFAULT 0, "
+                + CR_VALOR_PAGO + " REAL NOT NULL DEFAULT 0, "
+                + CR_JUROS + " REAL NOT NULL DEFAULT 0, "
+                + CR_MULTA + " REAL NOT NULL DEFAULT 0, "
                 + CR_ATUALIZADO_EM + " INTEGER NOT NULL DEFAULT 0"
                 + ")");
         db.execSQL("CREATE UNIQUE INDEX IF NOT EXISTS ux_conta_receber_servidor ON "
@@ -311,6 +328,10 @@ public class ErpDbHelper extends SQLiteOpenHelper {
                 + CP_VALOR + " REAL NOT NULL DEFAULT 0, "
                 + CP_VENCIMENTO + " TEXT, "
                 + CP_STATUS + " TEXT, "
+                + CP_SALDO + " REAL NOT NULL DEFAULT 0, "
+                + CP_VALOR_PAGO + " REAL NOT NULL DEFAULT 0, "
+                + CP_JUROS + " REAL NOT NULL DEFAULT 0, "
+                + CP_MULTA + " REAL NOT NULL DEFAULT 0, "
                 + CP_ATUALIZADO_EM + " INTEGER NOT NULL DEFAULT 0"
                 + ")");
         db.execSQL("CREATE UNIQUE INDEX IF NOT EXISTS ux_conta_pagar_servidor ON "
@@ -360,6 +381,33 @@ public class ErpDbHelper extends SQLiteOpenHelper {
             db.execSQL("UPDATE " + T_OUTBOX + " SET " + B_STATUS + " = 'ERRO' WHERE "
                     + B_TENTATIVAS + " > 0 OR (" + B_ULTIMO_ERRO
                     + " IS NOT NULL AND " + B_ULTIMO_ERRO + " <> '')");
+        }
+        if (versaoAntiga >= 3 && versaoAntiga < 5) {
+            // v3/v4 -> v5 (F3): saldo/juros/multa/valor_pago das contas e
+            // custo unitario do estoque. Quem veio de < 3 ja ganhou as
+            // colunas novas em criarTabelasConsulta (nao alterar de novo).
+            db.execSQL("ALTER TABLE " + T_ESTOQUE + " ADD COLUMN "
+                    + E_PRECO_CUSTO + " REAL NOT NULL DEFAULT 0");
+            db.execSQL("ALTER TABLE " + T_CONTA_RECEBER + " ADD COLUMN "
+                    + CR_SALDO + " REAL NOT NULL DEFAULT 0");
+            db.execSQL("ALTER TABLE " + T_CONTA_RECEBER + " ADD COLUMN "
+                    + CR_VALOR_PAGO + " REAL NOT NULL DEFAULT 0");
+            db.execSQL("ALTER TABLE " + T_CONTA_RECEBER + " ADD COLUMN "
+                    + CR_JUROS + " REAL NOT NULL DEFAULT 0");
+            db.execSQL("ALTER TABLE " + T_CONTA_RECEBER + " ADD COLUMN "
+                    + CR_MULTA + " REAL NOT NULL DEFAULT 0");
+            db.execSQL("ALTER TABLE " + T_CONTA_PAGAR + " ADD COLUMN "
+                    + CP_SALDO + " REAL NOT NULL DEFAULT 0");
+            db.execSQL("ALTER TABLE " + T_CONTA_PAGAR + " ADD COLUMN "
+                    + CP_VALOR_PAGO + " REAL NOT NULL DEFAULT 0");
+            db.execSQL("ALTER TABLE " + T_CONTA_PAGAR + " ADD COLUMN "
+                    + CP_JUROS + " REAL NOT NULL DEFAULT 0");
+            db.execSQL("ALTER TABLE " + T_CONTA_PAGAR + " ADD COLUMN "
+                    + CP_MULTA + " REAL NOT NULL DEFAULT 0");
+            db.execSQL("UPDATE " + T_CONTA_RECEBER + " SET " + CR_SALDO
+                    + " = COALESCE(" + CR_VALOR + ", 0)");
+            db.execSQL("UPDATE " + T_CONTA_PAGAR + " SET " + CP_SALDO
+                    + " = COALESCE(" + CP_VALOR + ", 0)");
         }
     }
 }
