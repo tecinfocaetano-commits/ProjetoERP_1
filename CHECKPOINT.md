@@ -1,4 +1,4 @@
-# CHECKPOINT - último ponto de parada (31/12/2026)
+# CHECKPOINT - último ponto de parada (31/12/2026, fim do bloco T5)
 
 > Documento de retomada. **Leia só este arquivo para continuar.**
 > O log vivo (decisões + backlog + executado) fica em
@@ -35,50 +35,24 @@ Firebird: **31 chars** por identificador e `DEFAULT` **antes** de `NOT NULL`;
 
 ---
 
-## PONTO DE PARADA — save para retomada (31/12/2026, fim do bloco F7 desktop)
+## PONTO DE PARADA — save para retomada (31/12/2026, fim do bloco T5)
 
-- **ESTADO ATUAL (31/12/2026): HEAD = commit deste bloco** (ver `git log -1`),
-  sincronizado com `origin/master`. Arvore limpa: so `tmp_shots/` untracked
-  (nunca commitar).
-- Antes de qualquer edicao, **ler o canal** `Documentacao\COMUNICACAO_AGENTES.md`
+- **ESTADO ATUAL (31/12/2026): HEAD = 9601cc2 (T5), sincronizado com
+  `origin/master`. Árvore limpa: só `tmp_shots/` untracked (nunca commitar).
+- Antes de qualquer edição, **ler o canal** `Documentacao\COMUNICACAO_AGENTES.md`
   e avisar antes de mexer em arquivo compartilhado ou reiniciar a API.
-- API 9000 no ar (PID **7344**), `/api/health` ok/banco=ok
-  (pool 8). `api_todos.ps1` **7/7 OK** e smoke F14 na 9000 OK.
-  **Nao parar/recompilar/reiniciar sem aviso previo no canal.**
-- Ollama local em `127.0.0.1:11434` (opcional para testes de LLM gratuito;
-  modelos `llama3.2:3b` e `nomic-embed-text:latest`).
+- API 9000 no ar (PID 2840), `/api/health` ok/banco=ok (pool 8).
+  `api_todos.ps1` **7/7 OK**.
 - Baseline ao voltar: `Scripts\build_desktop.bat` **0/0**,
   `Scripts\run_tests.bat` **490/490**, `Scripts\run_tests_android.bat`
   **BUILD SUCCESSFUL** (`:app` 12/12), `Scripts\build_bipe.bat`
-  **BUILD SUCCESSFUL**, `Scripts\testes\api_todos.ps1` **7/7 OK** (inclui
-  `api_assistente.ps1`), `Scripts\testes\api_cors.ps1` **OK**.
+  **BUILD SUCCESSFUL**, `Scripts\build_pdv.bat` **BUILD SUCCESSFUL**.
+  `Scripts\testes\api_todos.ps1` **7/7 OK** (inclui `api_assistente.ps1`),
+  `Scripts\testes\api_cors.ps1` **OK**.
   `schema_roundtrip.ps1`/`banco_fresco.ps1` reexecutados OK: 688 campos,
   55 tabelas, 54 generators.
-- **D11 producao CONCLUIDO:** Android com `usesCleartextTraffic` por build
-  type (debug=true, release=false; release exige HTTPS) nos 3 apps e lint
-  release corrigido (`b486b99`); API com CORS por `ERP_CORS_ORIGEM`
-  (lista/`*`/fechado em producao sem a env; `Vary: Origin`; preflight 204) e
-  `ERP_API_PORTA` (`d4b9762`); token com `exp` local nos 3 apps (bloco
-  anterior). Documentacao em `CONFIGURACAO_AMBIENTE.md`.
-- Assistente IA: modo **SIMULADO/local e o padrao**; provedor **LLM externo
-  OPCIONAL** por config (`uAssistenteIALlm`, endpoint OpenAI-compativel;
-  `IA_MODO=LLM` + `IA_LLM_URL` + `IA_LLM_MODELO` + opcional `IA_LLM_CHAVE`
-  em `CONFIGURACAO` ou env `ERP_IA_*`; chave nunca commitada/logada). O LLM
-  so classifica intencao da whitelist; falha cai no matching local. HTTPS
-  habilitado com `opensslsockets` + DLLs OpenSSL 3 do pacote (`57089da`).
-  Resposta de `POST /api/assistente/perguntar` tem `"modo":"SIMULADO"|"LLM"`.
-  Icone IA flutuante no desktop, app Android, PDV e Bipe.
-- **Bugs SQL corrigidos no assistente** (`80653a9`): `ESTOQUE_BAIXO`
-  (`p.DESCRICAO`, filtro minimo > 0) e `MAPA_PRODUTOS` (join em
-  `MAPA_PRODUCAO` por `MAPA_PRODUCAO_ID`/`NUMERO`/`EMPRESA_ID`). Testes
-  novos cobrindo as 6 intencoes; suite **415/415**.
-- **Validacao LLM real gratuito/local:** Ollama (`llama3.2:3b`, sem chave/
-  token, sem chamada externa) retornou `modo=LLM` via API em VENDAS_HOJE,
-  INADIMPLENTES, ESTOQUE_BAIXO e MAPA_PRODUTOS. HTTPS validado contra
-  api.openai.com sem chave (TLS ok, fallback SIMULADO ~0,3s); Pollinations
-  gratuito ficou instavel no provedor e caiu corretamente em SIMULADO; config
-  temporaria limpa e API de volta em `modo=SIMULADO` (nenhuma config externa
-  ativa no banco).
+- T5 (cobertura de testes) CONCLUIDO: E2E permanente `Scripts\testes\relatorios_ui.ps1` (Central de Relatórios F7, ID 47) incluído na bateria `.github\workflows\bateria.yml`; smoke local 1/1 OK. Build desktop 0/0, testes 490/490. API 9000 não reiniciada.
+- **Próximo passo:** ver ROADMAP (itens não iniciados) ou aguardar direção do usuário.
 - **F8 Android CONCLUIDO (marco 3.102):** `ConsultarClientesActivity`
   acessivel pelo menu do Dashboard ("Consulta de clientes (online)");
   `cardFaturamento`/`cardAReceber`/`cardAPagar` abrem o `FinanceiroActivity`;
