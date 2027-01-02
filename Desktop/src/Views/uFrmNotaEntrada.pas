@@ -76,6 +76,10 @@ type
     edtCfop: TEdit;
     lblCondPagto: TLabel;
     cmbCondicaoPagamento: TComboBox;
+    lblTipoDocumento: TLabel;
+    edtTipoDocumento: TEdit;
+    lblProvedor: TLabel;
+    edtProvedor: TEdit;
     lblStatusNota: TLabel;
     pnlTotais: TPanel;
     lblFrete: TLabel;
@@ -100,6 +104,16 @@ type
     lblItemDesconto: TLabel;
     edtItemDesconto: TEdit;
     lblItemInfo: TLabel;
+    lblItemTipo: TLabel;
+    edtItemTipo: TEdit;
+    lblItemCodigoServico: TLabel;
+    edtItemCodigoServico: TEdit;
+    lblItemMunicipioIBGE: TLabel;
+    edtItemMunicipioIBGE: TEdit;
+    lblItemAliquotaISS: TLabel;
+    edtItemAliquotaISS: TEdit;
+    lblItemValorISS: TLabel;
+    edtItemValorISS: TEdit;
     btnConfirmarItem: TBitBtn;
     btnCancelarItem: TBitBtn;
     dbGridItens: TDBGrid;
@@ -150,7 +164,10 @@ type
     procedure MapearProdutosImportados(ANotaId: Int64);
     function  SalvarCabecalho: Boolean;
     function  InserirItem(AProdutoId: Int64; const ADescricao: string;
-      AQuantidade, AValorUnitario, ADesconto: Double): Boolean;
+      AQuantidade, AValorUnitario, ADesconto: Double;
+      const ANcm, ACfop, ACstIcms: string; AAliqIcms: Double;
+      AAtualizaEstoque: Boolean; const ATipo, ACodigoServico,
+      AMunicipioIBGE: string; AAliquotaISS, AValorISS: Double): Boolean;
   end;
 
 var
@@ -319,6 +336,7 @@ begin
     // devolve como NULL (ver comentário em uNotaEntradaService.RecalcularTotais)
     '  CAST((I.QUANTIDADE * I.VALOR_UNITARIO - COALESCE(I.DESCONTO, 0)) AS NUMERIC(18,4)) AS TOTAL, ' +
     '  I.CFOP, COALESCE(I.NCM, '''') AS NCM, ' +
+    '  I.TIPO, I.CODIGO_SERVICO, I.MUNICIPIO_IBGE, I.ALIQUOTA_ISS, I.VALOR_ISS, ' +
     '  CASE WHEN (I.PRODUTO_ID IS NULL OR I.PRODUTO_ID = 0) ' +
     '        AND (I.MATERIAL_ID IS NULL OR I.MATERIAL_ID = 0) THEN ''sem produto'' ' +
     '       ELSE '''' END AS AVISO ' +
@@ -392,6 +410,8 @@ begin
   edtSeguro.Text := '0,00';
   edtOutras.Text := '0,00';
   edtDesconto.Text := '0,00';
+  edtTipoDocumento.Clear;
+  edtProvedor.Clear;
   lblTotalProdutos.Caption := 'Produtos: R$ 0,00';
   lblTotalNota.Caption := 'Total da Nota: R$ 0,00';
   FFornecedorId := 0;
@@ -409,6 +429,11 @@ begin
   edtItemQtd.Text := '1';
   edtItemValor.Text := '0,00';
   edtItemDesconto.Text := '0,00';
+  edtItemTipo.Clear;
+  edtItemCodigoServico.Clear;
+  edtItemMunicipioIBGE.Clear;
+  edtItemAliquotaISS.Text := '0,00';
+  edtItemValorISS.Text := '0,00';
   lblItemInfo.Caption := '';
   FProdutoItemId := 0;
   FItemId := 0;
@@ -524,6 +549,8 @@ begin
       edtDataEntrada.Text := FormatDateTime('dd/mm/yyyy', Now);
     edtNatureza.Text := Trim(LQuery.FieldByName('NATUREZA_OPERACAO').AsString);
     edtCfop.Text := Trim(LQuery.FieldByName('CFOP').AsString);
+    edtTipoDocumento.Text := Trim(LQuery.FieldByName('TIPO_DOCUMENTO').AsString);
+    edtProvedor.Text := Trim(LQuery.FieldByName('PROVEDOR').AsString);
     edtFrete.Text := FormatFloat('#,##0.00', LQuery.FieldByName('VALOR_FRETE').AsFloat);
     edtSeguro.Text := FormatFloat('#,##0.00', LQuery.FieldByName('VALOR_SEGURO').AsFloat);
     edtOutras.Text := FormatFloat('#,##0.00', LQuery.FieldByName('VALOR_OUTRAS').AsFloat);
@@ -634,6 +661,8 @@ begin
     ValorOutras := StrToFloatDef(edtOutras.Text, 0);
     ValorDesconto := StrToFloatDef(edtDesconto.Text, 0);
     CondicaoPagamentoId := LCondId;
+    TipoDocumento := Trim(edtTipoDocumento.Text);
+    Provedor := Trim(edtProvedor.Text);
   end;
 
   try
@@ -669,12 +698,17 @@ begin
 end;
 
 function TfrmNotaEntrada.InserirItem(AProdutoId: Int64; const ADescricao: string;
-  AQuantidade, AValorUnitario, ADesconto: Double): Boolean;
+  AQuantidade, AValorUnitario, ADesconto: Double;
+  const ANcm, ACfop, ACstIcms: string; AAliqIcms: Double;
+  AAtualizaEstoque: Boolean; const ATipo, ACodigoServico,
+  AMunicipioIBGE: string; AAliquotaISS, AValorISS: Double): Boolean;
 begin
   Result := False;
   try
     FItemId := FService.SalvarItem(FNotaId, FItemId, AProdutoId, ADescricao,
-      AQuantidade, AValorUnitario, ADesconto);
+      AQuantidade, AValorUnitario, ADesconto, ANcm, ACfop, ACstIcms,
+      AAliqIcms, AAtualizaEstoque, ATipo, ACodigoServico,
+      AMunicipioIBGE, AAliquotaISS, AValorISS);
     Result := True;
   except
     on E: Exception do
@@ -781,7 +815,10 @@ begin
   if Trim(LDescricao) = '' then
     LDescricao := Trim(edtProdutoItem.Text);
 
-  if not InserirItem(FProdutoItemId, LDescricao, LQtd, LValor, LDesconto) then
+  if not InserirItem(FProdutoItemId, LDescricao, LQtd, LValor, LDesconto,
+    '', '', '', 0, True, Trim(edtItemTipo.Text), Trim(edtItemCodigoServico.Text),
+    Trim(edtItemMunicipioIBGE.Text), StrToFloatDef(edtItemAliquotaISS.Text, 0),
+    StrToFloatDef(edtItemValorISS.Text, 0)) then
     Exit;
 
   MostrarItem(False);
@@ -813,6 +850,12 @@ begin
   edtItemQtd.Text := FormatFloat('#,##0.####', FItens.FieldByName('QUANTIDADE').AsFloat);
   edtItemValor.Text := FormatFloat('#,##0.00', FItens.FieldByName('VALOR_UNITARIO').AsFloat);
   edtItemDesconto.Text := FormatFloat('#,##0.00', FItens.FieldByName('DESCONTO').AsFloat);
+  // Campos de serviço
+  edtItemTipo.Text := Trim(FItens.FieldByName('TIPO').AsString);
+  edtItemCodigoServico.Text := Trim(FItens.FieldByName('CODIGO_SERVICO').AsString);
+  edtItemMunicipioIBGE.Text := Trim(FItens.FieldByName('MUNICIPIO_IBGE').AsString);
+  edtItemAliquotaISS.Text := FormatFloat('#,##0.00', FItens.FieldByName('ALIQUOTA_ISS').AsFloat);
+  edtItemValorISS.Text := FormatFloat('#,##0.00', FItens.FieldByName('VALOR_ISS').AsFloat);
   lblItemInfo.Caption := 'Editando item existente';
   MostrarItem(True);
   pnlItem.Caption := 'Editando item';
