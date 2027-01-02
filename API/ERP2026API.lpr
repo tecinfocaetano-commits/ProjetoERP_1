@@ -15,6 +15,7 @@ uses
   uMiddlewareJWT,
   uMiddlewareSessao,
   uMiddlewareCORS,
+  uMiddlewareRateLimit,
   uMiddlewareConexao,
   uRotasLogin,
   uRotasClientes,
@@ -84,6 +85,7 @@ begin
   try
     ValidarConfiguracaoJWT;
     ValidarConfiguracaoCORS;
+    ValidarConfiguracaoRateLimit;
   except
     on E: Exception do
     begin
@@ -96,6 +98,8 @@ begin
 
   // Middleware global
   THorse.Use(@MiddlewareCORS);
+  // Limita requisicoes por IP (configuravel por ERP_RATE_LIMIT_*)
+  THorse.Use(@MiddlewareRateLimit);
   // Devolve a conexao da thread ao pool ao fim de cada requisicao
   THorse.Use(@MiddlewareConexao);
 
@@ -123,6 +127,7 @@ begin
 
   WriteLn('=== ERP 2026 API REST ===');
   WriteLn('Servidor iniciado na porta ', LPorta);
+  WriteLn('Rate limit: ', DescricaoRateLimit);
   WriteLn('Endpoints disponíveis:');
   WriteLn('  GET  /api/health');
   WriteLn('  POST /api/login');

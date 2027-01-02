@@ -30,6 +30,10 @@ o caminho absoluto de uma máquina específica.
 | `ERP_API_POOL` | `8` | Conexões simultâneas com o Firebird, limitada a 2..64. |
 | `ERP_API_PORTA` | `9000` | Porta HTTP da API (1..65535). Útil para subir uma instância temporária de teste sem derrubar a 9000. |
 | `ERP_CORS_ORIGEM` | vazio | Origem única, lista separada por vírgula (ex.: `https://app.empresa.com.br,https://pdv.empresa.com.br`) ou `*` (libera qualquer origem em desenvolvimento). |
+| `ERP_RATE_LIMIT_MAX` | `600` | Requisições permitidas por IP em cada janela; `0` desativa o rate limiting (em produção emite aviso no stderr). |
+| `ERP_RATE_LIMIT_JANELA_SEG` | `60` | Tamanho da janela do rate limiting em segundos (1..3600). |
+| `ERP_RATE_LIMIT_LOGIN_MAX` | `30` | Limite extra por IP para `POST /api/login` na mesma janela; `0` desativa o limite extra. |
+| `ERP_PROXY_CONFIAVEL` | vazio | `1`/`true`/`sim` faz o rate limiting usar o último IP de `X-Forwarded-For` (proxy reverso confiável). Vazio usa o IP do socket. |
 
 Com `ERP_AMBIENTE=producao` (ou `ERP_PRODUCAO=1`) e sem
 `ERP_JWT_SECRET` forte, a API **não inicia**: imprime o erro e sai com
@@ -48,6 +52,21 @@ padrão e imprime um aviso no `stderr`.
   `ERP_CORS_ORIGEM` vazio: **CORS fica fechado** (nenhum
   `Access-Control-Allow-Origin` é emitido) e a API imprime um aviso no
   `stderr`. Configure a lista de origens permitidas no servidor.
+
+### Rate limiting e proxy reverso (operação)
+
+A API limita requisições por IP em janela fixa (`ERP_RATE_LIMIT_*`). Ao
+exceder responde `429` com JSON de erro, `Retry-After` e cabeçalhos
+`X-RateLimit-Limit`, `X-RateLimit-Remaining` e `X-RateLimit-Reset` (segundos
+até reiniciar a janela). `GET /api/health` fica isento para monitoramento e
+`POST /api/login` tem limite extra configurável.
+
+Atrás de um proxy HTTPS (nginx/IIS/ARR), defina `ERP_PROXY_CONFIAVEL=1` para
+o limite usar o último IP de `X-Forwarded-For`. Sem proxy reverso, deixe
+vazio para não aceitar cabeçalho forjado pelo cliente. Exemplos prontos em
+`Documentacao\Exemplos\nginx-erp2026.conf` e
+`Documentacao\Exemplos\iis-web.config`, e o passo a passo completo em
+`Documentacao\MANUAL_DEPLOY_PRODUCAO.md`.
 
 ## Emissão fiscal (Desktop)
 
@@ -215,4 +234,5 @@ Para uma sessão apenas, use `set` em vez de `setx`.
 - A API continua usando HTTP simples; para publicar fora da rede local,
   coloque-a atrás de um proxy HTTPS (IIS, nginx ou similar). Os builds
   **release** do Android exigem HTTPS (cleartext bloqueado); os builds
-  **debug** continuam aceitando HTTP local.
+  **debug** continuam aceitando HTTP local. O manual de deploy, proxy,
+  monitoramento e atualização está em `Documentacao\MANUAL_DEPLOY_PRODUCAO.md`.

@@ -62,3 +62,11 @@ jobs:
       - name: Rodar os 9 smokes
         shell: pwsh
         run: powershell -NoProfile -ExecutionPolicy Bypass -File Scripts\testes\api_todos.ps1
+
+      - name: Teste de CORS configuravel (D11)
+        shell: pwsh
+        run: powershell -NoProfile -ExecutionPolicy Bypass -File Scripts\testes\api_cors.ps1
+
+      - name: Teste de rate limiting (operacao)
+        shell: pwsh
+        run: powershell -NoProfile -ExecutionPolicy Bypass -File Scripts\testes\api_rate_limit.ps1
