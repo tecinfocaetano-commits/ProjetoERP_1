@@ -38,6 +38,8 @@ type
     edtCest: TEdit;
     lblCfopVenda: TLabel;
     edtCfopVenda: TEdit;
+    lblTipo: TLabel;
+    cmbTipo: TComboBox;
     lblPrecoCusto: TLabel;
     edtPrecoCusto: TEdit;
     lblPrecoVenda: TLabel;
@@ -72,6 +74,7 @@ type
     procedure edtMargemLucroExit(Sender: TObject);
     procedure btnCoresClick(Sender: TObject);
     procedure btnSelecionarImagemClick(Sender: TObject);
+    procedure cmbTipoChange(Sender: TObject);
   protected
     procedure HabilitarCampos(AHabilitar: Boolean); override;
     procedure LimparCampos; override;
@@ -142,6 +145,13 @@ begin
     cmbStatus.Items.Add('Inativo');
     cmbStatus.ItemIndex := 0;
 
+    // Tipo do produto: 'P' produto (comportamento padrao) ou 'S' servico
+    cmbTipo.Items.Clear;
+    cmbTipo.Items.Add('Produto');
+    cmbTipo.Items.Add('Serviço');
+    cmbTipo.ItemIndex := 0;
+    cmbTipoChange(nil);
+
     // Permissões e estado inicial (mesmo contrato da classe base)
     CarregarPermissoesDaTela;
     ConfigurarEstado(efNavegando);
@@ -169,6 +179,7 @@ begin
   with dbGrid.Columns.Add do begin Title.Caption := 'ID'; FieldName := 'ID'; Width := 50; end;
   with dbGrid.Columns.Add do begin Title.Caption := 'Código'; FieldName := 'CODIGO'; Width := 80; end;
   with dbGrid.Columns.Add do begin Title.Caption := 'Descrição'; FieldName := 'DESCRICAO'; Width := 250; end;
+  with dbGrid.Columns.Add do begin Title.Caption := 'Tipo'; FieldName := 'TIPO_DESC'; Width := 70; end;
   with dbGrid.Columns.Add do begin Title.Caption := 'Preço Venda'; FieldName := 'PRECO_VENDA'; Width := 100; end;
   with dbGrid.Columns.Add do begin Title.Caption := 'NCM'; FieldName := 'NCM'; Width := 80; end;
   with dbGrid.Columns.Add do begin Title.Caption := 'Ativo'; FieldName := 'ATIVO'; Width := 50; end;
@@ -393,7 +404,9 @@ procedure TfrmProdutos.CarregarDados(const AFiltro: string);
 var
   LSQL: string;
 begin
-  LSQL := 'SELECT ID, CODIGO, DESCRICAO, PRECO_VENDA, NCM, ATIVO FROM PRODUTO WHERE EMPRESA_ID = :EMP';
+  LSQL := 'SELECT ID, CODIGO, DESCRICAO, ' +
+    'CASE TIPO WHEN ''S'' THEN ''Serviço'' ELSE ''Produto'' END AS TIPO_DESC, ' +
+    'PRECO_VENDA, NCM, ATIVO FROM PRODUTO WHERE EMPRESA_ID = :EMP';
   if AFiltro <> '' then
     LSQL := LSQL + ' AND (UPPER(DESCRICAO) CONTAINING UPPER(:FILTRO) OR CODIGO CONTAINING :FILTRO2 OR CODIGO_BARRAS CONTAINING :FILTRO3)';
   LSQL := LSQL + ' ORDER BY DESCRICAO';
@@ -430,7 +443,8 @@ begin
   edtEstoqueMin.Enabled := AHabilitar;
   edtEstoqueMax.Enabled := AHabilitar;
   cmbStatus.Enabled := AHabilitar;
-  chkControlaEstoque.Enabled := AHabilitar;
+  cmbTipo.Enabled := AHabilitar;
+  chkControlaEstoque.Enabled := AHabilitar and (cmbTipo.ItemIndex <> 1);
   mmoObservacoes.Enabled := AHabilitar;
   cmbFornecedor.Enabled := AHabilitar;
   cmbProdutoFiscal.Enabled := AHabilitar;
@@ -438,6 +452,13 @@ begin
   edtPesoBruto.Enabled := AHabilitar;
   edtImagem.Enabled := AHabilitar;
   btnSelecionarImagem.Enabled := AHabilitar;
+end;
+
+procedure TfrmProdutos.cmbTipoChange(Sender: TObject);
+begin
+  if cmbTipo.ItemIndex = 1 then
+    chkControlaEstoque.Checked := False;
+  chkControlaEstoque.Enabled := cmbTipo.Enabled and (cmbTipo.ItemIndex <> 1);
 end;
 
 procedure TfrmProdutos.btnSelecionarImagemClick(Sender: TObject);
@@ -478,7 +499,9 @@ begin
   edtEstoqueMin.Text := '0';
   edtEstoqueMax.Text := '0';
   cmbStatus.ItemIndex := 0;
+  cmbTipo.ItemIndex := 0;
   chkControlaEstoque.Checked := True;
+  cmbTipoChange(nil);
   mmoObservacoes.Clear;
   cmbFornecedor.ItemIndex := 0;
   cmbProdutoFiscal.ItemIndex := 0;
@@ -518,6 +541,16 @@ begin
       edtEstoqueMin.Text := FormatFloat('#,##0.0000', LQuery.FieldByName('ESTOQUE_MINIMO').AsFloat);
       edtEstoqueMax.Text := FormatFloat('#,##0.0000', LQuery.FieldByName('ESTOQUE_MAXIMO').AsFloat);
       chkControlaEstoque.Checked := LQuery.FieldByName('CONTROLA_ESTOQUE').AsString = 'S';
+      if LQuery.FindField('TIPO') <> nil then
+      begin
+        if Trim(LQuery.FieldByName('TIPO').AsString) = 'S' then
+          cmbTipo.ItemIndex := 1
+        else
+          cmbTipo.ItemIndex := 0;
+      end
+      else
+        cmbTipo.ItemIndex := 0;
+      cmbTipoChange(nil);
 
       if LQuery.FieldByName('ATIVO').AsString = 'A' then
         cmbStatus.ItemIndex := 0
@@ -720,7 +753,12 @@ begin
     LProduto.MargemLucro := StrToFloatDef(edtMargemLucro.Text, 0);
     LProduto.EstoqueMinimo := StrToFloatDef(edtEstoqueMin.Text, 0);
     LProduto.EstoqueMaximo := StrToFloatDef(edtEstoqueMax.Text, 0);
-    LProduto.ControlaEstoque := chkControlaEstoque.Checked;
+    if cmbTipo.ItemIndex = 1 then
+      LProduto.Tipo := 'S'
+    else
+      LProduto.Tipo := 'P';
+    LProduto.ControlaEstoque := chkControlaEstoque.Checked and
+      (LProduto.Tipo <> 'S');
     LProduto.Observacoes := mmoObservacoes.Text;
     if cmbStatus.ItemIndex = 0 then
       LProduto.Ativo := 'A'

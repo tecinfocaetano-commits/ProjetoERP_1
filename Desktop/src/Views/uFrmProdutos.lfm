@@ -156,6 +156,22 @@ inherited frmProdutos: TfrmProdutos
         MaxLength = 5
         TabOrder = 8
       end
+      object lblTipo: TLabel
+        Left = 340
+        Height = 16
+        Top = 114
+        Width = 80
+        Caption = 'Tipo:'
+      end
+      object cmbTipo: TComboBox
+        Left = 340
+        Height = 25
+        Top = 132
+        Width = 140
+        Style = csDropDownList
+        TabOrder = 25
+        OnChange = cmbTipoChange
+      end
       object lblPrecoCusto: TLabel
         Left = 16
         Height = 16

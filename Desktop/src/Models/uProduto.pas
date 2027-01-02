@@ -41,6 +41,7 @@ type
     FPesoLiquido: Double;
     FPesoBruto: Double;
     FControlaEstoque: Boolean;
+    FTipo: string;
     FAtivo: Char;
     FImagem: string;
     FObservacoes: string;
@@ -74,6 +75,8 @@ type
     property PesoLiquido: Double read FPesoLiquido write FPesoLiquido;
     property PesoBruto: Double read FPesoBruto write FPesoBruto;
     property ControlaEstoque: Boolean read FControlaEstoque write FControlaEstoque;
+    { 'P' = produto (padrão) ou 'S' = serviço (não controla estoque) }
+    property Tipo: string read FTipo write FTipo;
     property Ativo: Char read FAtivo write FAtivo;
     property Imagem: string read FImagem write FImagem;
     property Observacoes: string read FObservacoes write FObservacoes;
@@ -93,6 +96,7 @@ begin
   FUnidadeId := 0;
   FAtivo := 'A';
   FControlaEstoque := True;
+  FTipo := 'P';
   FPrecoCusto := 0;
   FPrecoVenda := 0;
   FMargemLucro := 0;

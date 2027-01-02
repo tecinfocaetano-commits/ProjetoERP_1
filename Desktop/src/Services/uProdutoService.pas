@@ -11,7 +11,8 @@ unit uProdutoService;
              são anuláveis; F13 valida pesos/Alíquotas não negativos,
              fornecedor ativo da empresa, produto fiscal ativo da
              empresa, imagem até 255 caracteres e persiste também
-             CFOP_COMPRA/CST/ALIQ).
+             CFOP_COMPRA/CST/ALIQ; TIPO 'P' produto / 'S' serviço,
+             com serviço forçando CONTROLA_ESTOQUE='N').
   ============================================================ }
 
 interface
@@ -61,6 +62,16 @@ procedure TProdutoService.Validar(AObj: TProduto);
 var
   LEmpresaId: Int64;
 begin
+  AObj.Tipo := UpperCase(Trim(AObj.Tipo));
+  if AObj.Tipo = '' then
+    AObj.Tipo := 'P';
+  if (AObj.Tipo <> 'P') and (AObj.Tipo <> 'S') then
+    raise Exception.Create(
+      'Tipo do produto inválido (use P para produto ou S para serviço).');
+  { serviço nunca controla estoque (CK_PRODUTO_SERV_ESTOQUE) }
+  if AObj.Tipo = 'S' then
+    AObj.ControlaEstoque := False;
+
   ValidarCampoObrigatorio(AObj.Descricao, 'Descrição');
   if AObj.CategoriaId <= 0 then
     raise Exception.Create('Selecione a Categoria do produto.');
@@ -189,6 +200,12 @@ begin
         Result.Imagem := LQuery.FieldByName('IMAGEM').AsString;
       Result.ControlaEstoque :=
         LQuery.FieldByName('CONTROLA_ESTOQUE').AsString = 'S';
+      if LQuery.FindField('TIPO') <> nil then
+      begin
+        Result.Tipo := Trim(LQuery.FieldByName('TIPO').AsString);
+        if Result.Tipo = '' then
+          Result.Tipo := 'P';
+      end;
       Result.Ativo := LQuery.FieldByName('ATIVO').AsString[1];
       Result.Observacoes := LQuery.FieldByName('OBSERVACOES').AsString;
       if (LQuery.FindField('FORNECEDOR_ID') <> nil) and
@@ -225,12 +242,12 @@ const
            'ALIQ_ICMS, ALIQ_PIS, ALIQ_COFINS, PRECO_CUSTO, PRECO_VENDA, ' +
            'MARGEM_LUCRO, ESTOQUE_MINIMO, ESTOQUE_MAXIMO, ' +
            'CONTROLA_ESTOQUE, ATIVO, FORNECEDOR_ID, PESO_LIQUIDO, ' +
-           'PESO_BRUTO, IMAGEM, OBSERVACOES, PRODUTO_FISCAL_ID, GRADE_ID';
+           'PESO_BRUTO, IMAGEM, OBSERVACOES, PRODUTO_FISCAL_ID, GRADE_ID, TIPO';
   VALORES_PARAM = ':EMP, :CAT, :UNID, :COD, :BAR, :DESC, :PDV, ' +
                   ':NCM, :CEST, :CFOP, :CFOPC, :CSTI, :CSTP, :CSTC, ' +
                   ':ALII, :ALIP, :ALIC, :CUSTO, :VENDA, :MARGEM, ' +
                   ':MIN, :MAX, :CTRL, :ATIVO, :FORN, :PESOL, :PESOB, ' +
-                  ':IMG, :OBS, :PFISCAL, :GRADE';
+                  ':IMG, :OBS, :PFISCAL, :GRADE, :TIPO';
 var
   LNulls: array of string;
   LCtrl: string;
@@ -265,7 +282,7 @@ begin
        'NCM', 'CEST', 'CFOP', 'CFOPC', 'CSTI', 'CSTP', 'CSTC',
        'ALII', 'ALIP', 'ALIC', 'CUSTO', 'VENDA', 'MARGEM',
        'MIN', 'MAX', 'CTRL', 'ATIVO', 'FORN', 'PESOL', 'PESOB',
-       'IMG', 'OBS', 'PFISCAL', 'GRADE'],
+       'IMG', 'OBS', 'PFISCAL', 'GRADE', 'TIPO'],
       [IntToStr(AObj.EmpresaId), IntToStr(AObj.CategoriaId),
        IntToStr(AObj.UnidadeId), AObj.Codigo, AObj.CodigoBarras,
        AObj.Descricao, AObj.DescricaoPDV, AObj.Ncm, AObj.Cest,
@@ -277,7 +294,7 @@ begin
        LCtrl, AObj.Ativo, IntToStr(AObj.FornecedorId),
        FloatToStr(AObj.PesoLiquido), FloatToStr(AObj.PesoBruto),
        Trim(AObj.Imagem), AObj.Observacoes,
-       IntToStr(AObj.ProdutoFiscalId), IntToStr(AObj.GradeId)],
+       IntToStr(AObj.ProdutoFiscalId), IntToStr(AObj.GradeId), AObj.Tipo],
       LNulls);
 
     LogOperacao('PRODUTO', 'I', Result);
@@ -320,7 +337,7 @@ const
                  'FORNECEDOR_ID = :FORN, PESO_LIQUIDO = :PESOL, ' +
                  'PESO_BRUTO = :PESOB, IMAGEM = :IMG, ' +
                  'OBSERVACOES = :OBS, PRODUTO_FISCAL_ID = :PFISCAL, ' +
-                 'GRADE_ID = :GRADE';
+                 'GRADE_ID = :GRADE, TIPO = :TIPO';
 var
   LNulls: array of string;
   LCtrl: string;
@@ -353,7 +370,7 @@ begin
        'NCM', 'CEST', 'CFOP', 'CFOPC', 'CSTI', 'CSTP', 'CSTC',
        'ALII', 'ALIP', 'ALIC', 'CUSTO', 'VENDA', 'MARGEM',
        'MIN', 'MAX', 'CTRL', 'ATIVO', 'FORN', 'PESOL', 'PESOB',
-       'IMG', 'OBS', 'PFISCAL', 'GRADE'],
+       'IMG', 'OBS', 'PFISCAL', 'GRADE', 'TIPO'],
       [IntToStr(AObj.CategoriaId), IntToStr(AObj.UnidadeId),
        AObj.Codigo, AObj.CodigoBarras, AObj.Descricao, AObj.DescricaoPDV,
        AObj.Ncm, AObj.Cest, AObj.CfopVenda, AObj.CfopCompra,
@@ -365,7 +382,7 @@ begin
        LCtrl, AObj.Ativo, IntToStr(AObj.FornecedorId),
        FloatToStr(AObj.PesoLiquido), FloatToStr(AObj.PesoBruto),
        Trim(AObj.Imagem), AObj.Observacoes,
-       IntToStr(AObj.ProdutoFiscalId), IntToStr(AObj.GradeId)],
+       IntToStr(AObj.ProdutoFiscalId), IntToStr(AObj.GradeId), AObj.Tipo],
       LNulls);
 
     LogOperacao('PRODUTO', 'U', AObj.Id);

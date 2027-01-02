@@ -276,7 +276,7 @@ Plano proposto:
 
 ## 6. Melhoria da nota de entrada para serviços e notas de prefeitura
 
-**Implementado até o marco 3.124:**
+**Implementado até o marco 3.125:**
 - 3.93: NFS-e nacional 1.01 (`infNFSe`, provedor `NACIONAL`) no parser e no
   importador, com chave interna de 43 posições e rastro em `IMPORTACAO_XML_ITEM`.
 - 3.122: XML municipal legado ABRASF/Sigcorp/Beta (`InfNfse`/`infNFS-e`,
@@ -304,6 +304,16 @@ Plano proposto:
   oculto. Smoke `api_f2.ps1` ampliado (valores default de NF-e e serviço
   RPS/BETA com dados de serviço); API recompilada/reiniciada (PID 2548),
   `api_todos.ps1` 9/9 OK.
+- 3.125: cadastro de produto com tipo de serviço — migração aditiva 028
+  (`Banco\028_produto_tipo.sql` + rollback) adiciona `PRODUTO.TIPO`
+  (`'P'` produto / `'S'` serviço, default `'P'`, `CHECK` de valores e
+  `CK_PRODUTO_SERV_ESTOQUE` exigindo `CONTROLA_ESTOQUE='N'` em serviço);
+  `TProduto`/`TProdutoService` validam/normalizam o tipo (serviço força
+  estoque `N`), persistem no INSERT/UPDATE e devolvem na busca; `uFrmProdutos`
+  ganhou combo Tipo (desabilita/desmarca estoque em serviço), coluna Tipo no
+  grid e carga/gravação do campo; `TestProdutoTipoServico` em
+  `uCadastrosFase1Test.pas` (suíte desktop 498/498); `schema_canonico.sql`
+  regenerado (701 campos, 55 tabelas, 54 generators).
 
 **Pendências opcionais (fora do escopo fechado):**
 1. **Detecção de outros documentos**: `infCTe` (CT-e), `infCFe` (CF-e) —
@@ -313,8 +323,9 @@ Plano proposto:
    ISS/PIS/COFINS/INSS, alíquota e provedor; adapters dedicados por provedor
    (Sigcorp/Beta) permanecem no plano da F16.
 3. **Serviços de comunicação e internet** entram como item de serviço sem
-   NCM/CFOP/estoque; o cadastro de produto ainda não ganhou `TIPO='S'` com
-   `CONTROLA_ESTOQUE='N'` (opcional).
+   NCM/CFOP/estoque; o cadastro de produto ganhou `TIPO='S'` com
+   `CONTROLA_ESTOQUE='N'` no marco 3.125 (opcional concluído; a API ainda
+   não expõe `tipo` no JSON de produto).
 4. **Auditoria e dedupe**: já registra tipo/provedor em `LOG_SISTEMA` e no
    rastro; a chave interna inclui tipo/provedor, evitando colisão entre
    documentos.

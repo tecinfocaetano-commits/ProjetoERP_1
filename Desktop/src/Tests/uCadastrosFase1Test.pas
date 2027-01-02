@@ -1337,6 +1337,8 @@ var
             'o preço de venda deve voltar do banco');
           AssertTrue(LLido.ControlaEstoque,
             'CONTROLA_ESTOQUE = S deve voltar como True');
+          AssertEquals('P', LLido.Tipo,
+            'o tipo padrao do produto deve ser P');
           AssertEquals('0', IntToStr(LLido.GradeId),
             'GRADE_ID NULL deve voltar como 0');
         finally
@@ -1885,6 +1887,81 @@ var
       except
         on E: Exception do
           ASuite.AddResult('TestProdutoF13ImagemLonga', False, E.Message);
+      end;
+    finally
+      if LId > 0 then
+        try
+          LProdutoService.Excluir(LId);
+        except
+        end;
+      LProduto.Free;
+    end;
+  end;
+
+  procedure TestProdutoTipoServico;
+  var
+    LProduto, LLido: TProduto;
+    LId: Int64;
+    LRecusou: Boolean;
+  begin
+    LId := 0;
+    LProduto := TProduto.Create;
+    try
+      try
+        ConfigurarProdutoF13(LProduto, 'SERVICO TESTE ' + LSufixo);
+        LProduto.Tipo := 'S';
+        LProduto.ControlaEstoque := True;
+        LId := LProdutoService.Inserir(LProduto);
+        AssertTrue(LId > 0, 'o INSERT do servico deve devolver o ID');
+
+        LQuery.Close;
+        LQuery.SQL.Text :=
+          'SELECT TIPO, CONTROLA_ESTOQUE FROM PRODUTO WHERE ID = :ID';
+        LQuery.ParamByName('ID').AsLargeInt := LId;
+        LQuery.Open;
+        AssertEquals('S', Trim(LQuery.FieldByName('TIPO').AsString),
+          'TIPO S deve ser persistido');
+        AssertEquals('N', Trim(LQuery.FieldByName('CONTROLA_ESTOQUE').AsString),
+          'servico deve forcar CONTROLA_ESTOQUE=N');
+        LQuery.Close;
+
+        LLido := LProdutoService.BuscarPorId(LId);
+        try
+          AssertNotNull(LLido, 'BuscarPorId deve achar o servico');
+          AssertEquals('S', LLido.Tipo, 'o tipo servico deve voltar do banco');
+          AssertTrue(not LLido.ControlaEstoque,
+            'servico nao pode controlar estoque');
+        finally
+          LLido.Free;
+        end;
+
+        { UPDATE para produto com controle de estoque }
+        LProduto.Id := LId;
+        LProduto.Tipo := 'P';
+        LProduto.ControlaEstoque := True;
+        AssertTrue(LProdutoService.Atualizar(LProduto),
+          'Atualizar para produto deve retornar True');
+        LLido := LProdutoService.BuscarPorId(LId);
+        try
+          AssertEquals('P', LLido.Tipo, 'o tipo produto deve voltar do banco');
+          AssertTrue(LLido.ControlaEstoque,
+            'produto pode controlar estoque');
+        finally
+          LLido.Free;
+        end;
+
+        { tipo invalido e recusado antes do INSERT }
+        LProduto.Id := 0;
+        LProduto.Tipo := 'X';
+        LRecusou := InserirProdutoFalhouF13(LProduto);
+        AssertTrue(LRecusou, 'tipo invalido deve ser recusado');
+
+        AssertTrue(LProdutoService.Excluir(LId), 'Excluir deve retornar True');
+        LId := 0;
+        ASuite.AddResult('TestProdutoTipoServico', True, '');
+      except
+        on E: Exception do
+          ASuite.AddResult('TestProdutoTipoServico', False, E.Message);
       end;
     finally
       if LId > 0 then
@@ -2767,6 +2844,7 @@ begin
     TestProdutoF13FornecedorInvalido;
     TestProdutoF13ProdutoFiscalInvalido;
     TestProdutoF13ImagemLonga;
+    TestProdutoTipoServico;
     TestUsuarioCicloCompleto;
     TestUsuarioLoginDuplicado;
     TestUsuarioSenhaCurta;
