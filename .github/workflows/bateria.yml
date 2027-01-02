@@ -26,6 +26,10 @@ jobs:
         shell: cmd
         run: Scripts\run_tests.bat
 
+      - name: Validade do certificado no validador local de NF-e
+        shell: pwsh
+        run: powershell -NoProfile -ExecutionPolicy Bypass -File Scripts\testes\fiscal_certificado.ps1
+
       - name: Build do app de bipagem (:bipe)
         shell: cmd
         run: Scripts\build_bipe.bat

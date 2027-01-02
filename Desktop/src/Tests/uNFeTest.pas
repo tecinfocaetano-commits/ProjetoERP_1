@@ -29,7 +29,8 @@ interface
 
 uses
   Classes, SysUtils, SQLDB, uAssert, uConexao, uSessao, uACBrHelper,
-  uNFeXmlService, uConfiguracaoService, uImportacaoXmlMapService;
+  uNFeXmlService, uConfiguracaoService, uImportacaoXmlMapService,
+  uCertificadoDigital;
 
 type
   { TNFeTest }
@@ -1174,6 +1175,53 @@ var
     end;
   end;
 
+  { Validade do certificado digital (marco 3.120): comparação pura de
+    período, usada antes de assinar o XML na validação local e na
+    emissão real. }
+  procedure TestCertificadoPeriodoValido;
+  var
+    LMensagem: string;
+    LRef: TDateTime;
+  begin
+    try
+      LRef := EncodeDate(2027, 1, 1) + 0.5;
+
+      AssertTrue(PeriodoCertificadoValido(
+        EncodeDate(2026, 1, 1), EncodeDate(2028, 1, 1), LMensagem, LRef),
+        'certificado dentro da validade deve ser aceito');
+      AssertEquals('', LMensagem, 'certificado válido não deve gerar mensagem');
+
+      AssertFalse(PeriodoCertificadoValido(
+        EncodeDate(2025, 1, 1), EncodeDate(2026, 12, 31), LMensagem, LRef),
+        'certificado vencido deve ser recusado');
+      AssertTrue(Pos('vencido', LowerCase(LMensagem)) > 0,
+        'mensagem deve indicar certificado vencido: ' + LMensagem);
+      AssertTrue(Pos('31/12/2026', LMensagem) > 0,
+        'mensagem deve trazer a data de vencimento: ' + LMensagem);
+
+      AssertFalse(PeriodoCertificadoValido(
+        EncodeDate(2027, 1, 2), EncodeDate(2028, 1, 1), LMensagem, LRef),
+        'certificado ainda não válido deve ser recusado');
+      AssertTrue(Pos('ainda', LowerCase(LMensagem)) > 0,
+        'mensagem deve indicar período de validade futuro: ' + LMensagem);
+
+      AssertTrue(PeriodoCertificadoValido(
+        EncodeDate(2026, 1, 1), LRef, LMensagem, LRef),
+        'limite de vencimento no instante de referência deve ser aceito');
+
+      AssertFalse(PeriodoCertificadoValido(
+        EncodeDate(2026, 1, 1), 0, LMensagem, LRef),
+        'certificado sem data de validade deve ser recusado');
+      AssertTrue(Pos('validade', LowerCase(LMensagem)) > 0,
+        'mensagem deve indicar ausência de validade: ' + LMensagem);
+
+      ASuite.AddResult('TestNFeCertificadoPeriodoValido', True, '');
+    except
+      on E: Exception do
+        ASuite.AddResult('TestNFeCertificadoPeriodoValido', False, E.Message);
+    end;
+  end;
+
   { XML de NF-e (com prefixo de namespace de proposito) importado como
     nota de entrada: fornecedor por CNPJ, produto por codigo, fiscal do
     documento e recusa da mesma chave na segunda tentativa. }
@@ -2017,6 +2065,7 @@ begin
     TestCarregarConfiguracaoFiscal;
     TestModoHomologacao;
     TestDestinatarioOpcionalNFCe;
+    TestCertificadoPeriodoValido;
     TestImportarXmlNotaEntrada;
     TestParserNFS_eSemBanco;
     TestImportacaoNFS_eRastro;

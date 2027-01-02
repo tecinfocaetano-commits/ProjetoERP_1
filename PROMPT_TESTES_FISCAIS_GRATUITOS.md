@@ -47,7 +47,7 @@ prévio do projeto além dos comandos e regras abaixo.
 | Firebird 5 | `C:\Program Files\Firebird\Firebird_5_0\isql.exe`, usuário `SYSDBA`, senha `masterkey`, banco `Banco\dados.fdb` |
 | Login do ERP | `admin` / `admin123` |
 | Certificado local | `C:\certificados\teste.pfx`, senha `teste123` (gerado por `Scripts\gerar_certificado_teste.ps1`) |
-| Kit externo (opcional) | `C:\Users\Charles\AppData\Local\Temp\opencode\cert_kit\`, senha `123456` — 3 `.pfx` **autoassinados** (válido, vencido e "homologação") |
+| Certificado vencido | `Scripts\gerar_certificado_teste.ps1 -Vencido` (grava `C:\certificados\teste_vencido.pfx`, fora do repo) |
 | Schemas | `Desktop\bin\schemas` (já presentes) |
 
 Os certificados acima são **autoassinados**: servem para assinar e validar o
@@ -89,7 +89,7 @@ cd /d C:\Users\Charles\Documents\ProjetoERP_1
 Scripts\run_tests.bat
 ```
 
-Esperado: `Total: 385 | Passou: 385 | Falhou: 0`.
+Esperado: `Total: 491 | Passou: 491 | Falhou: 0`.
 
 Testes relevantes dentro dela:
 - `TestNFeGerarNFCe` — emissão simulada de NFC-e (`GerarNFCe` →
@@ -100,6 +100,8 @@ Testes relevantes dentro dela:
 - `TestImportarXmlNotaEntrada` — XML com prefixo de namespace, fornecedor por
   CNPJ, produto por código, NCM/CFOP/CST/quantidade conferidos, chave
   duplicada recusada e auditoria `XML_FISCAL/IMPORTACAO_XML`;
+- `TestNFeCertificadoPeriodoValido` — período do certificado (válido, vencido,
+  ainda não válido, limite do vencimento e ausência de validade);
 - testes de CC-e, inutilização, manifestação e DANFE (a "baixa" e a geração
   de XML da rotina fiscal).
 
@@ -107,8 +109,6 @@ Testes relevantes dentro dela:
 
 ```bat
 Scripts\validar_nfe.bat 1003 C:\certificados\teste.pfx teste123
-REM alternativa com o kit externo:
-Scripts\validar_nfe.bat 1003 C:\Users\Charles\AppData\Local\Temp\opencode\cert_kit\certificado_valido-123456.pfx 123456
 ```
 
 Esperado (exit code `0`):
@@ -125,8 +125,15 @@ Artefatos em `Desktop\bin\nfe\`: `validacao_1003.txt` e `<chave>-nfe.xml`.
 O XML é um documento 4.00 completo, assinado e validado contra os schemas —
 é o teste local mais próximo da realidade. **Não tem protocolo da SEFAZ.**
 
-> Nota de gap: o validador atual **não checa validade do certificado**. O
-> `.pfx` vencido do kit também passa. Registre isso como melhoria futura.
+> **Validade do certificado (marco 3.120):** o validador agora recusa
+> certificado vencido, ainda não válido, com senha incorreta ou ausente, sem
+> assinar o XML. Para conferir a recusa, gere um `.pfx` vencido fora do repo
+> com `powershell -ExecutionPolicy Bypass -File Scripts\gerar_certificado_teste.ps1 -Vencido`
+> e rode `Scripts\validar_nfe.bat 1003 C:\certificados\teste_vencido.pfx teste123`
+> (deve sair com `ERRO=Certificado digital vencido em ...` e exit code `1`).
+> O smoke `Scripts\testes\fiscal_certificado.ps1` cobre os 4 casos
+> (válido/vencido/senha incorreta/arquivo ausente) com certificados
+> temporários e restaura os artefatos.
 
 ### 3.3 Gerar o PDF (DANFE off-line)
 

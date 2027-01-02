@@ -204,6 +204,10 @@
         <IsPartOfProject Value="True"/>
       </Unit>
       <Unit>
+        <Filename Value="src/Services/uCertificadoDigital.pas"/>
+        <IsPartOfProject Value="True"/>
+      </Unit>
+      <Unit>
         <Filename Value="src/Services/uACBrHelper.pas"/>
         <IsPartOfProject Value="True"/>
       </Unit>

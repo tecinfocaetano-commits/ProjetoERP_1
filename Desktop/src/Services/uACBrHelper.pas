@@ -62,6 +62,7 @@ type
     function GerarSimulada(APedidoId: Int64; const ANatureza: string): TACBrDadosNFe;
 {$IFDEF ACBR}
     function GetACBrNFe: TACBrNFe;
+    procedure ValidarValidadeCertificado;
     procedure ConfigurarACBr(AExigirCertificado: Boolean = True);
     function EmitirReal(APedidoId: Int64; const ANatureza: string;
       AModelo: Integer; ASomenteValidar: Boolean = False): TACBrDadosNFe;
@@ -146,7 +147,8 @@ type
 implementation
 
 uses
-  uConexao, SQLDB, uAuditoria, uSessao, uNFeXmlService, uNotaSaidaService;
+  uConexao, SQLDB, uAuditoria, uSessao, uNFeXmlService, uNotaSaidaService,
+  uCertificadoDigital;
 
 { Extrai só os dígitos (usado fora do bloco ACBR para validar a chave). }
 function SoDigitos(const AValor: string): string;
@@ -803,6 +805,23 @@ begin
   Result := FACBrNFe;
 end;
 
+procedure TACBrHelper.ValidarValidadeCertificado;
+var
+  LInicio, LVencimento: TDateTime;
+  LMensagem: string;
+begin
+  if FCaminhoCertificado = '' then
+    raise Exception.Create('Certificado digital não configurado.');
+  if not FileExists(FCaminhoCertificado) then
+    raise Exception.Create(
+      'Certificado digital não encontrado: ' + FCaminhoCertificado);
+  if FSenhaCertificado = '' then
+    raise Exception.Create('Senha do certificado digital não informada.');
+  if not VerificarValidadeCertificadoPFX(FCaminhoCertificado,
+    FSenhaCertificado, LInicio, LVencimento, LMensagem) then
+    raise Exception.Create(LMensagem);
+end;
+
 procedure TACBrHelper.ConfigurarACBr(AExigirCertificado: Boolean);
 var
   LNFe: TACBrNFe;
@@ -812,9 +831,13 @@ begin
       'Pasta de schemas da NF-e não encontrada: ' + FCaminhoSchemas +
       '. Execute Scripts\preparar_acbr.bat.');
 
-  if AExigirCertificado and (not FileExists(FCaminhoCertificado)) then
-    raise Exception.Create(
-      'Certificado digital não encontrado: ' + FCaminhoCertificado);
+  if AExigirCertificado then
+  begin
+    if not FileExists(FCaminhoCertificado) then
+      raise Exception.Create(
+        'Certificado digital não encontrado: ' + FCaminhoCertificado);
+    ValidarValidadeCertificado;
+  end;
 
   ForceDirectories(FCaminhoSalvar);
 
@@ -1534,10 +1557,9 @@ begin
     begin
       LNota.GerarXML;
 
-      if (FCaminhoCertificado <> '') and
-         FileExists(FCaminhoCertificado) and
-         (FSenhaCertificado <> '') then
+      if FCaminhoCertificado <> '' then
       begin
+        ValidarValidadeCertificado;
         try
           LNota.Assinar;
           LNota.Validar;

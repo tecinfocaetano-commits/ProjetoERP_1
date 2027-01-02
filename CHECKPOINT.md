@@ -1,4 +1,4 @@
-# CHECKPOINT - último ponto de parada (01/01/2027, F10 API - exclusão lógica - marco 3.119)
+# CHECKPOINT - último ponto de parada (01/01/2027, validade do certificado no validador local de NF-e/NFC-e - marco 3.120)
 
 > Documento de retomada. **Leia só este arquivo para continuar.**
 > O log vivo (decisões + backlog + executado) fica em
@@ -15,7 +15,7 @@
    este texto pode estar um passo atrás.
 3. Ler "Estado atual" abaixo e abrir os arquivos citados.
 4. `Scripts\build_desktop.bat` (deve linkar) e `Scripts\run_tests.bat`
-   (deve dar **490/490**). Ruído conhecido: `InitializeFppkg failed`.
+   (deve dar **491/491**). Ruído conhecido: `InitializeFppkg failed`.
    Para o Android: `Scripts\run_tests_android.bat` (**21/21** no `:app`,
    `:bipe`/`:pdv` sem testes JVM; cobre `:app`, `:bipe` e `:pdv`),
    `Scripts\build_pdv.bat` (APK do PDV) e `Scripts\build_bipe.bat` (APK do Bipe).
@@ -24,7 +24,9 @@
    (uma vez, gera `C:\certificados\teste.pfx`) e `Scripts\validar_nfe.bat 1003`
    (ou `Scripts\validar_nfe.bat todos` para todos os pedidos).
    O resultado fica em `Desktop\bin\nfe\validacao_1003.txt` (ou
-   `validacao_todos.txt`); nada é enviado à SEFAZ.
+   `validacao_todos.txt`); nada é enviado à SEFAZ. Validade do certificado:
+   `Scripts\testes\fiscal_certificado.ps1` (4 casos, certificados temporários;
+   `Scripts\gerar_certificado_teste.ps1 -Vencido` gera um vencido fora do repo).
 5. Executar o **Próximo passo** e atualizar este arquivo ao fechar cada marco.
 
 Regras do projeto: português; regra de negócio em Services; SQL sempre
@@ -35,7 +37,7 @@ Firebird: **31 chars** por identificador e `DEFAULT` **antes** de `NOT NULL`;
 
 ---
 
-## PONTO DE PARADA — save para retomada (01/01/2027, F10 API - exclusão lógica de clientes)
+## PONTO DE PARADA — save para retomada (01/01/2027, validade do certificado no validador local de NF-e/NFC-e)
 
 - **ESTADO ATUAL (01/01/2027): HEAD = commit deste bloco (ver `git log -1`),
   sincronizado com `origin/master`. Árvore limpa: só `tmp_shots/` untracked
@@ -49,7 +51,8 @@ Firebird: **31 chars** por identificador e `DEFAULT` **antes** de `NOT NULL`;
   `Scripts\monitorar_api.ps1` **OK** (exit 0). Ao retomar, conferir
   listener/health antes dos smokes; se reiniciar a API, avisar no canal antes.
 - Baseline ao voltar: `Scripts\build_desktop.bat` **0/0**,
-  `Scripts\run_tests.bat` **490/490**, `Scripts\run_tests_android.bat`
+  `Scripts\run_tests.bat` **491/491**, `Scripts\testes\fiscal_certificado.ps1`
+  **4/4 OK**, `Scripts\run_tests_android.bat`
   **BUILD SUCCESSFUL** (`:app` 21/21 = 3 Dashboard + 9 Sincronizacao + 9 F3),
   `Scripts\build_bipe.bat` **BUILD SUCCESSFUL**,
   `Scripts\build_pdv.bat` **BUILD SUCCESSFUL**.
@@ -64,7 +67,8 @@ Firebird: **31 chars** por identificador e `DEFAULT` **antes** de `NOT NULL`;
 - F2 API CONCLUIDO (marco 3.117): espelhos de leitura na API para caixa (`GET /api/caixa`, `/:id`, `/:id/resumo`, `/:id/movimentos`, saldo E+V-S e filtros status/de/ate/tipo), vendas PDV (`GET /api/pdv/vendas`, `/:id`, somente vendas com `MOVIMENTO_CAIXA.TIPO='V'` em caixa da empresa/legado), produção (`GET /api/producao/mapas`, `/:id` com progresso total/produzido/em_producao/pendente, `/:id/taloes`) e notas fiscais (`GET /api/notas/saida`, `/:id`, `entrada`, `/:id`, `servico`, `/:id`, `tem_xml` sem expor XML). Novos `uRotasComum`/`uRotasCaixa`/`uRotasNotas` + extensões em `uRotasPDV`/`uRotasProducao` e `ERP2026API.lpr`; isolamento pela empresa do JWT (404 para outra empresa), paginação opcional via `uPaginacao` (sem parâmetros mantém array até 100), 401/400/404 padronizados. Smoke `Scripts\testes\api_f2.ps1` (ASCII, 401/400/404, filtros, paginação, isolamento, totais/progresso, `tem_xml`, limpeza em `finally`) agregado em `api_todos.ps1` (**9/9 OK**); API 9000 recompilada e no ar com PID **8232** (health ok/banco ok/pool 8), 0 sobras. Sem mudança de schema/desktop/Android (baseline desktop 490/490 e Android `:app` 21/21 preservados).
 - Operação/HTTPS/rate limit CONCLUIDO (marco 3.118): middleware `uMiddlewareRateLimit.pas` (janela fixa por IP; `ERP_RATE_LIMIT_MAX` padrão 600, `ERP_RATE_LIMIT_JANELA_SEG` padrão 60, `ERP_RATE_LIMIT_LOGIN_MAX` padrão 30 para `POST /api/login`, `ERP_PROXY_CONFIAVEL` para último IP de `X-Forwarded-For`/`X-Real-IP`; `/api/health` isento; `X-RateLimit-*` nas respostas, 429 com `Retry-After` e JSON; descrição no log de inicialização e aviso em produção se desativado) registrado em `ERP2026API.lpr` após o CORS; exemplos de proxy TLS `Documentacao\Exemplos\nginx-erp2026.conf`/`iis-web.config`; manual `Documentacao\MANUAL_DEPLOY_PRODUCAO.md` (deploy, serviço Windows, monitoramento, backup/atualização, go-live) e `CONFIGURACAO_AMBIENTE.md` atualizado; `Scripts\monitorar_api.ps1` (health/banco/pool, exit 0/1/2) e smoke `Scripts\testes\api_rate_limit.ps1` (instâncias temporárias na 9002: limite geral/login, 429/`Retry-After`, health isento, XFF confiável) adicionados à bateria junto com `api_cors.ps1`. API recompilada e reiniciada após AVISO (PID **15508**, health ok/banco ok/pool 8); `api_todos.ps1` 9/9 OK, `api_cors.ps1`/`api_rate_limit.ps1`/`monitorar_api.ps1` OK; 0 sobras; sem mudança de schema/desktop/Android.
 - F10 API CONCLUIDO (marco 3.119): `DELETE /api/clientes/:id` agora é exclusão lógica via `TPessoaService.ExcluirLogicamente` (`ATIVO='I'`, sem apagar histórico, idempotente, 200 `{id, message, status:"I"}` com `Cliente inativado (exclusão lógica)`/`Cliente já está inativo`), com 404 para inexistente/outra empresa/não cliente e 400 para ID inválido; `PUT` com `{"status":"A"}` reativa; `GET /api/clientes` inclui inativos com `status` normalizado (`Trim`); CPF continua único mesmo inativo; auditoria `PESSOA/D` com `ATIVO=I` somente na transição A→I (transação no Service). Smokes: `api_clientes_crud.ps1` estendido (inativação, idempotência, reativação, 2 logs D) e `api_auditoria.ps1` com limpeza física da linha via isql (6 logs mantidos). Validação: `build_api.bat` 0 erros, `build_desktop.bat` 0/0, desktop 490/490, API 9000 recompilada/reiniciada após AVISO com PID **10200** (health ok/banco ok/pool 8), `api_todos.ps1` **9/9 OK**, `api_cors.ps1`/`api_rate_limit.ps1`/`monitorar_api.ps1` OK, 0 sobras. Sem mudança de schema/Android/desktop.
-- **Próximo passo:** F10 API concluído (marco 3.119); os itens restantes dependem de decisão/credenciais externas do usuário (F16/F17, homologação NFS-e real, Mercado Pago sandbox/webhook, execução dos scripts administrativos Firebird e validação de máquina limpa do pacote de deploy).
+- Validade do certificado digital CONCLUIDO (marco 3.120): novo `Desktop\src\Services\uCertificadoDigital.pas` com `PeriodoCertificadoValido` (função pura: vencido/ainda não válido/sem validade/limite exato) e `VerificarValidadeCertificadoPFX` (em `-dACBR` lê o PFX via `TDFeSSL`/OpenSSL; sem `-dACBR` informa indisponibilidade, mantendo `Tests.lpi` compilando); `TACBrHelper.ValidarValidadeCertificado` chamado em `ConfigurarACBr(True)` (emissão real, antes de qualquer envio) e no ramo `ASomenteValidar` de `EmitirReal` antes de `LNota.Assinar` (cobre `ValidarNFe`/`ValidarNFCe`), recusando certificado vencido, ainda não válido, senha vazia/incorreta, PFX inválido ou arquivo ausente sem assinar; `TestNFeCertificadoPeriodoValido` em `uNFeTest.pas` (suíte **491/491**); `Scripts\gerar_certificado_teste.ps1 -Vencido` (padrão `C:\certificados\teste_vencido.pfx`, sem sobrescrever o válido); novo smoke `Scripts\testes\fiscal_certificado.ps1` **4/4 OK** (válido/vencido/senha incorreta/ausente, restaura artefatos) incluído na bateria `.github\workflows\bateria.yml`; `ERP2026.lpi` atualizado. `build_desktop.bat` **0/0**, `run_tests.bat` **491/491**. `PROMPT_TESTES_FISCAIS_GRATUITOS.md` §3.2 atualizado (gap fechado); sem mudança em API/Android/banco; API 9000 (PID 10200) não reiniciada; nenhum certificado/artefato no repo.
+- **Próximo passo:** marco 3.120 concluído (validade do certificado no validador local); seguir com melhorias locais desbloqueadas (ex.: CLI `--validar-nfce` e ampliação do parser de entrada para RPS/NFS-e sem envio) e manter os itens externos aguardando decisão/credenciais do usuário (F16/F17, homologação NFS-e real, Mercado Pago sandbox/webhook, execução dos scripts administrativos Firebird e validação de máquina limpa do pacote de deploy).
 - **F8 Android CONCLUIDO (marco 3.102):** `ConsultarClientesActivity`
   acessivel pelo menu do Dashboard ("Consulta de clientes (online)");
   `cardFaturamento`/`cardAReceber`/`cardAPagar` abrem o `FinanceiroActivity`;
