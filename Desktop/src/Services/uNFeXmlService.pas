@@ -59,14 +59,17 @@ type
     ValorDesconto: Double;
     ValorOutras: Double;
     ValorTotal: Double;
-    { Campos preenchidos somente quando o XML é uma NFS-e nacional 1.01.
-      Modelo = 'NFS' (3 posições) e TipoDocumento = 'NFS-e'. }
+    { Campos preenchidos quando o XML é de serviço: NFS-e nacional 1.01
+      (Provedor = 'NACIONAL') ou municipal legado ABRASF (Provedor =
+      'MUNICIPAL'/'SIGCORP'/'BETA').
+      TipoDocumento = 'NFS-e' (Modelo 'NFS') ou 'RPS' (Modelo 'RPS'). }
     TipoDocumento: string;
     Provedor: string;
     ChaveOriginal: string;
     InscricaoMunicipal: string;
     MunicipioIBGE: string;
     CodigoServico: string;
+    AliquotaISS: Double;
     ValorISS: Double;
     ValorRetPis: Double;
     ValorRetCofins: Double;
@@ -218,12 +221,25 @@ var
   LAno, LMes, LDia: Integer;
 begin
   Result := 0;
-  // Formato NF-e: 2026-10-17T13:50:48-03:00 ou 2026-10-17
+  // Formatos aceitos: ISO da NF-e/NFS-e (2026-10-17T13:50:48-03:00,
+  // 2026-10-17) e o DD/MM/AAAA usado por alguns emissores municipais.
   if Length(AValor) < 10 then
     Exit;
-  LAno := StrToIntDef(Copy(AValor, 1, 4), 0);
-  LMes := StrToIntDef(Copy(AValor, 6, 2), 0);
-  LDia := StrToIntDef(Copy(AValor, 9, 2), 0);
+  if (AValor[5] = '-') and (AValor[8] = '-') then
+  begin
+    LAno := StrToIntDef(Copy(AValor, 1, 4), 0);
+    LMes := StrToIntDef(Copy(AValor, 6, 2), 0);
+    LDia := StrToIntDef(Copy(AValor, 9, 2), 0);
+  end
+  else if ((AValor[3] = '/') or (AValor[3] = '-')) and
+          ((AValor[6] = '/') or (AValor[6] = '-')) then
+  begin
+    LDia := StrToIntDef(Copy(AValor, 1, 2), 0);
+    LMes := StrToIntDef(Copy(AValor, 4, 2), 0);
+    LAno := StrToIntDef(Copy(AValor, 7, 4), 0);
+  end
+  else
+    Exit;
   if (LAno > 1900) and (LMes >= 1) and (LMes <= 12) and
      (LDia >= 1) and (LDia <= 31) then
     Result := EncodeDate(LAno, LMes, LDia);
@@ -274,6 +290,394 @@ begin
   if LFim = 0 then
     Exit;
   Result := DecodificarXml(Trim(Copy(LCabecalho, LPos, LFim - LPos)));
+end;
+
+{ ------------------------------------------------------------------
+  Leitura tolerante a maiúsculas/minúsculas (layout municipal ABRASF
+  varia entre InfNfse/InfNFSe/InfNfs e Cnpj/CNPJ). O LowerCase preserva
+  as posições dos bytes, então o recorte é feito no texto original.
+  ------------------------------------------------------------------ }
+
+function TagBlocosCI(const ATexto, ATag: string): TStringList;
+var
+  LTextoMin, LTagMin: string;
+  LTextoLen, LTagLen, LP, LP1, LP2: Integer;
+  LChar: Char;
+begin
+  Result := TStringList.Create;
+  LTextoMin := LowerCase(ATexto);
+  LTagMin := LowerCase(ATag);
+  LTextoLen := Length(LTextoMin);
+  LTagLen := Length(LTagMin);
+  LP := 1;
+  while LP <= LTextoLen do
+  begin
+    LP1 := PosEx('<' + LTagMin, LTextoMin, LP);
+    if LP1 = 0 then
+      Break;
+    LP := LP1 + 1;
+    if LP1 + 1 + LTagLen > LTextoLen then
+      Continue;
+    LChar := LTextoMin[LP1 + 1 + LTagLen];
+    if not (LChar in ['>', ' ', #9, #10, #13]) then
+      Continue;
+    LP1 := PosEx('>', LTextoMin, LP1 + 1 + LTagLen);
+    if LP1 = 0 then
+      Break;
+    if (LP1 > 1) and (LTextoMin[LP1 - 1] = '/') then
+    begin
+      LP := LP1 + 1;
+      Continue;
+    end;
+    LP2 := PosEx('</' + LTagMin + '>', LTextoMin, LP1 + 1);
+    if LP2 = 0 then
+      Break;
+    Result.Add(Copy(ATexto, LP1 + 1, LP2 - LP1 - 1));
+    LP := LP2 + LTagLen + 3;
+  end;
+end;
+
+function TagTextoCI(const ATexto, ATag: string): string;
+var
+  LLista: TStringList;
+begin
+  Result := '';
+  LLista := TagBlocosCI(ATexto, ATag);
+  try
+    if LLista.Count > 0 then
+      Result := Trim(DecodificarXml(LLista[0]));
+  finally
+    LLista.Free;
+  end;
+end;
+
+function BlocoCI(const ATexto, ATag: string; out ABloco: string): Boolean;
+var
+  LLista: TStringList;
+begin
+  ABloco := '';
+  LLista := TagBlocosCI(ATexto, ATag);
+  try
+    Result := LLista.Count > 0;
+    if Result then
+      ABloco := LLista[0];
+  finally
+    LLista.Free;
+  end;
+end;
+
+function PrimeiroTextoCI(const ATexto: string;
+  const ATags: array of string): string;
+var
+  LI: Integer;
+begin
+  Result := '';
+  for LI := Low(ATags) to High(ATags) do
+  begin
+    Result := TagTextoCI(ATexto, ATags[LI]);
+    if Trim(Result) <> '' then
+      Exit;
+  end;
+  Result := '';
+end;
+
+function AtributoTagCI(const ATexto, ATag, AAtrib: string): string;
+var
+  LTextoMin, LTagMin, LAtribMin: string;
+  LP, LFim, LPos: Integer;
+  LCabecalho: string;
+begin
+  Result := '';
+  LTextoMin := LowerCase(ATexto);
+  LTagMin := LowerCase(ATag);
+  LP := PosEx('<' + LTagMin, LTextoMin, 1);
+  if LP = 0 then
+    Exit;
+  if (LP + Length(LTagMin) < Length(LTextoMin)) and
+     not (LTextoMin[LP + 1 + Length(LTagMin)] in ['>', ' ', #9, #10, #13]) then
+    Exit;
+  LFim := PosEx('>', ATexto, LP);
+  if LFim = 0 then
+    Exit;
+  LCabecalho := Copy(ATexto, LP, LFim - LP);
+  LAtribMin := LowerCase(AAtrib) + '=';
+  LPos := PosEx(LAtribMin, LowerCase(LCabecalho));
+  if LPos = 0 then
+    Exit;
+  LPos := LPos + Length(LAtribMin);
+  if (LPos > Length(LCabecalho)) or (LCabecalho[LPos] <> '"') then
+    Exit;
+  Inc(LPos);
+  LFim := PosEx('"', LCabecalho, LPos);
+  if LFim = 0 then
+    Exit;
+  Result := DecodificarXml(Trim(Copy(LCabecalho, LPos, LFim - LPos)));
+end;
+
+function PrimeiroAtributoCI(const ATexto: string;
+  const ATags: array of string; const AAtrib: string): string;
+var
+  LI: Integer;
+begin
+  Result := '';
+  for LI := Low(ATags) to High(ATags) do
+  begin
+    Result := AtributoTagCI(ATexto, ATags[LI], AAtrib);
+    if Result <> '' then
+      Exit;
+  end;
+end;
+
+{ Provedor municipal pelo namespace do XML (SIGCORP/BETA) ou genérico. }
+function ProvedorMunicipal(const ATexto: string): string;
+var
+  LTextoMin, LNs: string;
+  LP, LFim, LPos: Integer;
+begin
+  LTextoMin := LowerCase(ATexto);
+  LNs := '';
+  LP := 1;
+  while True do
+  begin
+    LP := PosEx('xmlns', LTextoMin, LP);
+    if LP = 0 then
+      Break;
+    LFim := PosEx('=', LTextoMin, LP);
+    if LFim = 0 then
+      Break;
+    if (LFim + 1 <= Length(ATexto)) and (ATexto[LFim + 1] = '"') then
+    begin
+      LPos := PosEx('"', ATexto, LFim + 2);
+      if LPos = 0 then
+        Break;
+      LNs := LNs + ' ' + LowerCase(Copy(ATexto, LFim + 2,
+        LPos - LFim - 2));
+      LP := LPos + 1;
+    end
+    else
+      LP := LP + 5;
+  end;
+  if Pos('sigcorp', LNs) > 0 then
+    Exit('SIGCORP');
+  if (Pos('beta.com', LNs) > 0) or (Pos('betasistemas', LNs) > 0) or
+     (Pos('beta.org', LNs) > 0) or (Pos('beta.ind.br', LNs) > 0) then
+    Exit('BETA');
+  Result := 'MUNICIPAL';
+end;
+
+{ ABRASF grava a alíquota como fração (0,05) em alguns emissores e como
+  percentual (5,00) em outros; o modelo interno usa percentual. }
+function AliquotaPercentual(const AValor: Double): Double;
+begin
+  if (AValor > 0) and (AValor <= 1) then
+    Result := AValor * 100
+  else
+    Result := AValor;
+end;
+
+{ ------------------------------------------------------------------
+  NFS-e/RPS municipal legado (ABRASF 1.0/2.0x/2.04, Sigcorp, Beta e
+  alias infNFS-e) — leitura pura, sem ACBr/rede.
+  Layouts: InfNfse (nota emitida), InfRps (RPS antigo) e
+  InfDeclaracaoPrestacaoServico (RPS 2.04); também aceita DPS/infDPS.
+  Sintetiza 1 item de serviço (sem NCM/CFOP/estoque) para reaproveitar
+  o importador e o rastro.
+  ------------------------------------------------------------------ }
+function ParseServicoMunicipal(const ATexto, ABloco,
+  ADocumento: string): TNFeXml;
+var
+  LProvedor, LId, LChaveBase, LServ, LPrest, LIdent, LValores: string;
+  LValoresNfse, LOrgao, LItemDescricao, LCodigoServico: string;
+  LItem: TNFeXmlItem;
+  LIndice: Integer;
+  LValorServico, LDesconto, LAliquota, LValorISS, LValorTotal: Double;
+  LEhNfse: Boolean;
+begin
+  Result := TNFeXml.Create;
+  try
+    LEhNfse := ADocumento = 'NFS-e';
+    LProvedor := ProvedorMunicipal(ATexto);
+
+    if LEhNfse then
+      LId := PrimeiroAtributoCI(ATexto, ['InfNfse', 'infNFS-e'], 'Id')
+    else
+      LId := PrimeiroAtributoCI(ATexto,
+        ['InfDeclaracaoPrestacaoServico', 'InfRps', 'infDPS', 'Rps'], 'Id');
+
+    Result.TipoDocumento := ADocumento;
+    Result.Modelo := 'NFS';
+    if not LEhNfse then
+      Result.Modelo := 'RPS';
+    Result.Provedor := LProvedor;
+    Result.NaturezaOperacao := 'PRESTACAO DE SERVICOS';
+    Result.Cfop := '';
+    Result.DataEmissao := DataXml(PrimeiroTextoCI(ABloco,
+      ['DataEmissao', 'DataEmissaoRps', 'dhEmi', 'dEmi']));
+
+    LIdent := TagTextoCI(ABloco, 'IdentificacaoRps');
+    Result.Numero := PrimeiroTextoCI(LIdent, ['Numero']);
+    if Result.Numero = '' then
+      Result.Numero := PrimeiroTextoCI(ABloco, ['Numero', 'nDPS', 'nRps']);
+    Result.Serie := PrimeiroTextoCI(LIdent, ['Serie']);
+    if Result.Serie = '' then
+      Result.Serie := PrimeiroTextoCI(ABloco, ['Serie', 'serie']);
+    if Result.Serie = '' then
+      Result.Serie := '1';
+
+    LPrest := TagTextoCI(ABloco, 'PrestadorServico');
+    if LPrest = '' then
+      LPrest := TagTextoCI(ABloco, 'Prestador');
+    if LPrest <> '' then
+    begin
+      Result.EmitenteCnpj := PrimeiroTextoCI(LPrest, ['CNPJ', 'CPF']);
+      Result.EmitenteNome := PrimeiroTextoCI(LPrest,
+        ['RazaoSocial', 'NomeFantasia', 'xNome', 'Nome']);
+      Result.InscricaoMunicipal := PrimeiroTextoCI(LPrest,
+        ['InscricaoMunicipal', 'IM']);
+    end;
+    if Result.EmitenteCnpj = '' then
+      Result.EmitenteCnpj := PrimeiroTextoCI(ABloco, ['CNPJ', 'CPF']);
+    if Result.EmitenteNome = '' then
+      Result.EmitenteNome := PrimeiroTextoCI(ABloco,
+        ['RazaoSocial', 'xNome', 'NomeFantasia']);
+    if Result.InscricaoMunicipal = '' then
+      Result.InscricaoMunicipal := PrimeiroTextoCI(ABloco,
+        ['InscricaoMunicipal', 'IM']);
+
+    LServ := TagTextoCI(ABloco, 'Servico');
+    LOrgao := TagTextoCI(ABloco, 'OrgaoGerador');
+    Result.MunicipioIBGE := PrimeiroTextoCI(LOrgao, ['CodigoMunicipio']);
+    if Result.MunicipioIBGE = '' then
+      Result.MunicipioIBGE := PrimeiroTextoCI(
+        TagTextoCI(LServ, 'MunicipioPrestacao'),
+        ['CodigoMunicipio', 'cLocPrestacao']);
+    if Result.MunicipioIBGE = '' then
+      Result.MunicipioIBGE := PrimeiroTextoCI(ABloco,
+        ['cLocPrestacao', 'cLocEmi', 'CodigoMunicipio']);
+    if Result.MunicipioIBGE = '' then
+      Result.MunicipioIBGE := PrimeiroTextoCI(
+        TagTextoCI(ABloco, 'MunicipioPrestacao'), ['CodigoMunicipio']);
+
+    LValores := PrimeiroTextoCI(LServ,
+      ['ValoresServico', 'ValoresNfse', 'Valores', 'valores']);
+    if LValores = '' then
+      LValores := PrimeiroTextoCI(ABloco,
+        ['ValoresServico', 'ValoresNfse', 'Valores', 'valores']);
+    LValoresNfse := PrimeiroTextoCI(ABloco, ['ValoresNfse']);
+    if LValoresNfse = '' then
+      LValoresNfse := TagTextoCI(ABloco, 'ValoresNfse');
+
+    LCodigoServico := PrimeiroTextoCI(LServ,
+      ['ItemListaServico', 'CodigoServico', 'CodigoTributarioMunicipio',
+       'cTribNac']);
+    if LCodigoServico = '' then
+      LCodigoServico := PrimeiroTextoCI(ABloco,
+        ['ItemListaServico', 'CodigoServico', 'cTribNac']);
+    Result.CodigoServico := LCodigoServico;
+
+    LItemDescricao := PrimeiroTextoCI(LServ,
+      ['Discriminacao', 'xDescServ', 'DescricaoServico', 'Descricao']);
+    if LItemDescricao = '' then
+      LItemDescricao := PrimeiroTextoCI(ABloco,
+        ['Discriminacao', 'xDescServ', 'DescricaoServico']);
+
+    LValorServico := NumXml(PrimeiroTextoCI(LValores,
+      ['ValorServicos', 'ValorServico', 'vServ']));
+    if LValorServico <= 0 then
+      LValorServico := NumXml(PrimeiroTextoCI(LServ,
+        ['ValorServicos', 'ValorServico', 'vServ']));
+    if LValorServico <= 0 then
+      LValorServico := NumXml(PrimeiroTextoCI(ABloco,
+        ['ValorServicos', 'ValorServico', 'vServ']));
+
+    LDesconto := NumXml(PrimeiroTextoCI(LValores,
+      ['DescontoIncondicionado', 'vDesc']));
+    if LDesconto <= 0 then
+      LDesconto := NumXml(PrimeiroTextoCI(LServ,
+        ['DescontoIncondicionado', 'DescontoCondicionado']));
+
+    LAliquota := NumXml(PrimeiroTextoCI(LValoresNfse, ['Aliquota', 'pAliq']));
+    if LAliquota <= 0 then
+      LAliquota := NumXml(PrimeiroTextoCI(LValores, ['Aliquota', 'pAliq']));
+    Result.AliquotaISS := AliquotaPercentual(LAliquota);
+
+    LValorISS := NumXml(PrimeiroTextoCI(LValoresNfse,
+      ['ValorIss', 'vISSQN']));
+    if LValorISS <= 0 then
+      LValorISS := NumXml(PrimeiroTextoCI(LValores, ['ValorIss', 'vISSQN']));
+    if LValorISS <= 0 then
+      LValorISS := NumXml(PrimeiroTextoCI(LServ, ['ValorIss', 'vISSQN']));
+    if (LValorISS <= 0) and (Result.AliquotaISS > 0) then
+      LValorISS := LValorServico * Result.AliquotaISS / 100;
+    Result.ValorISS := LValorISS;
+
+    LValorTotal := NumXml(PrimeiroTextoCI(LValoresNfse,
+      ['ValorLiquidoNfse', 'vLiq']));
+    if LValorTotal <= 0 then
+      LValorTotal := NumXml(PrimeiroTextoCI(LValores,
+        ['ValorLiquidoNfse', 'vLiq']));
+    if LValorTotal <= 0 then
+      LValorTotal := NumXml(PrimeiroTextoCI(ABloco,
+        ['ValorLiquidoNfse', 'vLiq']));
+    if LValorTotal <= 0 then
+      LValorTotal := LValorServico - LDesconto;
+
+    Result.ValorProdutos := LValorServico;
+    Result.ValorDesconto := LDesconto;
+    Result.ValorTotal := LValorTotal;
+    Result.ValorRetPis := NumXml(PrimeiroTextoCI(LValores,
+      ['ValorPis', 'vPis']));
+    Result.ValorRetCofins := NumXml(PrimeiroTextoCI(LValores,
+      ['ValorCofins', 'vCofins']));
+    Result.ValorRetInss := NumXml(PrimeiroTextoCI(LValores,
+      ['ValorInss', 'vRetCP']));
+
+    { Sem Id no XML (comum em RPS/declaração), a identidade é composta
+      com provedor, prestador, série/número e município. A chave interna
+      é sempre determinística e cabe em 44 posições. }
+    if LId <> '' then
+      LChaveBase := LId
+    else
+      LChaveBase := 'SEMID|' + LProvedor + '|' + ADocumento + '|' +
+        SomenteDigitos(Result.EmitenteCnpj) + '|' +
+        Result.InscricaoMunicipal + '|' + Result.Serie + '|' +
+        Result.Numero + '|' + Result.MunicipioIBGE + '|' +
+        FormatDateTime('yyyymmdd', Result.DataEmissao) + '|' +
+        FormatFloat('0.00', LValorServico);
+    Result.ChaveOriginal := LChaveBase;
+    Result.ChaveAcesso := ChaveInternaNFS('MUNICIPAL|' + ADocumento + '|' +
+      LProvedor + '|' + LChaveBase);
+
+    LItem.Codigo := LCodigoServico;
+    LItem.Ean := '';
+    LItem.Descricao := LItemDescricao;
+    LItem.Ncm := '';
+    LItem.Cfop := '';
+    LItem.CstIcms := '';
+    LItem.Unidade := 'UN';
+    LItem.Quantidade := 1;
+    LItem.ValorUnitario := LValorServico;
+    LItem.Desconto := LDesconto;
+    LIndice := Result.AdicionarItem;
+    Result.Itens[LIndice] := LItem;
+
+    if Trim(Result.Numero) = '' then
+      raise ENFeXml.Create(ADocumento +
+        ' municipal sem número (Numero/IdentificacaoRps).');
+    if LValorServico <= 0 then
+      raise ENFeXml.Create(ADocumento +
+        ' municipal sem valor de serviço (ValorServicos).');
+    if Trim(LItemDescricao) = '' then
+      raise ENFeXml.Create(ADocumento +
+        ' municipal sem descrição do serviço (Discriminacao).');
+    if (Trim(Result.EmitenteCnpj) = '') and
+       (Trim(Result.EmitenteNome) = '') then
+      raise ENFeXml.Create(ADocumento +
+        ' municipal sem emitente/prestador (CNPJ/CPF/nome).');
+  except
+    Result.Free;
+    raise;
+  end;
 end;
 
 { ------------------------------------------------------------------
@@ -357,10 +761,10 @@ begin
     LTribMun := TagTexto(LTrib, 'tribMun');
     LTribFed := TagTexto(LTrib, 'tribFed');
     LPisCofins := TagTexto(LTribFed, 'piscofins');
+    Result.AliquotaISS := NumXml(TagTexto(LTribMun, 'pAliq'));
     Result.ValorISS := NumXml(TagTexto(LTotal, 'vISSQN'));
     if Result.ValorISS <= 0 then
-      Result.ValorISS := NumXml(TagTexto(LTribMun, 'pAliq')) *
-        LValorServico / 100;
+      Result.ValorISS := Result.AliquotaISS * LValorServico / 100;
     Result.ValorRetPis := NumXml(TagTexto(LPisCofins, 'vPis'));
     Result.ValorRetCofins := NumXml(TagTexto(LPisCofins, 'vCofins'));
     Result.ValorRetInss := NumXml(TagTexto(LTribFed, 'vRetCP'));
@@ -469,6 +873,21 @@ begin
       LLista.Free;
     end;
   end;
+
+  { NFS-e municipal emitida (ABRASF 1.0/2.0x/2.04) e alias infNFS-e. }
+  if BlocoCI(LTexto, 'InfNfse', LBloco) or
+     BlocoCI(LTexto, 'infNFS-e', LBloco) then
+    Exit(ParseServicoMunicipal(LTexto, LBloco, 'NFS-e'));
+
+  { RPS/declaração de serviço municipal (ABRASF 2.04 usa
+    InfDeclaracaoPrestacaoServico; 1.0/2.0x usa InfRps; alguns
+    emissores mandam só o bloco Rps ou o DPS/infDPS). }
+  if BlocoCI(LTexto, 'InfDeclaracaoPrestacaoServico', LBloco) or
+     BlocoCI(LTexto, 'InfRps', LBloco) or
+     BlocoCI(LTexto, 'infDPS', LBloco) or
+     BlocoCI(LTexto, 'Rps', LBloco) or
+     BlocoCI(LTexto, 'DPS', LBloco) then
+    Exit(ParseServicoMunicipal(LTexto, LBloco, 'RPS'));
 
   LLista := TagBlocos(LTexto, 'infNFe');
   try
@@ -670,6 +1089,13 @@ begin
   end;
 end;
 
+{ NFS-e (nacional ou municipal) e RPS/DPS são documentos de serviço:
+  não movimentam estoque e a classificação do rastro é o código do serviço. }
+function DocumentoServico(const ATipo: string): Boolean;
+begin
+  Result := (ATipo = 'NFS-e') or (ATipo = 'RPS');
+end;
+
 function NotaDaChave(const AChave: string; AQuery: TSQLQuery): Int64;
 begin
   Result := 0;
@@ -736,9 +1162,9 @@ begin
 
   LNFe := TNFeXmlParser.DeArquivo(ACaminhoXML);
   try
-    { NFS-e: a chave original (53 posições) não cabe em CHAVE_ACESSO;
-      o log guarda o valor completo, o banco usa a chave interna de 43. }
-    if LNFe.TipoDocumento = 'NFS-e' then
+    { NFS-e/RPS: a chave original não cabe em CHAVE_ACESSO; o log guarda
+      o valor completo, o banco usa a chave interna determinística de 43. }
+    if DocumentoServico(LNFe.TipoDocumento) then
       LChaveAuditoria := LNFe.ChaveOriginal
     else
       LChaveAuditoria := LNFe.ChaveAcesso;
@@ -798,8 +1224,8 @@ begin
               LNFe.Itens[LI].ValorUnitario, LNFe.Itens[LI].Desconto,
               LNFe.Itens[LI].Ncm, LNFe.Itens[LI].Cfop,
               LNFe.Itens[LI].CstIcms, -1,
-              LNFe.TipoDocumento <> 'NFS-e');
-            if LNFe.TipoDocumento = 'NFS-e' then
+              not DocumentoServico(LNFe.TipoDocumento));
+            if DocumentoServico(LNFe.TipoDocumento) then
               LClassificacao := 'SERVICO ' + LNFe.CodigoServico
             else
               LClassificacao := TImportacaoXmlMapService.ClassificacaoDoItem(
@@ -830,6 +1256,7 @@ begin
           RegistrarAuditoria('XML_FISCAL', 'IMPORTACAO_XML', ANotaId, '',
             'Arquivo=' + ExtractFileName(ACaminhoXML) +
             '; Tipo=' + LNFe.TipoDocumento +
+            '; Provedor=' + LNFe.Provedor +
             '; Chave=' + LChaveAuditoria +
             '; Itens=' + IntToStr(AItensIncluidos) +
             '; SemProduto=' + IntToStr(AItensSemProduto));

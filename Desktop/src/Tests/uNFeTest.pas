@@ -1616,6 +1616,508 @@ var
     end;
   end;
 
+  // Marco 3.122 - NFS-e/RPS municipal legado (ABRASF/Sigcorp/Beta)
+  // ------------------------------------------------------------------
+
+  function XmlNfseMunicipal_e(const AId, ANs, ADoc, ANumero,
+    ADescricao: string): string;
+  begin
+    Result :=
+      '<CompNfse xmlns="' + ANs + '">' +
+      '<Nfse versao="2.04"><InfNfse Id="' + AId + '">' +
+      '<Numero>' + ANumero + '</Numero>' +
+      '<CodigoVerificacao>ABC' + ANumero + '</CodigoVerificacao>' +
+      '<DataEmissao>2026-10-17T10:00:00</DataEmissao>' +
+      '<PrestadorServico><IdentificacaoPrestador>' +
+      '<Cnpj>' + ADoc + '</Cnpj>' +
+      '<InscricaoMunicipal>12345</InscricaoMunicipal>' +
+      '</IdentificacaoPrestador>' +
+      '<RazaoSocial>FORNECEDOR MUNICIPAL ' + LSufixo + '</RazaoSocial>' +
+      '</PrestadorServico>' +
+      '<Servico>' +
+      '<ValoresServico><ValorServicos>200.00</ValorServicos>' +
+      '<ValorPis>1.00</ValorPis><ValorCofins>2.00</ValorCofins>' +
+      '<ValorInss>3.00</ValorInss><ValorIss>10.00</ValorIss>' +
+      '<DescontoIncondicionado>10.00</DescontoIncondicionado>' +
+      '</ValoresServico>' +
+      '<ItemListaServico>14.02</ItemListaServico>' +
+      '<Discriminacao>' + ADescricao + '</Discriminacao>' +
+      '<MunicipioPrestacao><CodigoMunicipio>3550308</CodigoMunicipio>' +
+      '</MunicipioPrestacao>' +
+      '</Servico>' +
+      '<ValoresNfse><Aliquota>0.0500</Aliquota>' +
+      '<ValorLiquidoNfse>190.00</ValorLiquidoNfse></ValoresNfse>' +
+      '<OrgaoGerador><CodigoMunicipio>3550308</CodigoMunicipio>' +
+      '<Uf>SP</Uf></OrgaoGerador>' +
+      '</InfNfse></Nfse></CompNfse>';
+  end;
+
+  function XmlRpsBeta_e(const AId, ADoc, ANumero, ASerie,
+    ADescricao: string; AComId: Boolean): string;
+  var
+    LId: string;
+  begin
+    if AComId then
+      LId := ' Id="' + AId + '"'
+    else
+      LId := '';
+    Result :=
+      '<Rps xmlns="http://www.beta.com.br/nfse" versao="2.04">' +
+      '<InfDeclaracaoPrestacaoServico' + LId + '>' +
+      '<Rps><IdentificacaoRps>' +
+      '<Numero>' + ANumero + '</Numero><Serie>' + ASerie + '</Serie>' +
+      '<Tipo>1</Tipo></IdentificacaoRps>' +
+      '<DataEmissao>2026-10-17T10:00:00</DataEmissao><Status>1</Status>' +
+      '</Rps>' +
+      '<Competencia>2026-10-17</Competencia>' +
+      '<Servico>' +
+      '<ValoresServico><ValorServicos>100.00</ValorServicos>' +
+      '<Aliquota>0.0200</Aliquota>' +
+      '<DescontoIncondicionado>0</DescontoIncondicionado>' +
+      '</ValoresServico>' +
+      '<ItemListaServico>01.07</ItemListaServico>' +
+      '<Discriminacao>' + ADescricao + '</Discriminacao>' +
+      '<MunicipioPrestacao><CodigoMunicipio>4106902</CodigoMunicipio>' +
+      '</MunicipioPrestacao>' +
+      '</Servico>' +
+      '<Prestador><CpfCnpj><Cnpj>' + ADoc + '</Cnpj></CpfCnpj>' +
+      '<InscricaoMunicipal>98765</InscricaoMunicipal>' +
+      '<RazaoSocial>FORNECEDOR BETA ' + LSufixo + '</RazaoSocial>' +
+      '</Prestador>' +
+      '</InfDeclaracaoPrestacaoServico></Rps>';
+  end;
+
+  function XmlRpsSigcorp_e(const ADoc, ANumero, ADescricao: string): string;
+  begin
+    Result :=
+      '<EnviarLoteRpsEnvio xmlns="http://www.sigcorp.com.br/nfse">' +
+      '<LoteRps versao="2.03"><ListaRps><Rps>' +
+      '<InfRps Id="RPS' + ANumero + '">' +
+      '<IdentificacaoRps><Numero>' + ANumero + '</Numero>' +
+      '<Serie>E</Serie><Tipo>1</Tipo></IdentificacaoRps>' +
+      '<DataEmissao>17/10/2026</DataEmissao><Status>1</Status>' +
+      '<Servico><ValoresServico>' +
+      '<ValorServicos>50.00</ValorServicos><ValorIss>2.50</ValorIss>' +
+      '</ValoresServico>' +
+      '<ItemListaServico>17.01</ItemListaServico>' +
+      '<Discriminacao>' + ADescricao + '</Discriminacao>' +
+      '<MunicipioPrestacao><CodigoMunicipio>3304557</CodigoMunicipio>' +
+      '</MunicipioPrestacao></Servico>' +
+      '<Prestador><CpfCnpj><Cnpj>' + ADoc + '</Cnpj></CpfCnpj>' +
+      '<InscricaoMunicipal>555</InscricaoMunicipal>' +
+      '<RazaoSocial>FORNECEDOR SIGCORP</RazaoSocial></Prestador>' +
+      '</InfRps></Rps></ListaRps></LoteRps></EnviarLoteRpsEnvio>';
+  end;
+
+  function XmlMunicipalAlias_e(const ADoc, ADescricao: string): string;
+  begin
+    Result :=
+      '<infNFS-e xmlns="http://prefeitura.exemplo.gov.br/nfse">' +
+      '<Numero>55</Numero><DataEmissao>2026-10-17</DataEmissao>' +
+      '<Prestador><CNPJ>' + ADoc + '</CNPJ>' +
+      '<RazaoSocial>FORNECEDOR ALIAS</RazaoSocial></Prestador>' +
+      '<Servico><ItemListaServico>10.01</ItemListaServico>' +
+      '<Discriminacao>' + ADescricao + '</Discriminacao>' +
+      '<ValoresServico><ValorServicos>80.00</ValorServicos>' +
+      '</ValoresServico></Servico></infNFS-e>';
+  end;
+
+  function XmlMunicipalMinimo_e(const ANumero, ADoc, ADescricao,
+    AValor: string): string;
+  begin
+    Result :=
+      '<Rps xmlns="http://www.abrasf.org.br/nfse.xsd" versao="2.04">' +
+      '<InfDeclaracaoPrestacaoServico>' +
+      '<Rps><IdentificacaoRps><Numero>' + ANumero + '</Numero>' +
+      '<Serie>1</Serie><Tipo>1</Tipo></IdentificacaoRps>' +
+      '<DataEmissao>2026-10-17T10:00:00</DataEmissao></Rps>' +
+      '<Servico><ItemListaServico>14.02</ItemListaServico>' +
+      '<Discriminacao>' + ADescricao + '</Discriminacao>' +
+      '<ValoresServico><ValorServicos>' + AValor + '</ValorServicos>' +
+      '</ValoresServico></Servico>' +
+      '<Prestador><CpfCnpj><Cnpj>' + ADoc + '</Cnpj></CpfCnpj>' +
+      '<RazaoSocial>FORNECEDOR MINIMO</RazaoSocial></Prestador>' +
+      '</InfDeclaracaoPrestacaoServico></Rps>';
+  end;
+
+  function ErroMunicipal_e(const AXml, ATrecho: string): Boolean;
+  var
+    LNFe: TNFeXml;
+  begin
+    Result := False;
+    LNFe := nil;
+    try
+      try
+        LNFe := TNFeXmlParser.DeTexto(AXml);
+      except
+        on E: ENFeXml do
+          Result := Pos(LowerCase(ATrecho), LowerCase(E.Message)) > 0;
+      end;
+    finally
+      LNFe.Free;
+    end;
+  end;
+
+  procedure PrepararXmlMunicipal_e(const ADoc, ADescricao, ANumero: string;
+    out AFornecedorId: Int64; out AArquivo: string);
+  var
+    LLista: TStringList;
+  begin
+    Inc(LSeq);
+    LQuery.Close;
+    LQuery.SQL.Text :=
+      'INSERT INTO PESSOA (EMPRESA_ID, TIPO, TIPO_PESSOA, NOME, CPF_CNPJ, ' +
+      '  ATIVO, DATA_CADASTRO) ' +
+      'VALUES (:EMP, ''F'', ''J'', :NOME, :DOC, ''A'', CURRENT_TIMESTAMP) ' +
+      'RETURNING ID';
+    LQuery.ParamByName('EMP').AsLargeInt := LSessao.EmpresaId;
+    LQuery.ParamByName('NOME').AsString := NovoNome('FORNECEDOR RPS');
+    LQuery.ParamByName('DOC').AsString := ADoc;
+    LQuery.Open;
+    AFornecedorId := LQuery.FieldByName('ID').AsLargeInt;
+    LQuery.Close;
+    LConexao.Confirmar;
+
+    AArquivo := IncludeTrailingPathDelimiter(GetTempDir) + 'rps_mapa_' +
+      LSufixo + '_' + IntToStr(LSeq) + '.xml';
+    LLista := TStringList.Create;
+    try
+      LLista.Text := XmlRpsBeta_e('RPS' + LSufixo + ANumero, ADoc,
+        ANumero, 'B1', ADescricao, True);
+      LLista.SaveToFile(AArquivo);
+    finally
+      LLista.Free;
+    end;
+  end;
+
+  procedure TestParserMunicipalNFS_eSemBanco;
+  var
+    LId, LDesc: string;
+    LNFe, LAlias: TNFeXml;
+  begin
+    LId := 'NFSE' + Copy(LSufixo, 1, 10) + '3101';
+    LDesc := 'SERVICO MUNICIPAL NFS-E';
+    LNFe := nil;
+    LAlias := nil;
+    try
+      try
+        LNFe := TNFeXmlParser.DeTexto(XmlNfseMunicipal_e(LId,
+          'http://www.abrasf.org.br/nfse.xsd', '12345678000199', '3101',
+          LDesc));
+        Check('NFS-e municipal: tipo', LNFe.TipoDocumento = 'NFS-e');
+        Check('NFS-e municipal: modelo', LNFe.Modelo = 'NFS');
+        Check('NFS-e municipal: provedor padrão',
+          LNFe.Provedor = 'MUNICIPAL');
+        Check('NFS-e municipal: chave original', LNFe.ChaveOriginal = LId);
+        Check('NFS-e municipal: chave interna cabe em 44',
+          (Length(LNFe.ChaveAcesso) = 43) and
+          (Copy(LNFe.ChaveAcesso, 1, 3) = 'NFS'));
+        Check('NFS-e municipal: número', LNFe.Numero = '3101');
+        Check('NFS-e municipal: série padrão', LNFe.Serie = '1');
+        Check('NFS-e municipal: data',
+          LNFe.DataEmissao = EncodeDate(2026, 10, 17));
+        Check('NFS-e municipal: emitente',
+          (LNFe.EmitenteCnpj = '12345678000199') and
+          (Pos('FORNECEDOR MUNICIPAL', LNFe.EmitenteNome) = 1));
+        Check('NFS-e municipal: inscrição municipal',
+          LNFe.InscricaoMunicipal = '12345');
+        Check('NFS-e municipal: município IBGE',
+          LNFe.MunicipioIBGE = '3550308');
+        Check('NFS-e municipal: código do serviço',
+          LNFe.CodigoServico = '14.02');
+        Check('NFS-e municipal: alíquota normalizada',
+          Abs(LNFe.AliquotaISS - 5) < 0.001);
+        Check('NFS-e municipal: ISS',
+          Abs(LNFe.ValorISS - 10) < 0.01);
+        Check('NFS-e municipal: retenções',
+          (Abs(LNFe.ValorRetPis - 1) < 0.01) and
+          (Abs(LNFe.ValorRetCofins - 2) < 0.01) and
+          (Abs(LNFe.ValorRetInss - 3) < 0.01));
+        Check('NFS-e municipal: valores',
+          (Abs(LNFe.ValorProdutos - 200) < 0.01) and
+          (Abs(LNFe.ValorDesconto - 10) < 0.01) and
+          (Abs(LNFe.ValorTotal - 190) < 0.01));
+        Check('NFS-e municipal: 1 item de serviço',
+          Length(LNFe.Itens) = 1);
+        Check('NFS-e municipal: item',
+          (LNFe.Itens[0].Codigo = '14.02') and
+          (LNFe.Itens[0].Descricao = LDesc) and
+          (LNFe.Itens[0].Ncm = '') and (LNFe.Itens[0].Cfop = '') and
+          (Abs(LNFe.Itens[0].ValorUnitario - 200) < 0.01) and
+          (Abs(LNFe.Itens[0].Desconto - 10) < 0.01));
+
+        LAlias := TNFeXmlParser.DeTexto(XmlMunicipalAlias_e(
+          '12345678000199', 'SERVICO ALIAS'));
+        Check('alias infNFS-e: tipo', LAlias.TipoDocumento = 'NFS-e');
+        Check('alias infNFS-e: provedor',
+          LAlias.Provedor = 'MUNICIPAL');
+        Check('alias infNFS-e: número', LAlias.Numero = '55');
+        Check('alias infNFS-e: chave determinística',
+          (Length(LAlias.ChaveAcesso) = 43) and
+          (Copy(LAlias.ChaveAcesso, 1, 3) = 'NFS') and
+          (Pos('SEMID|', LAlias.ChaveOriginal) = 1));
+        Check('alias infNFS-e: item',
+          (Length(LAlias.Itens) = 1) and
+          (LAlias.Itens[0].Descricao = 'SERVICO ALIAS'));
+        ASuite.AddResult('TestParserMunicipalNFS_eSemBanco', True);
+      except
+        on E: Exception do
+          ASuite.AddResult('TestParserMunicipalNFS_eSemBanco', False,
+            E.Message);
+      end;
+    finally
+      LAlias.Free;
+      LNFe.Free;
+    end;
+  end;
+
+  procedure TestParserMunicipalRPSBetaSemIss;
+  var
+    LDoc, LId, LDesc: string;
+    LNFe, LSemId1, LSemId2: TNFeXml;
+  begin
+    LDoc := '11222333000181';
+    LId := 'RPS' + Copy(LSufixo, 1, 10) + '77';
+    LDesc := 'SERVICO RPS BETA';
+    LNFe := nil;
+    LSemId1 := nil;
+    LSemId2 := nil;
+    try
+      try
+        LNFe := TNFeXmlParser.DeTexto(XmlRpsBeta_e(LId, LDoc, '77', 'B1',
+          LDesc, True));
+        Check('RPS Beta: tipo', LNFe.TipoDocumento = 'RPS');
+        Check('RPS Beta: modelo', LNFe.Modelo = 'RPS');
+        Check('RPS Beta: provedor', LNFe.Provedor = 'BETA');
+        Check('RPS Beta: chave original', LNFe.ChaveOriginal = LId);
+        Check('RPS Beta: chave interna',
+          (Length(LNFe.ChaveAcesso) = 43) and
+          (Copy(LNFe.ChaveAcesso, 1, 3) = 'NFS'));
+        Check('RPS Beta: número/série',
+          (LNFe.Numero = '77') and (LNFe.Serie = 'B1'));
+        Check('RPS Beta: prestador',
+          (LNFe.EmitenteCnpj = LDoc) and
+          (Pos('FORNECEDOR BETA', LNFe.EmitenteNome) = 1) and
+          (LNFe.InscricaoMunicipal = '98765'));
+        Check('RPS Beta: município', LNFe.MunicipioIBGE = '4106902');
+        Check('RPS Beta: código do serviço',
+          LNFe.CodigoServico = '01.07');
+        Check('RPS Beta: alíquota normalizada',
+          Abs(LNFe.AliquotaISS - 2) < 0.001);
+        Check('RPS Beta: ISS calculado sem ValorIss',
+          Abs(LNFe.ValorISS - 2) < 0.01);
+        Check('RPS Beta: valor total',
+          (Abs(LNFe.ValorProdutos - 100) < 0.01) and
+          (Abs(LNFe.ValorTotal - 100) < 0.01));
+        Check('RPS Beta: item de serviço',
+          (Length(LNFe.Itens) = 1) and
+          (LNFe.Itens[0].Codigo = '01.07') and
+          (LNFe.Itens[0].Descricao = LDesc) and
+          (LNFe.Itens[0].Ncm = '') and (LNFe.Itens[0].Cfop = ''));
+
+        { Sem Id no XML, a chave interna é derivada dos campos e
+          permanece igual entre leituras do mesmo arquivo. }
+        LSemId1 := TNFeXmlParser.DeTexto(XmlRpsBeta_e('', LDoc, '88', 'B1',
+          'SERVICO SEM ID', False));
+        LSemId2 := TNFeXmlParser.DeTexto(XmlRpsBeta_e('', LDoc, '88', 'B1',
+          'SERVICO SEM ID', False));
+        Check('RPS sem Id: chave determinística',
+          (LSemId1.ChaveAcesso = LSemId2.ChaveAcesso) and
+          (Length(LSemId1.ChaveAcesso) = 43) and
+          (Pos('SEMID|BETA|RPS|', LSemId1.ChaveOriginal) = 1));
+        Check('RPS sem Id: não colide com o XML com Id',
+          LSemId1.ChaveAcesso <> LNFe.ChaveAcesso);
+        ASuite.AddResult('TestParserMunicipalRPSBetaSemIss', True);
+      except
+        on E: Exception do
+          ASuite.AddResult('TestParserMunicipalRPSBetaSemIss', False,
+            E.Message);
+      end;
+    finally
+      LSemId2.Free;
+      LSemId1.Free;
+      LNFe.Free;
+    end;
+  end;
+
+  procedure TestParserMunicipalSigcorpRpsAntigo;
+  var
+    LNFe: TNFeXml;
+  begin
+    LNFe := nil;
+    try
+      try
+        LNFe := TNFeXmlParser.DeTexto(XmlRpsSigcorp_e(
+          '44555666000177', '901', 'SERVICO RPS SIGCORP'));
+        Check('RPS Sigcorp: tipo', LNFe.TipoDocumento = 'RPS');
+        Check('RPS Sigcorp: modelo', LNFe.Modelo = 'RPS');
+        Check('RPS Sigcorp: provedor', LNFe.Provedor = 'SIGCORP');
+        Check('RPS Sigcorp: chave original',
+          LNFe.ChaveOriginal = 'RPS901');
+        Check('RPS Sigcorp: número/série',
+          (LNFe.Numero = '901') and (LNFe.Serie = 'E'));
+        Check('RPS Sigcorp: data DD/MM/AAAA',
+          LNFe.DataEmissao = EncodeDate(2026, 10, 17));
+        Check('RPS Sigcorp: prestador',
+          (LNFe.EmitenteCnpj = '44555666000177') and
+          (LNFe.EmitenteNome = 'FORNECEDOR SIGCORP') and
+          (LNFe.InscricaoMunicipal = '555'));
+        Check('RPS Sigcorp: município', LNFe.MunicipioIBGE = '3304557');
+        Check('RPS Sigcorp: serviço',
+          (LNFe.CodigoServico = '17.01') and (LNFe.ValorISS = 2.5) and
+          (Abs(LNFe.ValorTotal - 50) < 0.01));
+        Check('RPS Sigcorp: item',
+          (Length(LNFe.Itens) = 1) and
+          (LNFe.Itens[0].Descricao = 'SERVICO RPS SIGCORP') and
+          (LNFe.Itens[0].Ncm = '') and (LNFe.Itens[0].Cfop = ''));
+        ASuite.AddResult('TestParserMunicipalSigcorpRpsAntigo', True);
+      except
+        on E: Exception do
+          ASuite.AddResult('TestParserMunicipalSigcorpRpsAntigo', False,
+            E.Message);
+      end;
+    finally
+      LNFe.Free;
+    end;
+  end;
+
+  procedure TestParserMunicipalValidacoes;
+  const
+    LSemPrestador =
+      '<InfRps Id="1"><IdentificacaoRps><Numero>1</Numero>' +
+      '</IdentificacaoRps><Servico><ItemListaServico>14.02</ItemListaServico>' +
+      '<Discriminacao>X</Discriminacao><ValoresServico>' +
+      '<ValorServicos>10.00</ValorServicos></ValoresServico></Servico>' +
+      '</InfRps>';
+  begin
+    try
+      Check('municipal: sem número',
+        ErroMunicipal_e(XmlMunicipalMinimo_e('', '12345678000199',
+          'SERVICO', '100.00'), 'número'));
+      Check('municipal: sem descrição',
+        ErroMunicipal_e(XmlMunicipalMinimo_e('55', '12345678000199',
+          '', '100.00'), 'descrição'));
+      Check('municipal: sem valor',
+        ErroMunicipal_e(XmlMunicipalMinimo_e('55', '12345678000199',
+          'SERVICO', ''), 'valor de serviço'));
+      Check('municipal: sem prestador',
+        ErroMunicipal_e(LSemPrestador, 'emitente'));
+      ASuite.AddResult('TestParserMunicipalValidacoes', True);
+    except
+      on E: Exception do
+        ASuite.AddResult('TestParserMunicipalValidacoes', False, E.Message);
+    end;
+  end;
+
+  procedure TestImportacaoMunicipalRPSRastro;
+  var
+    LFornecedor, LNota, LDuplicata: Int64;
+    LArquivo, LDoc, LDesc: string;
+    LIncluidos, LSem: Integer;
+    LRecusou: Boolean;
+    LLog: string;
+  begin
+    LFornecedor := 0;
+    LNota := 0;
+    LDuplicata := 0;
+    LDoc := Copy('97' + LSufixo, 1, 14);
+    LDesc := 'SERVICO RPS MUNICIPAL';
+    PrepararXmlMunicipal_e(LDoc, LDesc, '77', LFornecedor, LArquivo);
+    try
+      try
+        Check('RPS municipal: importou',
+          TNFeImportService.Importar(LArquivo, LNota, LIncluidos, LSem));
+        Check('RPS municipal: nota criada', LNota > 0);
+        Check('RPS municipal: 1 item', LIncluidos = 1);
+        Check('RPS municipal: item sem produto', LSem = 1);
+
+        LQuery.Close;
+        LQuery.SQL.Text :=
+          'SELECT MODELO, CHAVE_ACESSO, CFOP FROM NOTA_ENTRADA ' +
+          'WHERE ID = :ID';
+        LQuery.ParamByName('ID').AsLargeInt := LNota;
+        LQuery.Open;
+        Check('RPS municipal: modelo na nota',
+          LQuery.FieldByName('MODELO').AsString = 'RPS');
+        Check('RPS municipal: chave interna gravada',
+          (Length(LQuery.FieldByName('CHAVE_ACESSO').AsString) = 43) and
+          (Copy(LQuery.FieldByName('CHAVE_ACESSO').AsString, 1, 3) = 'NFS'));
+        Check('RPS municipal: CFOP vazio',
+          Trim(LQuery.FieldByName('CFOP').AsString) = '');
+        LQuery.Close;
+
+        LQuery.SQL.Text :=
+          'SELECT ATUALIZA_ESTOQUE, DESCRICAO, NCM, CFOP ' +
+          'FROM NOTA_ENTRADA_ITEM WHERE NOTA_ENTRADA_ID = :ID';
+        LQuery.ParamByName('ID').AsLargeInt := LNota;
+        LQuery.Open;
+        Check('RPS municipal: sem movimento de estoque',
+          LQuery.FieldByName('ATUALIZA_ESTOQUE').AsString = 'N');
+        Check('RPS municipal: descrição original no item',
+          LQuery.FieldByName('DESCRICAO').AsString = LDesc);
+        Check('RPS municipal: item sem NCM/CFOP',
+          (LQuery.FieldByName('NCM').AsString = '') and
+          (LQuery.FieldByName('CFOP').AsString = ''));
+        LQuery.Close;
+
+        LQuery.SQL.Text :=
+          'SELECT TIPO_DOCUMENTO, PROVEDOR, FORNECEDOR_CNPJ, ' +
+          '  DESCRICAO_ORIGINAL, CODIGO_PRODUTO_NOTA, CLASSIFICACAO_FISCAL, ' +
+          '  SITUACAO FROM IMPORTACAO_XML_ITEM WHERE NOTA_ENTRADA_ID = :ID';
+        LQuery.ParamByName('ID').AsLargeInt := LNota;
+        LQuery.Open;
+        Check('RPS municipal: tipo no rastro',
+          LQuery.FieldByName('TIPO_DOCUMENTO').AsString = 'RPS');
+        Check('RPS municipal: provedor no rastro',
+          LQuery.FieldByName('PROVEDOR').AsString = 'BETA');
+        Check('RPS municipal: CNPJ do fornecedor',
+          LQuery.FieldByName('FORNECEDOR_CNPJ').AsString = LDoc);
+        Check('RPS municipal: descrição original',
+          LQuery.FieldByName('DESCRICAO_ORIGINAL').AsString = LDesc);
+        Check('RPS municipal: código do serviço',
+          LQuery.FieldByName('CODIGO_PRODUTO_NOTA').AsString = '01.07');
+        Check('RPS municipal: classificação do serviço',
+          LQuery.FieldByName('CLASSIFICACAO_FISCAL').AsString =
+          'SERVICO 01.07');
+        Check('RPS municipal: pendente de mapeamento',
+          LQuery.FieldByName('SITUACAO').AsString = 'PENDENTE');
+        LQuery.Close;
+
+        LQuery.Close;
+        LQuery.SQL.Text :=
+          'SELECT DADOS_NOVOS FROM LOG_SISTEMA WHERE TABELA = :T ' +
+          'AND OPERACAO = :O AND REGISTRO_ID = :ID AND USUARIO_ID = :USR';
+        LQuery.ParamByName('T').AsString := 'XML_FISCAL';
+        LQuery.ParamByName('O').AsString := 'IMPORTACAO_XML';
+        LQuery.ParamByName('ID').AsLargeInt := LNota;
+        LQuery.ParamByName('USR').AsLargeInt := LSessao.UsuarioId;
+        LQuery.Open;
+        LLog := LQuery.FieldByName('DADOS_NOVOS').AsString;
+        Check('RPS municipal: auditoria registra tipo/provedor',
+          (Pos('Tipo=RPS', LLog) > 0) and (Pos('Provedor=BETA', LLog) > 0));
+        LQuery.Close;
+
+        LRecusou := False;
+        try
+          TNFeImportService.Importar(LArquivo, LDuplicata, LIncluidos,
+            LSem);
+        except
+          on E: ENFeXml do
+            LRecusou := Pos('já foi importado', E.Message) > 0;
+        end;
+        Check('RPS municipal: reimportação recusada',
+          LRecusou and (LDuplicata = 0));
+        ASuite.AddResult('TestImportacaoMunicipalRPSRastro', True);
+      except
+        on E: Exception do
+          ASuite.AddResult('TestImportacaoMunicipalRPSRastro', False,
+            E.Message);
+      end;
+    finally
+      LimparCenario(LNota, LFornecedor, 0, LArquivo);
+    end;
+  end;
+
   procedure TestParserNFS_eSemBanco;
   var
     LId: string;
@@ -2070,6 +2572,11 @@ begin
     TestParserNFS_eSemBanco;
     TestImportacaoNFS_eRastro;
     TestImportacaoNFS_eDuplicidade;
+    TestParserMunicipalNFS_eSemBanco;
+    TestParserMunicipalRPSBetaSemIss;
+    TestParserMunicipalSigcorpRpsAntigo;
+    TestParserMunicipalValidacoes;
+    TestImportacaoMunicipalRPSRastro;
     TestImportacaoXmlRastroItem;
     TestImportacaoXmlMapeiaProdutoExistente;
     TestImportacaoXmlCriaProdutoNovo;

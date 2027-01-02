@@ -182,8 +182,14 @@ também aceita `--idcsc`/`--csc` ou `ERP_NFCE_ID_CSC`/`ERP_NFCE_CSC`.
    CNPJ do `<emit>`, itens com `cProd`/`xProd`/`NCM`/`CFOP`/`CST_ICMS`/
    quantidade/valor, total igual a `ICMSTot/vNF`, auditoria
    `XML_FISCAL/IMPORTACAO_XML` e recusa de chave repetida numa 2ª importação.
-4. O parser aceita BOM e prefixos de namespace (`nfe:`, `ns2:`). Hoje ele
-   **só entende `infNFe`** (modelo 55/65); veja a melhoria futura na §5.
+4. O parser aceita BOM e prefixos de namespace (`nfe:`, `ns2:`). Além de
+   `infNFe` (modelo 55/65), desde o marco 3.122 aceita NFS-e nacional
+   (`infNFSe`) e XML municipal legado de NFS-e/RPS (`InfNfse`/`infNFS-e`,
+   `InfRps`/`Rps`, `InfDeclaracaoPrestacaoServico`, `DPS`/`infDPS`), com
+   provedor `MUNICIPAL`/`SIGCORP`/`BETA`/`NACIONAL`, item de serviço sem
+   NCM/CFOP/estoque e rastro `TIPO_DOCUMENTO`/`PROVEDOR` em
+   `IMPORTACAO_XML_ITEM`. A persistência dedicada dos campos de serviço em
+   `NOTA_ENTRADA`/`NOTA_ENTRADA_ITEM` segue como pendência descrita na §6.
 
 ### 3.6 Saúde da API (opcional, não é fiscal)
 
@@ -223,8 +229,10 @@ Limitações encontradas:
 > `Test*NFS_e*` do parser/importação (suíte 400/400). O XSD oficial está em
 > `Schemas\NFSe\1.01` e é copiado por `Scripts\preparar_nfse.bat`.
 > **Concluído no 3.93:** tela resumida de nota de serviço e NFS-e no parser
-> da nota de entrada. **Ainda é plano:** emissão com protocolo, adapters
-> Sigcorp/Beta e integração homologada.
+> da nota de entrada. **Concluído no 3.122:** parser municipal legado
+> ABRASF/Sigcorp/Beta (RPS/InfDeclaracaoPrestacaoServico/InfNfse/infNFS-e),
+> com item sem estoque e rastro de tipo/provedor. **Ainda é plano:** emissão
+> com protocolo, adapters Sigcorp/Beta e integração homologada.
 
 Motivo: nota de serviço está em alta e, a partir de 2026, o padrão nacional
 de NFS-e passou a ser exigido (confirmar prazos específicos no portal oficial
@@ -257,31 +265,39 @@ Plano proposto:
 
 ---
 
-## 6. Melhoria futura — nota de entrada aceitar serviços e notas de prefeitura
+## 6. Melhoria da nota de entrada para serviços e notas de prefeitura
 
-Hoje `TNFeXmlParser.DeTexto` exige `<infNFe>` e `TNFeImportService.Importar`
-grava `Modelo='55'`: apenas NF-e/NFC-e de produtos.
+**Implementado até o marco 3.122 (parcial):**
+- 3.93: NFS-e nacional 1.01 (`infNFSe`, provedor `NACIONAL`) no parser e no
+  importador, com chave interna de 43 posições e rastro em `IMPORTACAO_XML_ITEM`.
+- 3.122: XML municipal legado ABRASF/Sigcorp/Beta (`InfNfse`/`infNFS-e`,
+  `InfRps`/`Rps`, `InfDeclaracaoPrestacaoServico`, `DPS`/`infDPS`), provedor
+  detectado pelo namespace (`MUNICIPAL`/`SIGCORP`/`BETA`), alíquota
+  fracionária normalizada para percentual, ISS calculado quando ausente, data
+  ISO ou DD/MM/AAAA, item de serviço sem NCM/CFOP/estoque (`MODELO='NFS'` ou
+  `'RPS'`), auditoria com tipo/provedor e chave original. Testes novos:
+  `TestParserMunicipalNFS_eSemBanco`, `TestParserMunicipalRPSBetaSemIss`,
+  `TestParserMunicipalSigcorpRpsAntigo`, `TestParserMunicipalValidacoes` e
+  `TestImportacaoMunicipalRPSRastro` (suíte desktop 496/496).
 
-Plano proposto (implementar depois do ciclo atual de pagamentos/API):
-
-1. **Detecção do tipo de documento** pela tag raiz: `infNFe` (55/65),
-   `infNFS-e` / `RPS` / `InfDeclaracaoPrestacaoServico` (NFS-e municipal ou
-   nacional), `infCTe` (CT-e, se quiser depois), `infCFe` (CF-e).
-2. **Modelo interno comum** `TDocumentoEntradaServico`: chave, emitente
-   (CNPJ/CPF/IM), data, município, código de serviço/CMC, descrição, valor,
-   ISS/PIS/COFINS/INSS, provider. Adapter por provedor + fallback genérico.
-3. **Serviços de comunicação e internet** (o usuário escreveu "cominação e
-   internet" — confirmar o termo na execução) entram como **item de serviço**:
-   sem NCM/CFOP obrigatórios, sem quantidade de estoque, sem movimento de
-   estoque. O cadastro de produto pode ganhar `TIPO='S'` com
-   `CONTROLA_ESTOQUE='N'`.
+**Ainda pendente (próximo marco):**
+1. **Detecção de outros documentos** opcionais: `infCTe` (CT-e), `infCFe`
+   (CF-e) — não implementado.
+2. **Modelo interno comum** `TNFeXml` já carrega chave, emitente
+   (CNPJ/CPF/IM), data, município, código de serviço, descrição, valor,
+   ISS/PIS/COFINS/INSS, alíquota e provedor; adapters dedicados por provedor
+   (Sigcorp/Beta) permanecem no plano da F16.
+3. **Serviços de comunicação e internet** entram como item de serviço sem
+   NCM/CFOP/estoque; o cadastro de produto ainda não ganhou `TIPO='S'` com
+   `CONTROLA_ESTOQUE='N'` (opcional).
 4. **Banco (migração aditiva)**: `NOTA_ENTRADA_ITEM` ganha `TIPO`,
    `CODIGO_SERVICO`, `MUNICIPIO_ID`, `ALIQUOTA_ISS`; `NOTA_ENTRADA` ganha
    `TIPO_DOCUMENTO` e `PROVEDOR`. Nada de rename (convenção do projeto).
-5. **Auditoria e dedupe**: `XML_FISCAL/IMPORTACAO_XML` passa a registrar o
-   tipo e o provedor; chave repetida só é recusada dentro do mesmo tipo.
+5. **Auditoria e dedupe**: já registra tipo/provedor em `LOG_SISTEMA` e no
+   rastro; a chave interna inclui tipo/provedor, evitando colisão entre
+   documentos.
 6. **Testes**: XMLs sintéticos de NFS-e nacional + Sigcorp/Beta, com e sem
-   ISS, e a garantia de que os 397 testes atuais continuam verdes.
+   ISS, e a garantia de que os testes atuais continuam verdes (496/496).
 
 ---
 
