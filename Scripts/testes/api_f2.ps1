@@ -8,6 +8,8 @@
 #   3) producao: mapas, progresso (total/produzido/em_producao/
 #      pendente), itens, taloes e filtros de status/data;
 #   4) notas: saida, entrada e servico (+ itens/detalhe), filtros,
+#      campos de servico da entrada (tipo_documento/provedor/tipo/
+#      codigo_servico/municipio_id/municipio_ibge/aliquota_iss/valor_iss),
 #      paginacao e indicador tem_xml (sem expor XML);
 #   5) isolamento por empresa (registros da empresa 2 ocultos e 404);
 #   6) 401 sem token, 404 em inexistentes e 400 em filtros invalidos.
@@ -255,16 +257,16 @@ VALUES ($NsItem2, $NsA, NULL, 'Item F2 S2 sem produto', 'UN', 1, 10, 0, '5102', 
 
     # 7) Notas de entrada: NeA (2 itens e XML), NeB (sem fornecedor/XML), NeX (empresa 2)
     $sqlNe = @"
-INSERT INTO NOTA_ENTRADA (ID, EMPRESA_ID, FORNECEDOR_ID, NUMERO, SERIE, MODELO, CHAVE_ACESSO, DATA_EMISSAO, DATA_ENTRADA, NATUREZA_OPERACAO, CFOP, VALOR_PRODUTOS, VALOR_FRETE, VALOR_SEGURO, VALOR_DESCONTO, VALOR_OUTRAS, VALOR_ICMS, VALOR_IPI, VALOR_PIS, VALOR_COFINS, VALOR_TOTAL, STATUS, XML_ARQUIVO, OBSERVACOES, USUARIO_ID, DATA_CADASTRO)
-VALUES ($NeA, 1, NULL, '$NeANum', '1', '55', '$ChaveB', '2031-06-10', '2031-06-10', 'COMPRA', '1102', 80, 2, 1, 3, 0, 5, 1, 0.5, 1, 81, 'P', 'C:\temp\f2-entrada.xml', 'Obs F2 E A $Stamp', 1, '2031-06-10 09:00:00');
+INSERT INTO NOTA_ENTRADA (ID, EMPRESA_ID, FORNECEDOR_ID, NUMERO, SERIE, MODELO, TIPO_DOCUMENTO, PROVEDOR, CHAVE_ACESSO, DATA_EMISSAO, DATA_ENTRADA, NATUREZA_OPERACAO, CFOP, VALOR_PRODUTOS, VALOR_FRETE, VALOR_SEGURO, VALOR_DESCONTO, VALOR_OUTRAS, VALOR_ICMS, VALOR_IPI, VALOR_PIS, VALOR_COFINS, VALOR_TOTAL, STATUS, XML_ARQUIVO, OBSERVACOES, USUARIO_ID, DATA_CADASTRO)
+VALUES ($NeA, 1, NULL, '$NeANum', '1', '55', 'RPS', 'BETA', '$ChaveB', '2031-06-10', '2031-06-10', 'COMPRA', '1102', 80, 2, 1, 3, 0, 5, 1, 0.5, 1, 81, 'P', 'C:\temp\f2-entrada.xml', 'Obs F2 E A $Stamp', 1, '2031-06-10 09:00:00');
 INSERT INTO NOTA_ENTRADA (ID, EMPRESA_ID, FORNECEDOR_ID, NUMERO, SERIE, MODELO, DATA_EMISSAO, DATA_ENTRADA, VALOR_TOTAL, STATUS, OBSERVACOES)
 VALUES ($NeB, 1, NULL, '$NeBNum', '1', '55', '2031-06-10', '2031-06-11', 10, 'A', 'Obs F2 E B $Stamp');
 INSERT INTO NOTA_ENTRADA (ID, EMPRESA_ID, NUMERO, SERIE, MODELO, DATA_ENTRADA, VALOR_TOTAL, STATUS)
 VALUES ($NeX, 2, '$NeXNum', '1', '55', '2031-06-10', 40, 'P');
 INSERT INTO NOTA_ENTRADA_ITEM (ID, NOTA_ENTRADA_ID, PRODUTO_ID, DESCRICAO, NCM, CFOP, QUANTIDADE, VALOR_UNITARIO, DESCONTO, VALOR_TOTAL)
 VALUES ($NeItem1, $NeA, $ProdutoId, 'Item F2 E1', '12345678', '1102', 4, 20, 5, 75);
-INSERT INTO NOTA_ENTRADA_ITEM (ID, NOTA_ENTRADA_ID, PRODUTO_ID, MATERIAL_ID, DESCRICAO, NCM, CFOP, QUANTIDADE, VALOR_UNITARIO, DESCONTO, VALOR_TOTAL)
-VALUES ($NeItem2, $NeA, NULL, NULL, 'Item F2 E2 sem produto', '87654321', '1102', 1, 10, 0, 10);
+INSERT INTO NOTA_ENTRADA_ITEM (ID, NOTA_ENTRADA_ID, PRODUTO_ID, MATERIAL_ID, TIPO, CODIGO_SERVICO, MUNICIPIO_IBGE, ALIQUOTA_ISS, VALOR_ISS, DESCRICAO, NCM, CFOP, QUANTIDADE, VALOR_UNITARIO, DESCONTO, VALOR_TOTAL)
+VALUES ($NeItem2, $NeA, NULL, NULL, 'SERVICO', '01.07', '4106902', 2, 0.2, 'Item F2 E2 sem produto', '87654321', '1102', 1, 10, 0, 10);
 "@
     ExecutarSql @($sqlNe, 'COMMIT;') 'insert notas de entrada'
 
@@ -538,9 +540,9 @@ VALUES ($NssX, 2, NULL, $NssNumX, 'F2', '2031-06-10 15:00:00', '2031-06-01', '35
     Verificar (@($nes).Count -eq 2) "notas entrada 10..11 deveriam ser 2, veio $(@($nes).Count): $($nes | ConvertTo-Json -Compress)"
     $ne0 = @($nes)[0]; $ne1 = @($nes)[1]
     Verificar ($ne0.id -eq $NeB -and $ne1.id -eq $NeA) "ordem das notas de entrada inesperada: $($ne0.id), $($ne1.id)"
-    Verificar ($ne0.numero -eq $NeBNum -and $ne0.serie -eq '1' -and $ne0.modelo -eq '55' -and $ne0.data_entrada -eq '2031-06-11') 'campos da NotaEntrada B divergentes'
+    Verificar ($ne0.numero -eq $NeBNum -and $ne0.serie -eq '1' -and $ne0.modelo -eq '55' -and $ne0.tipo_documento -eq '55' -and $ne0.provedor -eq 'NACIONAL' -and $ne0.data_entrada -eq '2031-06-11') 'campos da NotaEntrada B divergentes'
     Verificar ((Perto ([double]$ne0.valor_total) 10) -and $ne0.status -eq 'A' -and $ne0.status_desc -eq 'Aberta' -and $ne0.chave_acesso -eq '' -and $ne0.fornecedor -eq '(sem fornecedor)') 'status/fornecedor/valor da NotaEntrada B divergentes'
-    Verificar ($ne1.numero -eq $NeANum -and $ne1.data_entrada -eq '2031-06-10' -and (Perto ([double]$ne1.valor_total) 81)) 'campos da NotaEntrada A divergentes'
+    Verificar ($ne1.numero -eq $NeANum -and $ne1.tipo_documento -eq 'RPS' -and $ne1.provedor -eq 'BETA' -and $ne1.data_entrada -eq '2031-06-10' -and (Perto ([double]$ne1.valor_total) 81)) 'campos da NotaEntrada A divergentes'
     Verificar ($ne1.status -eq 'P' -and $ne1.status_desc -eq 'Processada' -and $ne1.chave_acesso -eq $ChaveB -and $ne1.fornecedor -eq '(sem fornecedor)') 'status/chave/fornecedor da NotaEntrada A divergentes'
 
     $nes = GetJson '/api/notas/entrada?status=P&de=2031-06-10&ate=2031-06-11'
@@ -557,7 +559,7 @@ VALUES ($NssX, 2, NULL, $NssNumX, 'F2', '2031-06-10 15:00:00', '2031-06-01', '35
     Verificar ($r.Body -notmatch 'f2-entrada\.xml') 'caminho do XML vazou no detalhe da nota de entrada'
     Verificar ($r.Body -notmatch 'xml_arquivo') 'campo xml_arquivo vazou no detalhe da nota de entrada'
     $det = $r.Body | ConvertFrom-Json
-    Verificar ($det.id -eq $NeA -and $det.numero -eq $NeANum -and $det.serie -eq '1' -and $det.modelo -eq '55') 'cabecalho da NotaEntrada A divergente'
+    Verificar ($det.id -eq $NeA -and $det.numero -eq $NeANum -and $det.serie -eq '1' -and $det.modelo -eq '55' -and $det.tipo_documento -eq 'RPS' -and $det.provedor -eq 'BETA') 'cabecalho da NotaEntrada A divergente'
     Verificar ($det.chave_acesso -eq $ChaveB -and $det.data_emissao -eq '2031-06-10' -and $det.data_entrada -eq '2031-06-10' -and $det.natureza_operacao -eq 'COMPRA' -and $det.cfop -eq '1102') 'chave/datas/natureza/cfop da NotaEntrada A divergentes'
     Verificar ((Perto ([double]$det.valor_produtos) 80) -and (Perto ([double]$det.valor_frete) 2) -and (Perto ([double]$det.valor_seguro) 1) -and (Perto ([double]$det.valor_desconto) 3) -and (Perto ([double]$det.valor_outras) 0)) 'valores parciais da NotaEntrada A divergentes'
     Verificar ((Perto ([double]$det.valor_icms) 5) -and (Perto ([double]$det.valor_ipi) 1) -and (Perto ([double]$det.valor_pis) 0.5) -and (Perto ([double]$det.valor_cofins) 1) -and (Perto ([double]$det.valor_total) 81)) 'impostos/total da NotaEntrada A divergentes'
@@ -568,11 +570,13 @@ VALUES ($NssX, 2, NULL, $NssNumX, 'F2', '2031-06-10 15:00:00', '2031-06-01', '35
     Verificar ($it[0].id -eq $NeItem1 -and $it[0].produto_id -eq $ProdutoId -and $it[0].material_id -eq 0 -and -not [string]::IsNullOrEmpty($it[0].codigo) -and $it[0].descricao -eq 'Item F2 E1') 'item 1 da NotaEntrada A divergente'
     Verificar ((Perto ([double]$it[0].quantidade) 4) -and (Perto ([double]$it[0].valor_unitario) 20) -and (Perto ([double]$it[0].desconto) 5) -and (Perto ([double]$it[0].total) 75)) 'valores do item 1 da NotaEntrada A divergentes'
     Verificar ($it[0].cfop -eq '1102' -and $it[0].ncm -eq '12345678' -and $it[0].aviso -eq '') 'cfop/ncm/aviso do item 1 da NotaEntrada A divergentes'
+    Verificar ($it[0].tipo -eq 'PRODUTO' -and $it[0].codigo_servico -eq '' -and $it[0].municipio_id -eq 0 -and $it[0].municipio_ibge -eq '' -and (Perto ([double]$it[0].aliquota_iss) 0) -and (Perto ([double]$it[0].valor_iss) 0)) 'campos de servico do item 1 (PRODUTO) da NotaEntrada A divergentes'
     Verificar ($it[1].id -eq $NeItem2 -and $it[1].produto_id -eq 0 -and $it[1].material_id -eq 0 -and $it[1].codigo -eq '' -and $it[1].descricao -eq 'Item F2 E2 sem produto' -and (Perto ([double]$it[1].total) 10) -and $it[1].ncm -eq '87654321' -and $it[1].aviso -eq 'sem produto') 'item 2 (sem produto) da NotaEntrada A divergente'
+    Verificar ($it[1].tipo -eq 'SERVICO' -and $it[1].codigo_servico -eq '01.07' -and $it[1].municipio_id -eq 0 -and $it[1].municipio_ibge -eq '4106902' -and (Perto ([double]$it[1].aliquota_iss) 2) -and (Perto ([double]$it[1].valor_iss) 0.2)) 'campos de servico do item 2 (SERVICO) da NotaEntrada A divergentes'
 
     $detB = GetJson "/api/notas/entrada/$NeB"
-    Verificar ($detB.fornecedor -eq '(sem fornecedor)' -and $detB.status_desc -eq 'Aberta' -and $detB.tem_xml -eq $false -and @($detB.itens).Count -eq 0) 'detalhe da NotaEntrada B divergente'
-    Write-Host 'Notas de entrada: lista, filtros, itens, totais/desconto, tem_xml e ausencia do XML OK'
+    Verificar ($detB.fornecedor -eq '(sem fornecedor)' -and $detB.tipo_documento -eq '55' -and $detB.provedor -eq 'NACIONAL' -and $detB.status_desc -eq 'Aberta' -and $detB.tem_xml -eq $false -and @($detB.itens).Count -eq 0) 'detalhe da NotaEntrada B divergente'
+    Write-Host 'Notas de entrada: lista, filtros, itens, totais/desconto, campos de servico, tem_xml e ausencia do XML OK'
 
     EsperarErro 'GET' '/api/notas/entrada?status=Z' '' 400 'Status de nota'
     EsperarErro 'GET' '/api/notas/entrada?de=2031-02-30' '' 400 'Data inicial'

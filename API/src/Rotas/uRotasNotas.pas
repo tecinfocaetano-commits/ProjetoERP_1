@@ -16,6 +16,9 @@ unit uRotasNotas;
     - isolamento por EMPRESA_ID vindo do JWT;
     - rótulos de status iguais aos das telas;
     - itens com o mesmo cálculo de TOTAL exibido na tela;
+    - notas de entrada expõem tipo_documento/provedor e os campos de
+      serviço do item (tipo, codigo_servico, municipio_id/municipio_ibge,
+      aliquota_iss/valor_iss) da migration 027;
     - XML não é devolvido (apenas o indicador tem_xml).
   Filtros opcionais: status/situacao, de, ate e paginação (uPaginacao).
   ============================================================ }
@@ -386,7 +389,8 @@ begin
         LTotal := 0;
 
       LSql :=
-        'SELECT N.ID, N.NUMERO, N.SERIE, N.MODELO, N.DATA_ENTRADA, ' +
+        'SELECT N.ID, N.NUMERO, N.SERIE, N.MODELO, N.TIPO_DOCUMENTO, ' +
+        'N.PROVEDOR, N.DATA_ENTRADA, ' +
         'N.VALOR_TOTAL, N.STATUS, N.CHAVE_ACESSO, ' +
         'COALESCE(F.NOME_FANTASIA, F.NOME, ''(sem fornecedor)'') AS FORNECEDOR, ' +
         'CASE N.STATUS WHEN ''A'' THEN ''Aberta'' WHEN ''P'' THEN ''Processada'' ' +
@@ -418,6 +422,8 @@ begin
         LObj.Add('numero', CampoTextoTrim(LQuery, 'NUMERO'));
         LObj.Add('serie', CampoTextoTrim(LQuery, 'SERIE'));
         LObj.Add('modelo', CampoTextoTrim(LQuery, 'MODELO'));
+        LObj.Add('tipo_documento', CampoTextoTrim(LQuery, 'TIPO_DOCUMENTO'));
+        LObj.Add('provedor', CampoTextoTrim(LQuery, 'PROVEDOR'));
         LObj.Add('data_entrada', CampoDataISO(LQuery, 'DATA_ENTRADA'));
         LObj.Add('valor_total', CampoDouble(LQuery, 'VALOR_TOTAL'));
         LObj.Add('status', CampoTextoTrim(LQuery, 'STATUS'));
@@ -491,6 +497,8 @@ begin
       LObj.Add('numero', CampoTextoTrim(LQuery, 'NUMERO'));
       LObj.Add('serie', CampoTextoTrim(LQuery, 'SERIE'));
       LObj.Add('modelo', CampoTextoTrim(LQuery, 'MODELO'));
+      LObj.Add('tipo_documento', CampoTextoTrim(LQuery, 'TIPO_DOCUMENTO'));
+      LObj.Add('provedor', CampoTextoTrim(LQuery, 'PROVEDOR'));
       LObj.Add('chave_acesso', CampoTextoTrim(LQuery, 'CHAVE_ACESSO'));
       LObj.Add('data_emissao', CampoDataISO(LQuery, 'DATA_EMISSAO'));
       LObj.Add('data_entrada', CampoDataISO(LQuery, 'DATA_ENTRADA'));
@@ -527,6 +535,9 @@ begin
         'CAST((I.QUANTIDADE * I.VALOR_UNITARIO - COALESCE(I.DESCONTO, 0)) ' +
         '  AS NUMERIC(18,4)) AS TOTAL, ' +
         'I.CFOP, COALESCE(I.NCM, '''') AS NCM, ' +
+        'I.TIPO, COALESCE(I.CODIGO_SERVICO, '''') AS CODIGO_SERVICO, ' +
+        'I.MUNICIPIO_ID, COALESCE(I.MUNICIPIO_IBGE, '''') AS MUNICIPIO_IBGE, ' +
+        'I.ALIQUOTA_ISS, I.VALOR_ISS, ' +
         'CASE WHEN (I.PRODUTO_ID IS NULL OR I.PRODUTO_ID = 0) ' +
         '       AND (I.MATERIAL_ID IS NULL OR I.MATERIAL_ID = 0) ' +
         '     THEN ''sem produto'' ELSE '''' END AS AVISO ' +
@@ -553,6 +564,14 @@ begin
           LItem.Add('total', CampoDouble(LQuery, 'TOTAL'));
           LItem.Add('cfop', CampoTextoTrim(LQuery, 'CFOP'));
           LItem.Add('ncm', CampoTextoTrim(LQuery, 'NCM'));
+          LItem.Add('tipo', CampoTextoTrim(LQuery, 'TIPO'));
+          LItem.Add('codigo_servico',
+            CampoTextoTrim(LQuery, 'CODIGO_SERVICO'));
+          LItem.Add('municipio_id', CampoInteiro(LQuery, 'MUNICIPIO_ID'));
+          LItem.Add('municipio_ibge',
+            CampoTextoTrim(LQuery, 'MUNICIPIO_IBGE'));
+          LItem.Add('aliquota_iss', CampoDouble(LQuery, 'ALIQUOTA_ISS'));
+          LItem.Add('valor_iss', CampoDouble(LQuery, 'VALOR_ISS'));
           LItem.Add('aviso', CampoTextoTrim(LQuery, 'AVISO'));
           LArray.Add(LItem);
           LQuery.Next;

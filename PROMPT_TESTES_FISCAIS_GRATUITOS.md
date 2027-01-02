@@ -238,7 +238,8 @@ Limitações encontradas:
 > com item sem estoque e rastro de tipo/provedor. **Concluído no 3.123:**
 > persistência de `TIPO_DOCUMENTO`/`PROVEDOR` e dos campos de serviço
 > (`TIPO`, `CODIGO_SERVICO`, `MUNICIPIO_ID`/`MUNICIPIO_IBGE`,
-> `ALIQUOTA_ISS`/`VALOR_ISS`) na nota de entrada (migração 027).
+> `ALIQUOTA_ISS`/`VALOR_ISS`) na nota de entrada (migração 027), com
+> exposição aditiva em `GET /api/notas/entrada(/:id)` a partir do 3.124.
 > **Ainda é plano:** emissão com protocolo, adapters Sigcorp/Beta e
 > integração homologada.
 
@@ -275,7 +276,7 @@ Plano proposto:
 
 ## 6. Melhoria da nota de entrada para serviços e notas de prefeitura
 
-**Implementado até o marco 3.123:**
+**Implementado até o marco 3.124:**
 - 3.93: NFS-e nacional 1.01 (`infNFSe`, provedor `NACIONAL`) no parser e no
   importador, com chave interna de 43 posições e rastro em `IMPORTACAO_XML_ITEM`.
 - 3.122: XML municipal legado ABRASF/Sigcorp/Beta (`InfNfse`/`infNFS-e`,
@@ -296,6 +297,13 @@ Plano proposto:
   `TestEntradaServicoPersistencia` em `uNotasFiscaisTest.pas`, asserções das
   novas colunas em `TestImportacaoNFS_eRastro` e
   `TestImportacaoMunicipalRPSRastro` (suíte desktop 497/497).
+- 3.124: a API expõe os campos de forma aditiva em `GET /api/notas/entrada`
+  (`tipo_documento`, `provedor`) e `GET /api/notas/entrada/:id` (também
+  `tipo`, `codigo_servico`, `municipio_id`, `municipio_ibge`, `aliquota_iss`
+  e `valor_iss` em cada item); contrato anterior preservado e XML continua
+  oculto. Smoke `api_f2.ps1` ampliado (valores default de NF-e e serviço
+  RPS/BETA com dados de serviço); API recompilada/reiniciada (PID 2548),
+  `api_todos.ps1` 9/9 OK.
 
 **Pendências opcionais (fora do escopo fechado):**
 1. **Detecção de outros documentos**: `infCTe` (CT-e), `infCFe` (CF-e) —
@@ -310,9 +318,6 @@ Plano proposto:
 4. **Auditoria e dedupe**: já registra tipo/provedor em `LOG_SISTEMA` e no
    rastro; a chave interna inclui tipo/provedor, evitando colisão entre
    documentos.
-5. **Exposição na API**: os endpoints de leitura de notas de entrada mantêm
-   o contrato atual; expor os novos campos na API (se desejado) exige
-   alteração/restart da API.
 
 ---
 
