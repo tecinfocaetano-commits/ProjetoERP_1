@@ -43,6 +43,12 @@ type
     ValorOutras: Double;
     ValorDesconto: Double;
     CondicaoPagamentoId: Int64;
+    { Tipo do documento e provedor do XML (marco 3.123): NF-e usa o
+      próprio modelo ('55'/'65'); NFS-e/RPS usam 'NFS-e'/'RPS' e o
+      provedor detectado pelo parser. Vazio no INSERT cai para o modelo
+      (ou '55') e 'NACIONAL'; no UPDATE vazio preserva o valor atual. }
+    TipoDocumento: string;
+    Provedor: string;
   end;
 
   TNotaEntradaService = class
@@ -54,6 +60,7 @@ type
     function  LerSaldoMaterial(AEmpresaId, AMaterialId: Int64;
       out AQuantidade: Double): Boolean;
     function  GarantirFinanceiro(const ATipo, ADescricao: string): Int64;
+    function  ResolverMunicipioId(const AIbge: string): Int64;
     procedure GarantirDaEmpresa(const ATabela: string; AId: Int64;
       const AMensagem: string);
     procedure GarantirDaEmpresaSql(const ASQL: string; AId: Int64;
@@ -85,7 +92,9 @@ type
       const ADescricao: string; AQuantidade, AValorUnitario,
       ADesconto: Double; const ANcm: string = ''; const ACfop: string = '';
       const ACstIcms: string = ''; AAliqIcms: Double = -1;
-      AAtualizaEstoque: Boolean = True): Int64;
+      AAtualizaEstoque: Boolean = True; const ATipo: string = '';
+      const ACodigoServico: string = ''; const AMunicipioIBGE: string = '';
+      AAliquotaISS: Double = 0; AValorISS: Double = 0): Int64;
     procedure Processar(ANotaId: Int64);
     procedure Cancelar(ANotaId: Int64);
     procedure ExcluirItem(AItemId: Int64);
@@ -124,6 +133,39 @@ begin
   Result := TSQLQuery.Create(nil);
   Result.DataBase := FConexao.Connection;
   Result.Transaction := FConexao.Transaction;
+end;
+
+function SomenteDigitos(const AValor: string): string;
+var
+  LI: Integer;
+begin
+  Result := '';
+  for LI := 1 to Length(AValor) do
+    if AValor[LI] in ['0'..'9'] then
+      Result := Result + AValor[LI];
+end;
+
+function TNotaEntradaService.ResolverMunicipioId(const AIbge: string): Int64;
+var
+  LQuery: TSQLQuery;
+  LIbge: string;
+begin
+  Result := 0;
+  LIbge := SomenteDigitos(AIbge);
+  if LIbge = '' then
+    Exit;
+  LQuery := NovaConsulta;
+  try
+    LQuery.SQL.Text :=
+      'SELECT FIRST 1 ID FROM CIDADE WHERE CODIGO_IBGE = :IBGE ' +
+      'ORDER BY ID';
+    LQuery.ParamByName('IBGE').AsString := LIbge;
+    LQuery.Open;
+    if not LQuery.IsEmpty then
+      Result := LQuery.FieldByName('ID').AsLargeInt;
+  finally
+    LQuery.Free;
+  end;
 end;
 
 // Localiza (ou cria) o registro do plano financeiro usado pelas contas a
@@ -285,7 +327,7 @@ function TNotaEntradaService.SalvarCabecalho(ANotaId: Int64;
   const ADados: TNotaEntradaCabecalho): Int64;
 var
   LQuery: TSQLQuery;
-  LAntes: string;
+  LAntes, LTipoDoc, LProvedor, LSetTipo: string;
 begin
   if ADados.FornecedorId <= 0 then
     raise ENotaEntrada.Create('Informe o fornecedor.');
@@ -293,6 +335,15 @@ begin
     raise ENotaEntrada.Create('Informe o número do documento.');
   GarantirDaEmpresa('NOTA_ENTRADA', ANotaId,
     'Nota de entrada não encontrada para a empresa atual.');
+
+  LTipoDoc := Trim(ADados.TipoDocumento);
+  if LTipoDoc = '' then
+    LTipoDoc := Trim(ADados.Modelo);
+  if LTipoDoc = '' then
+    LTipoDoc := '55';
+  LProvedor := Trim(ADados.Provedor);
+  if LProvedor = '' then
+    LProvedor := 'NACIONAL';
 
   Result := ANotaId;
   FConexao.IniciarTransacao;
@@ -306,10 +357,12 @@ begin
           '  SERIE, MODELO, CHAVE_ACESSO, DATA_EMISSAO, DATA_ENTRADA, ' +
           '  NATUREZA_OPERACAO, CFOP, VALOR_FRETE, VALOR_SEGURO, ' +
           '  VALOR_OUTRAS, VALOR_DESCONTO, VALOR_PRODUTOS, VALOR_TOTAL, ' +
-          '  STATUS, CONDICAO_PAGAMENTO_ID, USUARIO_ID, DATA_CADASTRO) ' +
+          '  STATUS, CONDICAO_PAGAMENTO_ID, TIPO_DOCUMENTO, PROVEDOR, ' +
+          '  USUARIO_ID, DATA_CADASTRO) ' +
           'VALUES (:EMP, :FORN, :NUM, :SERIE, :MODELO, :CHAVE, :DEMI, ' +
           '  :DENT, :NAT, :CFOP, :FRETE, :SEGURO, :OUTRAS, :DESCONTO, ' +
-          '  0, 0, ''A'', :COND, :USU, CURRENT_TIMESTAMP) RETURNING ID';
+          '  0, 0, ''A'', :COND, :TIPODOC, :PROV, :USU, CURRENT_TIMESTAMP) ' +
+          'RETURNING ID';
         LQuery.ParamByName('EMP').AsLargeInt :=
           TSessao.GetInstance.EmpresaId;
         LQuery.ParamByName('FORN').AsLargeInt := ADados.FornecedorId;
@@ -329,6 +382,8 @@ begin
           LQuery.ParamByName('COND').AsLargeInt := ADados.CondicaoPagamentoId
         else
           LQuery.ParamByName('COND').Clear;
+        LQuery.ParamByName('TIPODOC').AsString := Copy(LTipoDoc, 1, 12);
+        LQuery.ParamByName('PROV').AsString := Copy(LProvedor, 1, 20);
         LQuery.ParamByName('USU').AsLargeInt := TSessao.GetInstance.UsuarioId;
         LQuery.Open;
         Result := LQuery.FieldByName('ID').AsLargeInt;
@@ -336,12 +391,21 @@ begin
 
         RegistrarAuditoria('NOTA_ENTRADA', 'I', Result, '',
           'NUMERO=' + Trim(ADados.Numero) +
-          '; FORNECEDOR=' + IntToStr(ADados.FornecedorId));
+          '; FORNECEDOR=' + IntToStr(ADados.FornecedorId) +
+          '; TIPO_DOCUMENTO=' + Copy(LTipoDoc, 1, 12) +
+          '; PROVEDOR=' + Copy(LProvedor, 1, 20));
       end
       else
       begin
         LAntes := 'FORNECEDOR=' + IntToStr(ADados.FornecedorId) +
           '; NUMERO=' + Trim(ADados.Numero);
+        { No UPDATE, TipoDocumento/Provedor vazios preservam o valor
+          gravado (a tela manual não conhece esses campos). }
+        LSetTipo := '';
+        if Trim(ADados.TipoDocumento) <> '' then
+          LSetTipo := LSetTipo + ', TIPO_DOCUMENTO = :TIPODOC';
+        if Trim(ADados.Provedor) <> '' then
+          LSetTipo := LSetTipo + ', PROVEDOR = :PROV';
         LQuery.SQL.Text :=
           'UPDATE NOTA_ENTRADA SET FORNECEDOR_ID = :FORN, NUMERO = :NUM, ' +
           '  SERIE = :SERIE, MODELO = :MODELO, CHAVE_ACESSO = :CHAVE, ' +
@@ -349,7 +413,7 @@ begin
           '  NATUREZA_OPERACAO = :NAT, CFOP = :CFOP, VALOR_FRETE = :FRETE, ' +
           '  VALOR_SEGURO = :SEGURO, VALOR_OUTRAS = :OUTRAS, ' +
           '  VALOR_DESCONTO = :DESCONTO, CONDICAO_PAGAMENTO_ID = :COND, ' +
-          '  EMPRESA_ID = :EMP ' +
+          '  EMPRESA_ID = :EMP' + LSetTipo + ' ' +
           'WHERE ID = :ID AND STATUS <> ''P''';
         LQuery.ParamByName('FORN').AsLargeInt := ADados.FornecedorId;
         LQuery.ParamByName('NUM').AsString := Trim(ADados.Numero);
@@ -368,6 +432,12 @@ begin
           LQuery.ParamByName('COND').AsLargeInt := ADados.CondicaoPagamentoId
         else
           LQuery.ParamByName('COND').Clear;
+        if Trim(ADados.TipoDocumento) <> '' then
+          LQuery.ParamByName('TIPODOC').AsString :=
+            Copy(Trim(ADados.TipoDocumento), 1, 12);
+        if Trim(ADados.Provedor) <> '' then
+          LQuery.ParamByName('PROV').AsString :=
+            Copy(Trim(ADados.Provedor), 1, 20);
         LQuery.ParamByName('EMP').AsLargeInt := TSessao.GetInstance.EmpresaId;
         LQuery.ParamByName('ID').AsLargeInt := ANotaId;
         LQuery.ExecSQL;
@@ -393,12 +463,17 @@ end;
 function TNotaEntradaService.SalvarItem(ANotaId, AItemId, AProdutoId: Int64;
   const ADescricao: string; AQuantidade, AValorUnitario,
   ADesconto: Double; const ANcm: string; const ACfop: string;
-  const ACstIcms: string; AAliqIcms: Double; AAtualizaEstoque: Boolean): Int64;
+  const ACstIcms: string; AAliqIcms: Double; AAtualizaEstoque: Boolean;
+  const ATipo: string; const ACodigoServico: string;
+  const AMunicipioIBGE: string; AAliquotaISS: Double;
+  AValorISS: Double): Int64;
 var
   LQuery: TSQLQuery;
-  LProdutoFiscalId: Int64;
-  LNcm, LCfop, LCst: string;
-  LAliq, LValorIcms, LValorTotal: Double;
+  LProdutoFiscalId, LMunicipioId: Int64;
+  LNcm, LCfop, LCst, LTipo, LCodigoServico, LMunicipioIBGE: string;
+  LSetServico: string;
+  LAliq, LValorIcms, LValorTotal, LAliquotaISS, LValorISS: Double;
+  LTipoInformado, LAtualizaEstoque: Boolean;
 begin
   if ANotaId <= 0 then
     raise ENotaEntrada.Create('Salve o cabeçalho da nota antes dos itens.');
@@ -435,6 +510,41 @@ begin
       LValorIcms := AQuantidade * AValorUnitario * LAliq / 100;
       LValorTotal := AQuantidade * AValorUnitario;
 
+      { Item de serviço (NFS-e/RPS) tem código/município/alíquota e nunca
+        movimenta estoque nem custo médio. ATipo vazio no UPDATE preserva
+        os campos de serviço já gravados (edição pela tela manual). }
+      LTipo := UpperCase(Trim(ATipo));
+      LTipoInformado := LTipo <> '';
+      if LTipoInformado and (LTipo <> 'PRODUTO') and (LTipo <> 'SERVICO') then
+        raise ENotaEntrada.Create(
+          'Tipo de item inválido (use PRODUTO ou SERVICO).');
+      LCodigoServico := '';
+      LMunicipioIBGE := '';
+      LMunicipioId := 0;
+      LAliquotaISS := 0;
+      LValorISS := 0;
+      if LTipo = 'SERVICO' then
+      begin
+        LCodigoServico := Copy(Trim(ACodigoServico), 1, 20);
+        LMunicipioIBGE := Copy(SomenteDigitos(AMunicipioIBGE), 1, 7);
+        if (AAliquotaISS < 0) or (AAliquotaISS > 100) then
+          raise ENotaEntrada.Create(
+            'Alíquota de ISS deve estar entre 0 e 100.');
+        if AValorISS < 0 then
+          raise ENotaEntrada.Create('Valor de ISS não pode ser negativo.');
+        LAliquotaISS := AAliquotaISS;
+        if AValorISS > 0 then
+          LValorISS := AValorISS
+        else if LAliquotaISS > 0 then
+          LValorISS := (LValorTotal - ADesconto) * LAliquotaISS / 100;
+        if LValorISS < 0 then
+          LValorISS := 0;
+        LMunicipioId := ResolverMunicipioId(LMunicipioIBGE);
+      end;
+      if not LTipoInformado then
+        LTipo := 'PRODUTO';
+      LAtualizaEstoque := AAtualizaEstoque and (LTipo <> 'SERVICO');
+
       FConexao.IniciarTransacao;
       try
         if AItemId = 0 then
@@ -443,14 +553,16 @@ begin
             'INSERT INTO NOTA_ENTRADA_ITEM (NOTA_ENTRADA_ID, PRODUTO_ID, ' +
             '  PRODUTO_FISCAL_ID, DESCRICAO, NCM, CFOP, CST_ICMS, ' +
             '  ALIQ_ICMS, VALOR_ICMS, QUANTIDADE, VALOR_UNITARIO, ' +
-            '  VALOR_TOTAL, DESCONTO, ATUALIZA_ESTOQUE, ATUALIZA_CUSTO) ' +
+            '  VALOR_TOTAL, DESCONTO, ATUALIZA_ESTOQUE, ATUALIZA_CUSTO, ' +
+            '  TIPO, CODIGO_SERVICO, MUNICIPIO_ID, MUNICIPIO_IBGE, ' +
+            '  ALIQUOTA_ISS, VALOR_ISS) ' +
             'VALUES (:NOTA, :PROD, :PFISCAL, :DESC, :NCM, :CFOP, :CST, ' +
-            '  :ALIQ, :VICMS, :QTD, :VUN, :VTOT, :DSC, :ESTOQUE, :CUSTO) ' +
+            '  :ALIQ, :VICMS, :QTD, :VUN, :VTOT, :DSC, :ESTOQUE, :CUSTO, ' +
+            '  :TIPO, :CODSERV, :MUNID, :MUNIBGE, :ALIQISS, :VALISS) ' +
             'RETURNING ID';
           { NFS-e/serviços não entram no estoque nem no custo médio;
-            NF-e continua com o padrão 'S','S'. O UPDATE não tem esses
-            parâmetros; por isso eles são setados só neste branch. }
-          if AAtualizaEstoque then
+            NF-e continua com o padrão 'S','S'. }
+          if LAtualizaEstoque then
           begin
             LQuery.ParamByName('ESTOQUE').AsString := 'S';
             LQuery.ParamByName('CUSTO').AsString := 'S';
@@ -463,13 +575,28 @@ begin
         end
         else
         begin
+          LSetServico := '';
+          if LTipoInformado then
+          begin
+            LSetServico := ', TIPO = :TIPO';
+            if LTipo = 'SERVICO' then
+              LSetServico := LSetServico +
+                ', CODIGO_SERVICO = :CODSERV, MUNICIPIO_ID = :MUNID, ' +
+                '  MUNICIPIO_IBGE = :MUNIBGE, ALIQUOTA_ISS = :ALIQISS, ' +
+                '  VALOR_ISS = :VALISS, ATUALIZA_ESTOQUE = ''N'', ' +
+                '  ATUALIZA_CUSTO = ''N'''
+            else
+              LSetServico := LSetServico +
+                ', CODIGO_SERVICO = NULL, MUNICIPIO_ID = NULL, ' +
+                '  MUNICIPIO_IBGE = NULL, ALIQUOTA_ISS = 0, VALOR_ISS = 0';
+          end;
           LQuery.SQL.Text :=
             'UPDATE NOTA_ENTRADA_ITEM SET PRODUTO_ID = :PROD, ' +
             '  PRODUTO_FISCAL_ID = :PFISCAL, DESCRICAO = :DESC, ' +
             '  NCM = :NCM, CFOP = :CFOP, CST_ICMS = :CST, ALIQ_ICMS = :ALIQ, ' +
             '  VALOR_ICMS = :VICMS, QUANTIDADE = :QTD, ' +
             '  VALOR_UNITARIO = :VUN, VALOR_TOTAL = :VTOT, ' +
-            '  DESCONTO = :DSC ' +
+            '  DESCONTO = :DSC' + LSetServico + ' ' +
             'WHERE ID = :ID AND NOTA_ENTRADA_ID = :NOTA';
           LQuery.ParamByName('ID').AsLargeInt := AItemId;
         end;
@@ -494,6 +621,36 @@ begin
         LQuery.ParamByName('VTOT').AsFloat := LValorTotal;
         LQuery.ParamByName('DSC').AsFloat := ADesconto;
 
+        if (AItemId = 0) or LTipoInformado then
+        begin
+          LQuery.ParamByName('TIPO').AsString := LTipo;
+          if LTipo = 'SERVICO' then
+          begin
+            if LCodigoServico <> '' then
+              LQuery.ParamByName('CODSERV').AsString := LCodigoServico
+            else
+              LQuery.ParamByName('CODSERV').Clear;
+            if LMunicipioId > 0 then
+              LQuery.ParamByName('MUNID').AsLargeInt := LMunicipioId
+            else
+              LQuery.ParamByName('MUNID').Clear;
+            if LMunicipioIBGE <> '' then
+              LQuery.ParamByName('MUNIBGE').AsString := LMunicipioIBGE
+            else
+              LQuery.ParamByName('MUNIBGE').Clear;
+            LQuery.ParamByName('ALIQISS').AsFloat := LAliquotaISS;
+            LQuery.ParamByName('VALISS').AsFloat := LValorISS;
+          end
+          else if AItemId = 0 then
+          begin
+            LQuery.ParamByName('CODSERV').Clear;
+            LQuery.ParamByName('MUNID').Clear;
+            LQuery.ParamByName('MUNIBGE').Clear;
+            LQuery.ParamByName('ALIQISS').AsFloat := 0;
+            LQuery.ParamByName('VALISS').AsFloat := 0;
+          end;
+        end;
+
         if AItemId = 0 then
         begin
           LQuery.Open;
@@ -512,7 +669,7 @@ begin
           IfThen(AItemId = 0, 'I', 'U'), Result, '',
           'NOTA=' + IntToStr(ANotaId) + '; PRODUTO=' +
           IntToStr(AProdutoId) + '; QTD=' +
-          FormatFloat('#,##0.####', AQuantidade));
+          FormatFloat('#,##0.####', AQuantidade) + '; TIPO=' + LTipo);
 
         RecalcularTotais(ANotaId);
         FConexao.Confirmar;

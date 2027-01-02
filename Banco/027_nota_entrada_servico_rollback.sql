@@ -1,0 +1,24 @@
+/* ============================================================
+   ERP 2026 - Rollback da migracao 027 (marco 3.123)
+   Remove os campos de servico adicionados a nota de entrada.
+   ATENCAO: apaga TIPO_DOCUMENTO/PROVEDOR e os dados de servico
+   dos itens importados.
+   ============================================================ */
+
+SET NAMES UTF8;
+SET ECHO ON;
+
+DROP INDEX IX_NEI_MUNICIPIO;
+COMMIT;
+
+ALTER TABLE NOTA_ENTRADA_ITEM DROP VALOR_ISS;
+ALTER TABLE NOTA_ENTRADA_ITEM DROP ALIQUOTA_ISS;
+ALTER TABLE NOTA_ENTRADA_ITEM DROP MUNICIPIO_IBGE;
+ALTER TABLE NOTA_ENTRADA_ITEM DROP MUNICIPIO_ID;
+ALTER TABLE NOTA_ENTRADA_ITEM DROP CODIGO_SERVICO;
+ALTER TABLE NOTA_ENTRADA_ITEM DROP TIPO;
+COMMIT;
+
+ALTER TABLE NOTA_ENTRADA DROP PROVEDOR;
+ALTER TABLE NOTA_ENTRADA DROP TIPO_DOCUMENTO;
+COMMIT;

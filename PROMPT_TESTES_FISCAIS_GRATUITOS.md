@@ -188,8 +188,12 @@ também aceita `--idcsc`/`--csc` ou `ERP_NFCE_ID_CSC`/`ERP_NFCE_CSC`.
    `InfRps`/`Rps`, `InfDeclaracaoPrestacaoServico`, `DPS`/`infDPS`), com
    provedor `MUNICIPAL`/`SIGCORP`/`BETA`/`NACIONAL`, item de serviço sem
    NCM/CFOP/estoque e rastro `TIPO_DOCUMENTO`/`PROVEDOR` em
-   `IMPORTACAO_XML_ITEM`. A persistência dedicada dos campos de serviço em
-   `NOTA_ENTRADA`/`NOTA_ENTRADA_ITEM` segue como pendência descrita na §6.
+   `IMPORTACAO_XML_ITEM`. Desde o marco 3.123 (migração 027) a importação
+   também persiste `NOTA_ENTRADA.TIPO_DOCUMENTO`/`PROVEDOR` e
+   `NOTA_ENTRADA_ITEM.TIPO`/`CODIGO_SERVICO`/`MUNICIPIO_ID`/
+   `MUNICIPIO_IBGE`/`ALIQUOTA_ISS`/`VALOR_ISS` (item `SERVICO` sem estoque
+   ou custo, município resolvido por `CIDADE.CODIGO_IBGE` e ISS calculado
+   pela alíquota quando ausente); a edição manual preserva esses metadados.
 
 ### 3.6 Saúde da API (opcional, não é fiscal)
 
@@ -208,7 +212,7 @@ devolver HTTP 503 (foi justamente o fix feito no pool/health).
 ```
 Data/hora:
 Commit/PID da API:
-Suíte desktop: 491/491
+Suíte desktop: 497/497
 validação local 1003 (NF-e): OK / chave ...
 validação local 1003 (NFC-e): OK / chave ...
 DANFE: <caminho do PDF>
@@ -231,8 +235,12 @@ Limitações encontradas:
 > **Concluído no 3.93:** tela resumida de nota de serviço e NFS-e no parser
 > da nota de entrada. **Concluído no 3.122:** parser municipal legado
 > ABRASF/Sigcorp/Beta (RPS/InfDeclaracaoPrestacaoServico/InfNfse/infNFS-e),
-> com item sem estoque e rastro de tipo/provedor. **Ainda é plano:** emissão
-> com protocolo, adapters Sigcorp/Beta e integração homologada.
+> com item sem estoque e rastro de tipo/provedor. **Concluído no 3.123:**
+> persistência de `TIPO_DOCUMENTO`/`PROVEDOR` e dos campos de serviço
+> (`TIPO`, `CODIGO_SERVICO`, `MUNICIPIO_ID`/`MUNICIPIO_IBGE`,
+> `ALIQUOTA_ISS`/`VALOR_ISS`) na nota de entrada (migração 027).
+> **Ainda é plano:** emissão com protocolo, adapters Sigcorp/Beta e
+> integração homologada.
 
 Motivo: nota de serviço está em alta e, a partir de 2026, o padrão nacional
 de NFS-e passou a ser exigido (confirmar prazos específicos no portal oficial
@@ -267,7 +275,7 @@ Plano proposto:
 
 ## 6. Melhoria da nota de entrada para serviços e notas de prefeitura
 
-**Implementado até o marco 3.122 (parcial):**
+**Implementado até o marco 3.123:**
 - 3.93: NFS-e nacional 1.01 (`infNFSe`, provedor `NACIONAL`) no parser e no
   importador, com chave interna de 43 posições e rastro em `IMPORTACAO_XML_ITEM`.
 - 3.122: XML municipal legado ABRASF/Sigcorp/Beta (`InfNfse`/`infNFS-e`,
@@ -275,14 +283,23 @@ Plano proposto:
   detectado pelo namespace (`MUNICIPAL`/`SIGCORP`/`BETA`), alíquota
   fracionária normalizada para percentual, ISS calculado quando ausente, data
   ISO ou DD/MM/AAAA, item de serviço sem NCM/CFOP/estoque (`MODELO='NFS'` ou
-  `'RPS'`), auditoria com tipo/provedor e chave original. Testes novos:
-  `TestParserMunicipalNFS_eSemBanco`, `TestParserMunicipalRPSBetaSemIss`,
-  `TestParserMunicipalSigcorpRpsAntigo`, `TestParserMunicipalValidacoes` e
-  `TestImportacaoMunicipalRPSRastro` (suíte desktop 496/496).
+  `'RPS'`), auditoria com tipo/provedor e chave original.
+- 3.123: migração aditiva 027 (`Banco\027_nota_entrada_servico.sql` + rollback)
+  com `NOTA_ENTRADA.TIPO_DOCUMENTO`/`PROVEDOR` e `NOTA_ENTRADA_ITEM.TIPO`/
+  `CODIGO_SERVICO`/`MUNICIPIO_ID`/`MUNICIPIO_IBGE`/`ALIQUOTA_ISS`/`VALOR_ISS`
+  (índice `IX_NEI_MUNICIPIO`, `CHECK` de `TIPO`); `TNotaEntradaService`
+  preenche/valida os campos, resolve `MUNICIPIO_ID` em `CIDADE` pelo
+  `CODIGO_IBGE`, calcula o ISS sobre o líquido quando não informado, força
+  `ATUALIZA_ESTOQUE/CUSTO='N'` em item `SERVICO` e preserva tipo/provedor/
+  campos de serviço quando a tela manual salva sem esses dados; a importação
+  (`TNFeImportService`) repassa os dados de NFS-e/RPS. Testes novos/ampliados:
+  `TestEntradaServicoPersistencia` em `uNotasFiscaisTest.pas`, asserções das
+  novas colunas em `TestImportacaoNFS_eRastro` e
+  `TestImportacaoMunicipalRPSRastro` (suíte desktop 497/497).
 
-**Ainda pendente (próximo marco):**
-1. **Detecção de outros documentos** opcionais: `infCTe` (CT-e), `infCFe`
-   (CF-e) — não implementado.
+**Pendências opcionais (fora do escopo fechado):**
+1. **Detecção de outros documentos**: `infCTe` (CT-e), `infCFe` (CF-e) —
+   não implementado.
 2. **Modelo interno comum** `TNFeXml` já carrega chave, emitente
    (CNPJ/CPF/IM), data, município, código de serviço, descrição, valor,
    ISS/PIS/COFINS/INSS, alíquota e provedor; adapters dedicados por provedor
@@ -290,14 +307,12 @@ Plano proposto:
 3. **Serviços de comunicação e internet** entram como item de serviço sem
    NCM/CFOP/estoque; o cadastro de produto ainda não ganhou `TIPO='S'` com
    `CONTROLA_ESTOQUE='N'` (opcional).
-4. **Banco (migração aditiva)**: `NOTA_ENTRADA_ITEM` ganha `TIPO`,
-   `CODIGO_SERVICO`, `MUNICIPIO_ID`, `ALIQUOTA_ISS`; `NOTA_ENTRADA` ganha
-   `TIPO_DOCUMENTO` e `PROVEDOR`. Nada de rename (convenção do projeto).
-5. **Auditoria e dedupe**: já registra tipo/provedor em `LOG_SISTEMA` e no
+4. **Auditoria e dedupe**: já registra tipo/provedor em `LOG_SISTEMA` e no
    rastro; a chave interna inclui tipo/provedor, evitando colisão entre
    documentos.
-6. **Testes**: XMLs sintéticos de NFS-e nacional + Sigcorp/Beta, com e sem
-   ISS, e a garantia de que os testes atuais continuam verdes (496/496).
+5. **Exposição na API**: os endpoints de leitura de notas de entrada mantêm
+   o contrato atual; expor os novos campos na API (se desejado) exige
+   alteração/restart da API.
 
 ---
 

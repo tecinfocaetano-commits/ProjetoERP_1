@@ -1153,7 +1153,9 @@ var
   LDados: TNotaEntradaCabecalho;
   LFornecedorId, LProdutoId, LNotaExistente, LItemId: Int64;
   LI: Integer;
-  LClassificacao, LSituacao, LChaveAuditoria: string;
+  LClassificacao, LSituacao, LChaveAuditoria, LTipoItem: string;
+  LCodigoServico, LMunicipioIBGE: string;
+  LAliquotaISS, LValorISS: Double;
 begin
   Result := False;
   ANotaId := 0;
@@ -1203,6 +1205,8 @@ begin
       LDados.ValorOutras := LNFe.ValorOutras;
       LDados.ValorDesconto := LNFe.ValorDesconto;
       LDados.CondicaoPagamentoId := 0;
+      LDados.TipoDocumento := LNFe.TipoDocumento;
+      LDados.Provedor := LNFe.Provedor;
 
       LNota := TNotaEntradaService.Create;
       LMapa := TImportacaoXmlMapService.Create;
@@ -1219,12 +1223,30 @@ begin
             end
             else
               LSituacao := 'MAPEADO';
+            if DocumentoServico(LNFe.TipoDocumento) then
+            begin
+              LTipoItem := 'SERVICO';
+              LCodigoServico := LNFe.CodigoServico;
+              LMunicipioIBGE := LNFe.MunicipioIBGE;
+              LAliquotaISS := LNFe.AliquotaISS;
+              LValorISS := LNFe.ValorISS;
+            end
+            else
+            begin
+              LTipoItem := 'PRODUTO';
+              LCodigoServico := '';
+              LMunicipioIBGE := '';
+              LAliquotaISS := 0;
+              LValorISS := 0;
+            end;
             LItemId := LNota.SalvarItem(ANotaId, 0, LProdutoId,
               LNFe.Itens[LI].Descricao, LNFe.Itens[LI].Quantidade,
               LNFe.Itens[LI].ValorUnitario, LNFe.Itens[LI].Desconto,
               LNFe.Itens[LI].Ncm, LNFe.Itens[LI].Cfop,
               LNFe.Itens[LI].CstIcms, -1,
-              not DocumentoServico(LNFe.TipoDocumento));
+              not DocumentoServico(LNFe.TipoDocumento),
+              LTipoItem, LCodigoServico, LMunicipioIBGE,
+              LAliquotaISS, LValorISS);
             if DocumentoServico(LNFe.TipoDocumento) then
               LClassificacao := 'SERVICO ' + LNFe.CodigoServico
             else

@@ -1435,6 +1435,210 @@ var
     end;
   end;
 
+  procedure TestEntradaServicoPersistencia;
+  var
+    LDados, LDadosSemTipo: TNotaEntradaCabecalho;
+    LNotaId, LItemId, LProdutoItemId, LCidadeId, LEstadoId: Int64;
+    LIbge: string;
+    LDeu: Boolean;
+    LMensagem: string;
+  begin
+    LNotaId := 0;
+    LItemId := 0;
+    LProdutoItemId := 0;
+    LCidadeId := 0;
+    try
+      // estado e cidade com IBGE unico para resolver MUNICIPIO_ID
+      LQuery.Close;
+      LQuery.SQL.Text := 'SELECT FIRST 1 ID FROM ESTADO ORDER BY ID';
+      LQuery.Open;
+      if LQuery.IsEmpty then
+        raise Exception.Create('sem ESTADO de seed para o teste');
+      LEstadoId := LQuery.FieldByName('ID').AsLargeInt;
+      LQuery.Close;
+      LIbge := '9' + Copy(LSufixo, 11, 6);
+      LQuery.SQL.Text :=
+        'INSERT INTO CIDADE (ESTADO_ID, NOME, CODIGO_IBGE, ATIVO, ' +
+        '  DATA_CADASTRO) VALUES (:EST, :NOME, :IBGE, ''A'', ' +
+        '  CURRENT_TIMESTAMP) RETURNING ID';
+      LQuery.ParamByName('EST').AsLargeInt := LEstadoId;
+      LQuery.ParamByName('NOME').AsString := 'CIDADE SERVICO ' + LSufixo;
+      LQuery.ParamByName('IBGE').AsString := LIbge;
+      LQuery.Open;
+      LCidadeId := LQuery.FieldByName('ID').AsLargeInt;
+      LQuery.Close;
+      LConexao.Confirmar;
+
+      LDados := Default(TNotaEntradaCabecalho);
+      LDados.FornecedorId := LFornecedorId;
+      LDados.Numero := NovoNumero('NFS');
+      LDados.Serie := 'B1';
+      LDados.Modelo := 'RPS';
+      LDados.DataEmissao := Date;
+      LDados.DataEntrada := Date;
+      LDados.NaturezaOperacao := 'PRESTACAO DE SERVICOS';
+      LDados.TipoDocumento := 'RPS';
+      LDados.Provedor := 'BETA';
+      LNotaId := LEntrada.SalvarCabecalho(0, LDados);
+      AssertEquals('RPS', TextoPorId(
+        'SELECT TIPO_DOCUMENTO AS VALOR FROM NOTA_ENTRADA WHERE ID = :ID',
+        LNotaId), 'o tipo do documento deve ser gravado');
+      AssertEquals('BETA', TextoPorId(
+        'SELECT PROVEDOR AS VALOR FROM NOTA_ENTRADA WHERE ID = :ID',
+        LNotaId), 'o provedor deve ser gravado');
+
+      // serviço: sem produto, com código/município/alíquota; ISS calculado
+      LItemId := LEntrada.SalvarItem(LNotaId, 0, 0,
+        'SERVICO BETA ' + LSufixo, 1, 100, 10, '', '', '', -1, True,
+        'SERVICO', '14.02', LIbge, 5, 0);
+      AssertEquals('SERVICO', TextoPorId(
+        'SELECT TIPO AS VALOR FROM NOTA_ENTRADA_ITEM WHERE ID = :ID',
+        LItemId), 'o item de serviço deve ser gravado como SERVICO');
+      AssertEquals('14.02', TextoPorId(
+        'SELECT CODIGO_SERVICO AS VALOR FROM NOTA_ENTRADA_ITEM WHERE ID = :ID',
+        LItemId), 'o código do serviço deve ser gravado');
+      AssertEquals(IntToStr(LCidadeId), IntToStr(IntPorId(
+        'SELECT MUNICIPIO_ID AS VALOR FROM NOTA_ENTRADA_ITEM WHERE ID = :ID',
+        LItemId)), 'o município deve ser resolvido pelo IBGE em CIDADE');
+      AssertEquals(LIbge, TextoPorId(
+        'SELECT MUNICIPIO_IBGE AS VALOR FROM NOTA_ENTRADA_ITEM WHERE ID = :ID',
+        LItemId), 'o IBGE do município deve ser preservado');
+      AssertTrue(QuaseIgual(5, FloatPorId(
+        'SELECT ALIQUOTA_ISS AS VALOR FROM NOTA_ENTRADA_ITEM WHERE ID = :ID',
+        LItemId)), 'a alíquota de ISS deve ser gravada');
+      AssertTrue(QuaseIgual(4.5, FloatPorId(
+        'SELECT VALOR_ISS AS VALOR FROM NOTA_ENTRADA_ITEM WHERE ID = :ID',
+        LItemId)), 'o ISS deve ser calculado sobre o líquido (90*5%)');
+      AssertEquals('N', TextoPorId(
+        'SELECT ATUALIZA_ESTOQUE AS VALOR FROM NOTA_ENTRADA_ITEM WHERE ID = :ID',
+        LItemId), 'serviço nunca movimenta estoque');
+      AssertEquals('N', TextoPorId(
+        'SELECT ATUALIZA_CUSTO AS VALOR FROM NOTA_ENTRADA_ITEM WHERE ID = :ID',
+        LItemId), 'serviço nunca atualiza custo');
+      AssertEquals('', LEntrada.PrimeiroItemSemProduto(LNotaId),
+        'serviço sem produto não deve bloquear o processamento');
+
+      // update da tela manual (sem tipo/provedor) preserva metadados
+      LDadosSemTipo := LDados;
+      LDadosSemTipo.Numero := NovoNumero('NFS');
+      LDadosSemTipo.TipoDocumento := '';
+      LDadosSemTipo.Provedor := '';
+      LEntrada.SalvarCabecalho(LNotaId, LDadosSemTipo);
+      AssertEquals('RPS', TextoPorId(
+        'SELECT TIPO_DOCUMENTO AS VALOR FROM NOTA_ENTRADA WHERE ID = :ID',
+        LNotaId), 'update sem tipo deve preservar o tipo do documento');
+      AssertEquals('BETA', TextoPorId(
+        'SELECT PROVEDOR AS VALOR FROM NOTA_ENTRADA WHERE ID = :ID',
+        LNotaId), 'update sem provedor deve preservar o provedor');
+
+      // update do item sem ATipo preserva os campos de serviço
+      LEntrada.SalvarItem(LNotaId, LItemId, 0,
+        'SERVICO BETA ALTERADO ' + LSufixo, 2, 100, 0);
+      AssertEquals('SERVICO', TextoPorId(
+        'SELECT TIPO AS VALOR FROM NOTA_ENTRADA_ITEM WHERE ID = :ID',
+        LItemId), 'update manual não pode virar PRODUTO');
+      AssertEquals('14.02', TextoPorId(
+        'SELECT CODIGO_SERVICO AS VALOR FROM NOTA_ENTRADA_ITEM WHERE ID = :ID',
+        LItemId), 'update manual deve preservar o código do serviço');
+      AssertTrue(QuaseIgual(5, FloatPorId(
+        'SELECT ALIQUOTA_ISS AS VALOR FROM NOTA_ENTRADA_ITEM WHERE ID = :ID',
+        LItemId)), 'update manual deve preservar a alíquota de ISS');
+      AssertTrue(QuaseIgual(200, FloatPorId(
+        'SELECT VALOR_TOTAL AS VALOR FROM NOTA_ENTRADA_ITEM WHERE ID = :ID',
+        LItemId)), 'update manual deve recalcular o total do item');
+
+      // item comum continua nascendo PRODUTO e com estoque
+      LProdutoItemId := LEntrada.SalvarItem(LNotaId, 0, 0,
+        'ITEM COMUM ' + LSufixo, 1, 10, 0);
+      AssertEquals('PRODUTO', TextoPorId(
+        'SELECT TIPO AS VALOR FROM NOTA_ENTRADA_ITEM WHERE ID = :ID',
+        LProdutoItemId), 'item comum deve ser gravado como PRODUTO');
+      AssertEquals('S', TextoPorId(
+        'SELECT ATUALIZA_ESTOQUE AS VALOR FROM NOTA_ENTRADA_ITEM WHERE ID = :ID',
+        LProdutoItemId), 'item comum deve continuar movimentando estoque');
+      AssertEquals('', TextoPorId(
+        'SELECT COALESCE(CODIGO_SERVICO, '''') AS VALOR ' +
+        'FROM NOTA_ENTRADA_ITEM WHERE ID = :ID', LProdutoItemId),
+        'item comum não deve ter código de serviço');
+
+      // validações
+      LDeu := False;
+      LMensagem := '';
+      try
+        LEntrada.SalvarItem(LNotaId, 0, 0, 'INVALIDO', 1, 10, 0,
+          '', '', '', -1, True, 'OUTRO');
+      except
+        on E: Exception do
+        begin
+          LDeu := True;
+          LMensagem := LowerCase(E.Message);
+        end;
+      end;
+      AssertTrue(LDeu and (Pos('tipo de item inválido', LMensagem) > 0),
+        'tipo inválido deve ser recusado');
+
+      LDeu := False;
+      LMensagem := '';
+      try
+        LEntrada.SalvarItem(LNotaId, 0, 0, 'INVALIDO', 1, 10, 0,
+          '', '', '', -1, False, 'SERVICO', '14.02', '', 150, 0);
+      except
+        on E: Exception do
+        begin
+          LDeu := True;
+          LMensagem := LowerCase(E.Message);
+        end;
+      end;
+      AssertTrue(LDeu and (Pos('alíquota de iss', LMensagem) > 0),
+        'alíquota de ISS acima de 100 deve ser recusada');
+
+      LDeu := False;
+      LMensagem := '';
+      try
+        LEntrada.SalvarItem(LNotaId, 0, 0, 'INVALIDO', 1, 10, 0,
+          '', '', '', -1, False, 'SERVICO', '14.02', '', 5, -1);
+      except
+        on E: Exception do
+        begin
+          LDeu := True;
+          LMensagem := LowerCase(E.Message);
+        end;
+      end;
+      AssertTrue(LDeu and (Pos('valor de iss', LMensagem) > 0),
+        'valor de ISS negativo deve ser recusado');
+
+      ASuite.AddResult('TestEntradaServicoPersistencia', True, '');
+    except
+      on E: Exception do
+        ASuite.AddResult('TestEntradaServicoPersistencia', False, E.Message);
+    end;
+    try
+      if LNotaId > 0 then
+      begin
+        LQuery.Close;
+        LQuery.SQL.Text :=
+          'DELETE FROM NOTA_ENTRADA_ITEM WHERE NOTA_ENTRADA_ID = :ID';
+        LQuery.ParamByName('ID').AsLargeInt := LNotaId;
+        LQuery.ExecSQL;
+        LQuery.Close;
+        LQuery.SQL.Text := 'DELETE FROM NOTA_ENTRADA WHERE ID = :ID';
+        LQuery.ParamByName('ID').AsLargeInt := LNotaId;
+        LQuery.ExecSQL;
+        LConexao.Confirmar;
+      end;
+      if LCidadeId > 0 then
+      begin
+        LQuery.Close;
+        LQuery.SQL.Text := 'DELETE FROM CIDADE WHERE ID = :ID';
+        LQuery.ParamByName('ID').AsLargeInt := LCidadeId;
+        LQuery.ExecSQL;
+        LConexao.Confirmar;
+      end;
+    except
+      // a limpeza geral por sufixo continua no finally da suíte
+    end;
+  end;
+
   // ------------------------------------------------------------------
   // Nota de saída
   // ------------------------------------------------------------------
@@ -2484,6 +2688,7 @@ begin
     TestEntradaExcluirItem;
     TestEntradaPrimeiroItemSemProduto;
     TestEntradaCarregarFiscalDoProduto;
+    TestEntradaServicoPersistencia;
 
     TestSaidaCriarDoPedido;
     TestSaidaCriarPedidoInexistente;

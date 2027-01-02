@@ -2033,8 +2033,8 @@ var
 
         LQuery.Close;
         LQuery.SQL.Text :=
-          'SELECT MODELO, CHAVE_ACESSO, CFOP FROM NOTA_ENTRADA ' +
-          'WHERE ID = :ID';
+          'SELECT MODELO, CHAVE_ACESSO, CFOP, TIPO_DOCUMENTO, PROVEDOR ' +
+          'FROM NOTA_ENTRADA WHERE ID = :ID';
         LQuery.ParamByName('ID').AsLargeInt := LNota;
         LQuery.Open;
         Check('RPS municipal: modelo na nota',
@@ -2044,20 +2044,37 @@ var
           (Copy(LQuery.FieldByName('CHAVE_ACESSO').AsString, 1, 3) = 'NFS'));
         Check('RPS municipal: CFOP vazio',
           Trim(LQuery.FieldByName('CFOP').AsString) = '');
+        Check('RPS municipal: tipo do documento na nota',
+          LQuery.FieldByName('TIPO_DOCUMENTO').AsString = 'RPS');
+        Check('RPS municipal: provedor na nota',
+          LQuery.FieldByName('PROVEDOR').AsString = 'BETA');
         LQuery.Close;
 
         LQuery.SQL.Text :=
-          'SELECT ATUALIZA_ESTOQUE, DESCRICAO, NCM, CFOP ' +
+          'SELECT ATUALIZA_ESTOQUE, ATUALIZA_CUSTO, DESCRICAO, NCM, CFOP, ' +
+          '  TIPO, CODIGO_SERVICO, MUNICIPIO_IBGE, ALIQUOTA_ISS, VALOR_ISS ' +
           'FROM NOTA_ENTRADA_ITEM WHERE NOTA_ENTRADA_ID = :ID';
         LQuery.ParamByName('ID').AsLargeInt := LNota;
         LQuery.Open;
         Check('RPS municipal: sem movimento de estoque',
           LQuery.FieldByName('ATUALIZA_ESTOQUE').AsString = 'N');
+        Check('RPS municipal: sem atualização de custo',
+          LQuery.FieldByName('ATUALIZA_CUSTO').AsString = 'N');
         Check('RPS municipal: descrição original no item',
           LQuery.FieldByName('DESCRICAO').AsString = LDesc);
         Check('RPS municipal: item sem NCM/CFOP',
           (LQuery.FieldByName('NCM').AsString = '') and
           (LQuery.FieldByName('CFOP').AsString = ''));
+        Check('RPS municipal: item persistido como serviço',
+          LQuery.FieldByName('TIPO').AsString = 'SERVICO');
+        Check('RPS municipal: código do serviço persistido',
+          LQuery.FieldByName('CODIGO_SERVICO').AsString = '01.07');
+        Check('RPS municipal: município IBGE persistido',
+          LQuery.FieldByName('MUNICIPIO_IBGE').AsString = '4106902');
+        Check('RPS municipal: alíquota ISS persistida',
+          Abs(LQuery.FieldByName('ALIQUOTA_ISS').AsFloat - 2) < 0.01);
+        Check('RPS municipal: valor ISS persistido',
+          Abs(LQuery.FieldByName('VALOR_ISS').AsFloat - 2) < 0.01);
         LQuery.Close;
 
         LQuery.SQL.Text :=
@@ -2177,17 +2194,23 @@ var
 
         LQuery.Close;
         LQuery.SQL.Text :=
-          'SELECT MODELO, CHAVE_ACESSO FROM NOTA_ENTRADA WHERE ID = :ID';
+          'SELECT MODELO, CHAVE_ACESSO, TIPO_DOCUMENTO, PROVEDOR ' +
+          'FROM NOTA_ENTRADA WHERE ID = :ID';
         LQuery.ParamByName('ID').AsLargeInt := LNota;
         LQuery.Open;
         Check('NFS-e: modelo na nota',
           LQuery.FieldByName('MODELO').AsString = 'NFS');
         Check('NFS-e: chave interna gravada',
           Length(LQuery.FieldByName('CHAVE_ACESSO').AsString) = 43);
+        Check('NFS-e: tipo do documento na nota',
+          LQuery.FieldByName('TIPO_DOCUMENTO').AsString = 'NFS-e');
+        Check('NFS-e: provedor na nota',
+          LQuery.FieldByName('PROVEDOR').AsString = 'NACIONAL');
         LQuery.Close;
 
         LQuery.SQL.Text :=
-          'SELECT ATUALIZA_ESTOQUE, DESCRICAO, NCM, CFOP ' +
+          'SELECT ATUALIZA_ESTOQUE, DESCRICAO, NCM, CFOP, TIPO, ' +
+          '  CODIGO_SERVICO, MUNICIPIO_IBGE, ALIQUOTA_ISS, VALOR_ISS ' +
           'FROM NOTA_ENTRADA_ITEM WHERE NOTA_ENTRADA_ID = :ID';
         LQuery.ParamByName('ID').AsLargeInt := LNota;
         LQuery.Open;
@@ -2198,6 +2221,16 @@ var
         Check('NFS-e: item sem NCM/CFOP',
           (LQuery.FieldByName('NCM').AsString = '') and
           (LQuery.FieldByName('CFOP').AsString = ''));
+        Check('NFS-e: item persistido como serviço',
+          LQuery.FieldByName('TIPO').AsString = 'SERVICO');
+        Check('NFS-e: código do serviço persistido',
+          LQuery.FieldByName('CODIGO_SERVICO').AsString = '010101');
+        Check('NFS-e: município IBGE persistido',
+          LQuery.FieldByName('MUNICIPIO_IBGE').AsString = '3550308');
+        Check('NFS-e: alíquota ISS persistida',
+          Abs(LQuery.FieldByName('ALIQUOTA_ISS').AsFloat - 2) < 0.01);
+        Check('NFS-e: valor ISS persistido',
+          Abs(LQuery.FieldByName('VALOR_ISS').AsFloat - 2) < 0.01);
         LQuery.Close;
 
         LQuery.SQL.Text :=
