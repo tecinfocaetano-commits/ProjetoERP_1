@@ -131,9 +131,9 @@ O XML é um documento 4.00 completo, assinado e validado contra os schemas —
 > com `powershell -ExecutionPolicy Bypass -File Scripts\gerar_certificado_teste.ps1 -Vencido`
 > e rode `Scripts\validar_nfe.bat 1003 C:\certificados\teste_vencido.pfx teste123`
 > (deve sair com `ERRO=Certificado digital vencido em ...` e exit code `1`).
-> O smoke `Scripts\testes\fiscal_certificado.ps1` cobre os 4 casos
-> (válido/vencido/senha incorreta/arquivo ausente) com certificados
-> temporários e restaura os artefatos.
+> O smoke `Scripts\testes\fiscal_certificado.ps1` cobre os 6 casos
+> (NF-e válido/vencido/senha incorreta/arquivo ausente e NFC-e
+> válido/vencido) com certificados temporários e restaura os artefatos.
 
 ### 3.3 Gerar o PDF (DANFE off-line)
 
@@ -143,8 +143,24 @@ Desktop\bin\ERP2026.exe --danfe=<chave de 44 dígitos>
 
 Esperado: `Desktop\bin\nfe\danfe_<chave>.txt` com `OK: DANFE gerado...` e o
 arquivo `<chave>-nfe.pdf`. Para o XML do passo 3.2 isso é um **DANFE de NF-e
-modelo 55**. A rotina `GerarDANFEPDF` também atende modelo 65 (cupom), mas
-hoje não existe CLI `--validar-nfce`: `ValidarNFCe` só é chamada pelos testes.
+modelo 55**; o mesmo comando atende o cupom (modelo 65) quando o XML salvo
+é de NFC-e.
+
+Para assinar e validar localmente um XML de **NFC-e** (modelo 65,
+`tpAmb=2`), sem enviar à SEFAZ:
+
+```bat
+Scripts\validar_nfce.bat 1003 C:\certificados\teste.pfx teste123
+```
+
+Esperado (exit code `0`): `Desktop\bin\nfe\validacao_nfce_1003.txt` com
+`OK`, `Numero`, `Serie`, `Chave` (44 dígitos, modelo 65) e `Motivo=XML
+assinado e validado localmente (não enviado à SEFAZ)`, e o XML
+`<chave>-nfe.xml` em `Desktop\bin\nfe\`. Sem CSC/IdCSC informados, a
+validação local usa `ID-TESTE`/`CSC-TESTE` fictícios apenas em memória;
+também aceita `--idcsc`/`--csc` ou `ERP_NFCE_ID_CSC`/`ERP_NFCE_CSC`.
+`--validar-nfce=todos` grava `validacao_nfce_todos.txt`. Nada é enviado
+à SEFAZ; o cupom autorizado continua dependendo de homologação real.
 
 ### 3.4 Venda no PDV desktop (pagamento + NFC-e simulada)
 
@@ -175,7 +191,7 @@ hoje não existe CLI `--validar-nfce`: `ValidarNFCe` só é chamada pelos testes
 Scripts\testes\api_todos.ps1
 ```
 
-Esperado: `API-TODOS CONCLUIDO: 6 smokes OK` e `GET /api/health` com
+Esperado: `API-TODOS CONCLUIDO: 9 smokes OK` e `GET /api/health` com
 `"status":"ok"` **e** `"banco":"ok"`. Se o banco falhar, o health deve
 devolver HTTP 503 (foi justamente o fix feito no pool/health).
 
@@ -186,11 +202,12 @@ devolver HTTP 503 (foi justamente o fix feito no pool/health).
 ```
 Data/hora:
 Commit/PID da API:
-Suíte desktop: 385/385
-validação local 1003: OK / chave ...
+Suíte desktop: 491/491
+validação local 1003 (NF-e): OK / chave ...
+validação local 1003 (NFC-e): OK / chave ...
 DANFE: <caminho do PDF>
 Importação de XML: NOTA_ENTRADA id=..., itens=..., duplicata recusada sim/não
-API: 6 smokes OK, health banco=ok
+API: 9 smokes OK, health banco=ok
 git status: nenhum certificado/PDF/tmp_shots commitado
 Limitações encontradas:
 ```

@@ -127,14 +127,19 @@ uses
 
 {$R *.res}
 
-{ Validação local da NF-e (sem SEFAZ):
-    ERP2026.exe --validar-nfe=<id do pedido> [--cert=<pfx>] [--senha=<senha>]
+{ Validação local da NF-e/NFC-e (sem SEFAZ):
+    ERP2026.exe --validar-nfe=<id do pedido|todos> [--cert=<pfx>] [--senha=<senha>]
+    ERP2026.exe --validar-nfce=<id do pedido|todos> [--cert=<pfx>] [--senha=<senha>]
+      [--idcsc=<id>] [--csc=<csc>]
   Monta o XML e valida contra os schemas. Com um certificado (mesmo
   autoassinado de teste) a nota é assinada e o XML completo é validado;
   sem certificado apenas os dados fiscais são conferidos. O resultado
-  vai para bin\nfe\validacao_<id>.txt. Nada é enviado à SEFAZ.
+  vai para bin\nfe\validacao_<id>.txt (NF-e) ou validacao_nfce_<id>.txt
+  (NFC-e). Nada é enviado à SEFAZ.
   O certificado e a senha também podem vir das variáveis de ambiente
-  ERP_NFE_CERT e ERP_NFE_SENHA.
+  ERP_NFE_CERT e ERP_NFE_SENHA. Na NFC-e, IdCSC/CSC podem vir de
+  --idcsc/--csc ou ERP_NFCE_ID_CSC/ERP_NFCE_CSC; sem eles, a validação
+  local usa ID-TESTE/CSC-TESTE apenas em memória.
 
   Reimpressão do DANFE/cupom (off-line, a partir do XML autorizado):
     ERP2026.exe --danfe=<chave de 44 dígitos> }
@@ -172,11 +177,32 @@ begin
   end;
 end;
 
+function NomeModeloFiscal(AModelo: Integer): string;
+begin
+  if AModelo = 65 then
+    Result := 'NFC-e'
+  else
+    Result := 'NF-e';
+end;
+
+function NomeValidacaoFiscal(AModelo: Integer; AId: Int64;
+  ATodos: Boolean): string;
+begin
+  if AModelo = 65 then
+    Result := 'validacao_nfce_'
+  else
+    Result := 'validacao_';
+  if ATodos then
+    Result := Result + 'todos.txt'
+  else
+    Result := Result + IntToStr(AId) + '.txt';
+end;
+
 { Valida todos os pedidos da empresa e grava um relatório único.
   Cada pedido é validado isoladamente: um erro não interrompe os
-  demais. }
-procedure ValidarTodosNFe(const ABase: string; AHelper: TACBrHelper;
-  out AOk: Boolean; out AErro: string);
+  demais. AModelo: 55 = NF-e, 65 = NFC-e. }
+procedure ValidarTodosFiscais(const ABase: string; AHelper: TACBrHelper;
+  AModelo: Integer; out AOk: Boolean; out AErro: string);
 var
   LQuery: TSQLQuery;
   LIds, LRelatorio: TStringList;
@@ -188,7 +214,8 @@ var
 begin
   AOk := False;
   AErro := '';
-  LCaminho := ABase + 'nfe' + PathDelim + 'validacao_todos.txt';
+  LCaminho := ABase + 'nfe' + PathDelim +
+    NomeValidacaoFiscal(AModelo, 0, True);
 
   LQuery := TSQLQuery.Create(nil);
   LIds := TStringList.Create;
@@ -209,7 +236,8 @@ begin
     end;
     LQuery.Close;
 
-    LRelatorio.Add('VALIDACAO DA NF-e - TODOS OS PEDIDOS');
+    LRelatorio.Add('VALIDACAO DA ' + NomeModeloFiscal(AModelo) +
+      ' - TODOS OS PEDIDOS');
     LRelatorio.Add('Empresa: ' + IntToStr(TSessao.GetInstance.EmpresaId));
     LRelatorio.Add('Data: ' + FormatDateTime('dd/mm/yyyy hh:nn:ss', Now));
     LRelatorio.Add('');
@@ -222,7 +250,10 @@ begin
         Copy(LIds[LIndice], 1, Pos('=', LIds[LIndice]) - 1), 0);
       LNumero := Copy(LIds[LIndice], Pos('=', LIds[LIndice]) + 1, MaxInt);
       try
-        LDados := AHelper.ValidarNFe(LId);
+        if AModelo = 65 then
+          LDados := AHelper.ValidarNFCe(LId)
+        else
+          LDados := AHelper.ValidarNFe(LId);
         Inc(LOkCount);
         LRelatorio.Add(Format(
           'Pedido %d (%s): OK - Numero=%d Serie=%d Chave=%s',
@@ -252,11 +283,10 @@ begin
   end;
 end;
 
-procedure ValidarNFePorLinhaDeComando(const AArg: string);
-const
-  PREFIXO = '--validar-nfe=';
+procedure ValidarFiscalPorLinhaDeComando(const AArg: string);
 var
-  LValor: string;
+  LPrefixo, LValor, LModeloNome, LUso: string;
+  LModelo: Integer;
   LId: Int64;
   LTodos: Boolean;
   LHelper: TACBrHelper;
@@ -265,7 +295,21 @@ var
   LCaminho, LBase, LErro: string;
   LOk: Boolean;
 begin
-  LValor := Copy(AArg, Length(PREFIXO) + 1, MaxInt);
+  if Pos('--validar-nfce=', AArg) = 1 then
+  begin
+    LPrefixo := '--validar-nfce=';
+    LModelo := 65;
+    LUso := 'Uso: ERP2026.exe --validar-nfce=<id do pedido|todos> ' +
+      '[--cert=<pfx>] [--senha=<senha>] [--idcsc=<id>] [--csc=<csc>]';
+  end
+  else
+  begin
+    LPrefixo := '--validar-nfe=';
+    LModelo := 55;
+    LUso := 'Uso: ERP2026.exe --validar-nfe=<id do pedido|todos> ' +
+      '[--cert=<pfx>] [--senha=<senha>]';
+  end;
+  LValor := Copy(AArg, Length(LPrefixo) + 1, MaxInt);
   LTodos := SameText(LValor, 'todos');
   LId := 0;
   if not LTodos then
@@ -273,23 +317,24 @@ begin
     LId := StrToInt64Def(LValor, 0);
     if LId <= 0 then
     begin
-      EscreverConsole('Uso: ERP2026.exe --validar-nfe=<id do pedido|todos> ' +
-        '[--cert=<pfx>] [--senha=<senha>]');
+      EscreverConsole(LUso);
       Finalizar(2);
     end;
   end;
 
   LBase := IncludeTrailingPathDelimiter(ExtractFilePath(ParamStr(0)));
   ForceDirectories(LBase + 'nfe');
-  if LTodos then
-    LCaminho := LBase + 'nfe' + PathDelim + 'validacao_todos.txt'
-  else
-    LCaminho := LBase + 'nfe' + PathDelim + 'validacao_' + IntToStr(LId) + '.txt';
+  LCaminho := LBase + 'nfe' + PathDelim +
+    NomeValidacaoFiscal(LModelo, LId, LTodos);
   LOk := False;
   LErro := '';
 
   TConexao.GetInstance.Conectar;
-  TSessao.GetInstance.Logar(1, 1, 1, 'Validador NFe', 'validador', True);
+  if LModelo = 65 then
+    LModeloNome := 'Validador NFCe'
+  else
+    LModeloNome := 'Validador NFe';
+  TSessao.GetInstance.Logar(1, 1, 1, LModeloNome, 'validador', True);
   LHelper := TACBrHelper.Create;
   try
     try
@@ -300,11 +345,25 @@ begin
         ParametroOuAmbiente('--cert=', 'ERP_NFE_CERT'),
         ParametroOuAmbiente('--senha=', 'ERP_NFE_SENHA'),
         'SP', 2);
+      if LModelo = 65 then
+      begin
+        { CSC/IdCSC só montam o QR Code na validação local; nada é enviado
+          à SEFAZ. Sem valores informados, usa fictícios em memória. }
+        LHelper.IdCSC := ParametroOuAmbiente('--idcsc=', 'ERP_NFCE_ID_CSC');
+        if LHelper.IdCSC = '' then
+          LHelper.IdCSC := 'ID-TESTE';
+        LHelper.CSC := ParametroOuAmbiente('--csc=', 'ERP_NFCE_CSC');
+        if LHelper.CSC = '' then
+          LHelper.CSC := 'CSC-TESTE';
+      end;
       if LTodos then
-        ValidarTodosNFe(LBase, LHelper, LOk, LErro)
+        ValidarTodosFiscais(LBase, LHelper, LModelo, LOk, LErro)
       else
       begin
-        LDados := LHelper.ValidarNFe(LId);
+        if LModelo = 65 then
+          LDados := LHelper.ValidarNFCe(LId)
+        else
+          LDados := LHelper.ValidarNFe(LId);
         LOk := True;
 
         AssignFile(LArquivo, LCaminho);
@@ -422,9 +481,11 @@ begin
   Application.Initialize;
   AplicarIdiomaPortugues;   // diálogos do LCL em português (Sim/Não, títulos)
 
-  // Ferramenta de diagnóstico: valida o XML da NF-e sem enviar à SEFAZ.
-  if (ParamCount >= 1) and (Pos('--validar-nfe=', ParamStr(1)) = 1) then
-    ValidarNFePorLinhaDeComando(ParamStr(1));
+  // Ferramenta de diagnóstico: valida o XML da NF-e/NFC-e sem enviar à SEFAZ.
+  if (ParamCount >= 1) and
+     ((Pos('--validar-nfe=', ParamStr(1)) = 1) or
+      (Pos('--validar-nfce=', ParamStr(1)) = 1)) then
+    ValidarFiscalPorLinhaDeComando(ParamStr(1));
 
   // Reimpressão do DANFE/cupom a partir do XML autorizado.
   if (ParamCount >= 1) and (Pos('--danfe=', ParamStr(1)) = 1) then

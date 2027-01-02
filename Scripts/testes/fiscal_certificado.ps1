@@ -7,10 +7,11 @@
 # Uso:
 #   powershell -ExecutionPolicy Bypass -File Scripts\testes\fiscal_certificado.ps1
 #
-# Casos: certificado valido (RC 0), vencido (RC 1), senha incorreta
-# (RC 1) e arquivo ausente (RC 1). Os certificados sao gerados em pasta
-# temporaria fora do repositorio e apagados no final; o
-# validacao_1003.txt existente e restaurado.
+# Casos (6): NF-e e NFC-e com certificado valido (RC 0), NF-e com vencido,
+# senha incorreta e arquivo ausente (RC 1) e NFC-e com vencido (RC 1).
+# Os certificados sao gerados em pasta temporaria fora do repositorio e
+# apagados no final; os relatorios validacao_1003.txt e
+# validacao_nfce_1003.txt existentes sao restaurados.
 
 $ErrorActionPreference = 'Stop'
 
@@ -19,6 +20,7 @@ $exe = Join-Path $raiz 'Desktop\bin\ERP2026.exe'
 $gerar = Join-Path $raiz 'Scripts\gerar_certificado_teste.ps1'
 $pastaNfe = Join-Path $raiz 'Desktop\bin\nfe'
 $saida = Join-Path $pastaNfe 'validacao_1003.txt'
+$saidaNfce = Join-Path $pastaNfe 'validacao_nfce_1003.txt'
 
 if (-not (Test-Path $exe)) {
   throw "Execute Scripts\build_desktop.bat antes: $exe"
@@ -34,6 +36,10 @@ $backup = $null
 if (Test-Path $saida) {
   $backup = [IO.File]::ReadAllBytes($saida)
 }
+$backupNfce = $null
+if (Test-Path $saidaNfce) {
+  $backupNfce = [IO.File]::ReadAllBytes($saidaNfce)
+}
 $antes = @()
 if (Test-Path $pastaNfe) {
   $antes = @(Get-ChildItem $pastaNfe -File -Filter '*-nfe.xml' |
@@ -46,16 +52,20 @@ function Executar-Validacao {
     [string]$Nome,
     [string[]]$Argumentos,
     [int]$RcEsperado,
-    [string]$TrechoEsperado
+    [string]$TrechoEsperado,
+    [string]$ArquivoSaida = ''
   )
-  if (Test-Path $saida) {
-    Remove-Item $saida -Force
+  if ([string]::IsNullOrWhiteSpace($ArquivoSaida)) {
+    $ArquivoSaida = $saida
+  }
+  if (Test-Path $ArquivoSaida) {
+    Remove-Item $ArquivoSaida -Force
   }
   $p = Start-Process -FilePath $exe -ArgumentList $Argumentos `
     -Wait -PassThru -WindowStyle Hidden
   $texto = ''
-  if (Test-Path $saida) {
-    $texto = (Get-Content $saida -Raw -Encoding UTF8)
+  if (Test-Path $ArquivoSaida) {
+    $texto = (Get-Content $ArquivoSaida -Raw -Encoding UTF8)
   }
   $ok = ($p.ExitCode -eq $RcEsperado) -and
     ($texto -match [regex]::Escape($TrechoEsperado))
@@ -100,6 +110,14 @@ try {
   Executar-Validacao 'certificado ausente e recusado' @(
     '--validar-nfe=1003', ("--cert=`"$ausente`""), '--senha=teste123'
   ) 1 'Certificado digital n'
+
+  Executar-Validacao 'NFC-e valida com certificado valido' @(
+    '--validar-nfce=1003', ("--cert=`"$valido`""), '--senha=teste123'
+  ) 0 'XML assinado e validado localmente' $saidaNfce
+
+  Executar-Validacao 'NFC-e recusa certificado vencido' @(
+    '--validar-nfce=1003', ("--cert=`"$vencido`""), '--senha=teste123'
+  ) 1 'Certificado digital vencido' $saidaNfce
 }
 finally {
   if ($null -ne $backup) {
@@ -107,6 +125,12 @@ finally {
   }
   elseif (Test-Path $saida) {
     Remove-Item $saida -Force -ErrorAction SilentlyContinue
+  }
+  if ($null -ne $backupNfce) {
+    [IO.File]::WriteAllBytes($saidaNfce, $backupNfce)
+  }
+  elseif (Test-Path $saidaNfce) {
+    Remove-Item $saidaNfce -Force -ErrorAction SilentlyContinue
   }
   if (Test-Path $pastaNfe) {
     Get-ChildItem $pastaNfe -File -Filter '*-nfe.xml' |
@@ -120,5 +144,5 @@ if ($falhas -gt 0) {
   Write-Host "FISCAL-CERTIFICADO FALHOU: $falhas caso(s)"
   exit 1
 }
-Write-Host 'FISCAL-CERTIFICADO CONCLUIDO: 4 casos OK'
+Write-Host 'FISCAL-CERTIFICADO CONCLUIDO: 6 casos OK'
 exit 0
