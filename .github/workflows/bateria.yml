@@ -59,6 +59,6 @@ jobs:
       # Nao inicia nem reinicia a API. Se /api/health nao responder, o
       # script falha com mensagem clara; o operador deve subir a API e
       # registrar o reinicio no canal de agentes.
-      - name: Rodar os 6 smokes
+      - name: Rodar os 9 smokes
         shell: pwsh
         run: powershell -NoProfile -ExecutionPolicy Bypass -File Scripts\testes\api_todos.ps1

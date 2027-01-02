@@ -31,7 +31,8 @@ implementation
 uses
   SysUtils, Classes, DateUtils, fpjson, jsonparser, SQLDB, uConexao,
   uMiddlewareJWT, uPDVService, uPagamentoService, uPagamentoTipos,
-  uSessao, uConfiguracaoService, uHMAC;
+  uSessao, uConfiguracaoService, uHMAC, uRotasComum, uPaginacao,
+  uPedidoStatus;
 
 const
   LIMITE_PRODUTOS = 60;
@@ -1318,6 +1319,277 @@ begin
   end;
 end;
 
+{ ------------------------------------------------------------------
+  F2 - espelho de leitura das vendas do PDV
+  Uma venda do PDV é um PEDIDO_VENDA com MOVIMENTO_CAIXA TIPO='V'
+  ligado ao pedido (mesma gravação de TPDVService.SalvarVenda).
+  O caixa precisa pertencer à empresa do token (ou ser legado sem
+  empresa), preservando o escopo de TCaixaService.
+  ------------------------------------------------------------------ }
+procedure GetVendasPDV(Req: THorseRequest; Res: THorseResponse);
+var
+  LUsuarioId, LEmpresaId, LTotal, LCaixaId: Int64;
+  LConexao: TConexao;
+  LQuery: TSQLQuery;
+  LArray: TJSONArray;
+  LObj: TJSONObject;
+  P: TPaginacao;
+  LSql, LFrom, LWhere, SCaixaId: string;
+  LDe, LAte: TDate;
+  LTemDe, LTemAte: Boolean;
+begin
+  if not TokenOuErro(Req, Res, LUsuarioId, LEmpresaId) then
+    Exit;
+  if not LerDatasDeAte(Req, Res, LDe, LAte, LTemDe, LTemAte) then
+    Exit;
+
+  LCaixaId := 0;
+  SCaixaId := Trim(Req.Query['caixa_id']);
+  if SCaixaId <> '' then
+  begin
+    LCaixaId := StrToInt64Def(SCaixaId, 0);
+    if LCaixaId <= 0 then
+    begin
+      EnviarErro(Res, 'Caixa inválido.', THTTPStatus.BadRequest);
+      Exit;
+    end;
+  end;
+
+  LFrom :=
+    'FROM PEDIDO_VENDA PV ' +
+    'LEFT JOIN PESSOA C ON C.ID = PV.CLIENTE_ID AND C.TIPO = ''C'' ';
+  LWhere :=
+    'WHERE PV.EMPRESA_ID = :EMP ' +
+    'AND EXISTS (SELECT 1 FROM MOVIMENTO_CAIXA MC ' +
+    '  JOIN CAIXA CX ON CX.ID = MC.CAIXA_ID ' +
+    '  WHERE MC.PEDIDO_VENDA_ID = PV.ID AND MC.TIPO = ''V'' ' +
+    '    AND (CX.EMPRESA_ID = :EMP OR CX.EMPRESA_ID IS NULL)) ';
+  if LCaixaId > 0 then
+    LWhere := LWhere +
+      'AND EXISTS (SELECT 1 FROM MOVIMENTO_CAIXA MCX ' +
+      '  WHERE MCX.PEDIDO_VENDA_ID = PV.ID AND MCX.TIPO = ''V'' ' +
+      '    AND MCX.CAIXA_ID = :CX) ';
+  if LTemDe then
+    LWhere := LWhere + 'AND PV.DATA_EMISSAO >= :DE ';
+  if LTemAte then
+    LWhere := LWhere + 'AND PV.DATA_EMISSAO < :DF ';
+
+  LConexao := TConexao.GetInstance;
+  LQuery := TSQLQuery.Create(nil);
+  LArray := TJSONArray.Create;
+  try
+    try
+      LQuery.DataBase := LConexao.Connection;
+      LQuery.Transaction := LConexao.Transaction;
+      LerPaginacao(Req, P);
+
+      if P.Ativa then
+      begin
+        LQuery.SQL.Text := 'SELECT COUNT(*) ' + LFrom + LWhere;
+        LQuery.ParamByName('EMP').AsLargeInt := LEmpresaId;
+        if LCaixaId > 0 then
+          LQuery.ParamByName('CX').AsLargeInt := LCaixaId;
+        if LTemDe then
+          LQuery.ParamByName('DE').AsDate := LDe;
+        if LTemAte then
+          LQuery.ParamByName('DF').AsDate := IncDay(LAte, 1);
+        LQuery.Open;
+        LTotal := LQuery.Fields[0].AsLargeInt;
+        LQuery.Close;
+      end
+      else
+        LTotal := 0;
+
+      LSql :=
+        'SELECT PV.ID, PV.NUMERO, COALESCE(C.NOME, ''(sem cliente)'') AS CLIENTE, ' +
+        'PV.DATA_EMISSAO, PV.TOTAL, PV.DESCONTO, PV.STATUS, ' +
+        SqlCaseStatusPedido('PV.STATUS') + ' AS STATUS_DESC, ' +
+        '(SELECT FIRST 1 MC.CAIXA_ID FROM MOVIMENTO_CAIXA MC ' +
+        '   WHERE MC.PEDIDO_VENDA_ID = PV.ID AND MC.TIPO = ''V'' ' +
+        '   ORDER BY MC.ID DESC) AS CAIXA_ID, ' +
+        '(SELECT FIRST 1 CX.NUMERO FROM MOVIMENTO_CAIXA MC ' +
+        '   JOIN CAIXA CX ON CX.ID = MC.CAIXA_ID ' +
+        '   WHERE MC.PEDIDO_VENDA_ID = PV.ID AND MC.TIPO = ''V'' ' +
+        '   ORDER BY MC.ID DESC) AS CAIXA_NUMERO ' +
+        LFrom + LWhere + 'ORDER BY PV.DATA_EMISSAO DESC, PV.ID DESC ';
+      if P.Ativa then
+        LSql := LSql + 'ROWS :LINI TO :LIMF'
+      else
+        LSql := LSql + 'ROWS 100';
+      LQuery.SQL.Text := LSql;
+      LQuery.ParamByName('EMP').AsLargeInt := LEmpresaId;
+      if LCaixaId > 0 then
+        LQuery.ParamByName('CX').AsLargeInt := LCaixaId;
+      if LTemDe then
+        LQuery.ParamByName('DE').AsDate := LDe;
+      if LTemAte then
+        LQuery.ParamByName('DF').AsDate := IncDay(LAte, 1);
+      if P.Ativa then
+      begin
+        LQuery.ParamByName('LINI').AsInteger := PrimeiraLinha(P);
+        LQuery.ParamByName('LIMF').AsInteger := UltimaLinha(P);
+      end;
+      LQuery.Open;
+
+      while not LQuery.EOF do
+      begin
+        LObj := TJSONObject.Create;
+        LObj.Add('id', CampoInteiro(LQuery, 'ID'));
+        LObj.Add('numero', CampoTextoTrim(LQuery, 'NUMERO'));
+        LObj.Add('cliente', CampoTextoTrim(LQuery, 'CLIENTE'));
+        LObj.Add('data_emissao', CampoDataISO(LQuery, 'DATA_EMISSAO'));
+        LObj.Add('total', CampoDouble(LQuery, 'TOTAL'));
+        LObj.Add('desconto', CampoDouble(LQuery, 'DESCONTO'));
+        LObj.Add('status', CampoTextoTrim(LQuery, 'STATUS'));
+        LObj.Add('status_desc', CampoTextoTrim(LQuery, 'STATUS_DESC'));
+        LObj.Add('caixa_id', CampoInteiro(LQuery, 'CAIXA_ID'));
+        LObj.Add('caixa_numero', CampoTextoTrim(LQuery, 'CAIXA_NUMERO'));
+        LArray.Add(LObj);
+        LQuery.Next;
+      end;
+
+      if P.Ativa then
+        EnviarPagina(Res, LArray, LTotal, P)
+      else
+        Res.Send(LArray.AsJSON).Status(THTTPStatus.OK);
+    except
+      on E: Exception do
+        EnviarErro(Res, 'Falha ao listar vendas do PDV: ' + E.Message,
+          THTTPStatus.InternalServerError);
+    end;
+  finally
+    LArray.Free;
+    LQuery.Free;
+  end;
+end;
+
+procedure GetVendaPDVById(Req: THorseRequest; Res: THorseResponse);
+var
+  LUsuarioId, LEmpresaId, LId: Int64;
+  LConexao: TConexao;
+  LQuery: TSQLQuery;
+  LObj: TJSONObject;
+  LItens: TJSONArray;
+  LItem: TJSONObject;
+  LStatus: string;
+begin
+  if not TokenOuErro(Req, Res, LUsuarioId, LEmpresaId) then
+    Exit;
+
+  LId := StrToInt64Def(Req.Params['id'], 0);
+  if LId <= 0 then
+  begin
+    EnviarErro(Res, 'Venda do PDV inválida.', THTTPStatus.BadRequest);
+    Exit;
+  end;
+
+  LConexao := TConexao.GetInstance;
+  LQuery := TSQLQuery.Create(nil);
+  LObj := nil;
+  try
+    try
+      LQuery.DataBase := LConexao.Connection;
+      LQuery.Transaction := LConexao.Transaction;
+      LQuery.SQL.Text :=
+        'SELECT PV.ID, PV.NUMERO, PV.CLIENTE_ID, ' +
+        'COALESCE(C.NOME, ''(sem cliente)'') AS CLIENTE, PV.DATA_EMISSAO, ' +
+        'PV.SUBTOTAL, PV.DESCONTO, PV.ACRESCIMO, PV.TOTAL, PV.STATUS, ' +
+        SqlCaseStatusPedido('PV.STATUS') + ' AS STATUS_DESC, ' +
+        'PV.OBSERVACOES, PV.FORMA_PAGAMENTO_ID, ' +
+        'COALESCE(FP.DESCRICAO, '''') AS FORMA_PAGAMENTO, ' +
+        '(SELECT FIRST 1 MC.CAIXA_ID FROM MOVIMENTO_CAIXA MC ' +
+        '   WHERE MC.PEDIDO_VENDA_ID = PV.ID AND MC.TIPO = ''V'' ' +
+        '   ORDER BY MC.ID DESC) AS CAIXA_ID, ' +
+        '(SELECT FIRST 1 CX.NUMERO FROM MOVIMENTO_CAIXA MC ' +
+        '   JOIN CAIXA CX ON CX.ID = MC.CAIXA_ID ' +
+        '   WHERE MC.PEDIDO_VENDA_ID = PV.ID AND MC.TIPO = ''V'' ' +
+        '   ORDER BY MC.ID DESC) AS CAIXA_NUMERO ' +
+        'FROM PEDIDO_VENDA PV ' +
+        'LEFT JOIN PESSOA C ON C.ID = PV.CLIENTE_ID AND C.TIPO = ''C'' ' +
+        'LEFT JOIN FORMA_PAGAMENTO FP ON FP.ID = PV.FORMA_PAGAMENTO_ID ' +
+        'WHERE PV.ID = :ID AND PV.EMPRESA_ID = :EMP ' +
+        'AND EXISTS (SELECT 1 FROM MOVIMENTO_CAIXA MC2 ' +
+        '  JOIN CAIXA CX2 ON CX2.ID = MC2.CAIXA_ID ' +
+        '  WHERE MC2.PEDIDO_VENDA_ID = PV.ID AND MC2.TIPO = ''V'' ' +
+        '    AND (CX2.EMPRESA_ID = :EMP OR CX2.EMPRESA_ID IS NULL))';
+      LQuery.ParamByName('ID').AsLargeInt := LId;
+      LQuery.ParamByName('EMP').AsLargeInt := LEmpresaId;
+      LQuery.Open;
+      if LQuery.IsEmpty then
+      begin
+        EnviarErro(Res, 'Venda do PDV não encontrada.', THTTPStatus.NotFound);
+        Exit;
+      end;
+
+      LObj := TJSONObject.Create;
+      LObj.Add('id', CampoInteiro(LQuery, 'ID'));
+      LObj.Add('numero', CampoTextoTrim(LQuery, 'NUMERO'));
+      LObj.Add('cliente_id', CampoInteiro(LQuery, 'CLIENTE_ID'));
+      LObj.Add('cliente', CampoTextoTrim(LQuery, 'CLIENTE'));
+      LObj.Add('data_emissao', CampoDataISO(LQuery, 'DATA_EMISSAO'));
+      LObj.Add('subtotal', CampoDouble(LQuery, 'SUBTOTAL'));
+      LObj.Add('desconto', CampoDouble(LQuery, 'DESCONTO'));
+      LObj.Add('acrescimo', CampoDouble(LQuery, 'ACRESCIMO'));
+      LObj.Add('total', CampoDouble(LQuery, 'TOTAL'));
+      LStatus := CampoTextoTrim(LQuery, 'STATUS');
+      LObj.Add('status', LStatus);
+      LObj.Add('status_desc', CampoTextoTrim(LQuery, 'STATUS_DESC'));
+      LObj.Add('observacoes', CampoTextoTrim(LQuery, 'OBSERVACOES'));
+      LObj.Add('forma_pagamento_id',
+        CampoInteiro(LQuery, 'FORMA_PAGAMENTO_ID'));
+      LObj.Add('forma_pagamento', CampoTextoTrim(LQuery, 'FORMA_PAGAMENTO'));
+      LObj.Add('caixa_id', CampoInteiro(LQuery, 'CAIXA_ID'));
+      LObj.Add('caixa_numero', CampoTextoTrim(LQuery, 'CAIXA_NUMERO'));
+      LQuery.Close;
+
+      LQuery.SQL.Text :=
+        'SELECT IP.ID, IP.PRODUTO_ID, COALESCE(P.CODIGO, '''') AS CODIGO, ' +
+        'COALESCE(P.DESCRICAO, '''') AS PRODUTO, IP.QUANTIDADE, ' +
+        'CAST(COALESCE(IP.PRECO_UNITARIO, IP.VALOR_UNITARIO, 0) ' +
+        '  AS NUMERIC(15,4)) AS VALOR_UNITARIO, ' +
+        'CAST(COALESCE(IP.DESCONTO, 0) AS NUMERIC(15,4)) AS DESCONTO, ' +
+        'CAST(COALESCE(IP.VALOR_TOTAL, 0) AS NUMERIC(15,4)) AS VALOR_TOTAL, ' +
+        'COALESCE(IP.CFOP, '''') AS CFOP ' +
+        'FROM ITEM_PEDIDO IP LEFT JOIN PRODUTO P ON P.ID = IP.PRODUTO_ID ' +
+        'WHERE IP.PEDIDO_VENDA_ID = :PED ORDER BY IP.ID';
+      LQuery.ParamByName('PED').AsLargeInt := LId;
+      LQuery.Open;
+
+      LItens := TJSONArray.Create;
+      try
+        while not LQuery.EOF do
+        begin
+          LItem := TJSONObject.Create;
+          LItem.Add('id', CampoInteiro(LQuery, 'ID'));
+          LItem.Add('produto_id', CampoInteiro(LQuery, 'PRODUTO_ID'));
+          LItem.Add('codigo', CampoTextoTrim(LQuery, 'CODIGO'));
+          LItem.Add('produto', CampoTextoTrim(LQuery, 'PRODUTO'));
+          LItem.Add('quantidade', CampoDouble(LQuery, 'QUANTIDADE'));
+          LItem.Add('valor_unitario', CampoDouble(LQuery, 'VALOR_UNITARIO'));
+          LItem.Add('desconto', CampoDouble(LQuery, 'DESCONTO'));
+          LItem.Add('valor_total', CampoDouble(LQuery, 'VALOR_TOTAL'));
+          LItem.Add('cfop', CampoTextoTrim(LQuery, 'CFOP'));
+          LItens.Add(LItem);
+          LQuery.Next;
+        end;
+      except
+        LItens.Free;
+        raise;
+      end;
+      LObj.Add('itens', LItens);
+
+      Res.Send(LObj.AsJSON).Status(THTTPStatus.OK);
+    except
+      on E: Exception do
+        EnviarErro(Res, 'Falha ao carregar a venda do PDV: ' + E.Message,
+          THTTPStatus.InternalServerError);
+    end;
+  finally
+    LObj.Free;
+    LQuery.Free;
+  end;
+end;
+
 procedure RegistrarRotasPDV;
 begin
   THorse.Get('/api/pdv/status', @GetStatus);
@@ -1327,6 +1599,8 @@ begin
   THorse.Get('/api/pdv/produtos', @GetProdutos);
   THorse.Get('/api/pdv/produtos/buscar', @GetProdutoBuscar);
   THorse.Get('/api/pdv/formas-pagamento', @GetFormasPagamento);
+  THorse.Get('/api/pdv/vendas', @GetVendasPDV);
+  THorse.Get('/api/pdv/vendas/:id', @GetVendaPDVById);
   THorse.Post('/api/pdv/vendas', @PostVendaPDV);
   THorse.Post('/api/pdv/pagamentos/iniciar', @PostPagamentoIniciar);
   THorse.Get('/api/pdv/pagamentos/:id/status', @GetPagamentoStatus);

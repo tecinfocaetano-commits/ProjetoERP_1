@@ -22,7 +22,8 @@ $scripts = @(
     'api_paginacao.ps1',
     'api_f1.ps1',
     'api_assistente.ps1',
-    'api_financeiro_baixa.ps1'
+    'api_financeiro_baixa.ps1',
+    'api_f2.ps1'
 )
 
 foreach ($script in $scripts) {
@@ -34,4 +35,4 @@ foreach ($script in $scripts) {
     }
 }
 
-Write-Host 'API-TODOS CONCLUIDO: 8 smokes OK.'
+Write-Host 'API-TODOS CONCLUIDO: 9 smokes OK.'

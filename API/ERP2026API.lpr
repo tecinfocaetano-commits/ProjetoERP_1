@@ -25,7 +25,9 @@ uses
   uRotasFinanceiro,
   uRotasProducao,
   uRotasPDV,
-  uRotasAssistente;
+  uRotasAssistente,
+  uRotasCaixa,
+  uRotasNotas;
 
 function PortaAPI: Integer;
 var
@@ -116,6 +118,8 @@ begin
   RegistrarRotasProducao;
   RegistrarRotasPDV;
   RegistrarRotasAssistente;
+  RegistrarRotasCaixa;
+  RegistrarRotasNotas;
 
   WriteLn('=== ERP 2026 API REST ===');
   WriteLn('Servidor iniciado na porta ', LPorta);
@@ -130,7 +134,11 @@ begin
   WriteLn('  POST /api/orcamentos/:id/converter');
   WriteLn('  GET/POST /api/financeiro');
   WriteLn('  POST /api/producao/bipar');
+  WriteLn('  GET /api/producao/mapas, /api/producao/mapas/:id, /api/producao/mapas/:id/taloes');
   WriteLn('  GET/POST /api/pdv (status, caixa, produtos, vendas)');
+  WriteLn('  GET /api/pdv/vendas, /api/pdv/vendas/:id');
+  WriteLn('  GET /api/caixa, /api/caixa/:id, /api/caixa/:id/movimentos, /api/caixa/:id/resumo');
+  WriteLn('  GET /api/notas/saida, /api/notas/entrada, /api/notas/servico (+ /:id)');
   WriteLn('  POST /api/assistente/perguntar');
 
   // Primeira conexao (do thread principal) sinaliza que o banco esta no ar;
