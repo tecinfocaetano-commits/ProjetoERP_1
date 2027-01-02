@@ -1,4 +1,4 @@
-# CHECKPOINT - último ponto de parada (01/01/2027, Operação/HTTPS + rate limiting - marco 3.118)
+# CHECKPOINT - último ponto de parada (01/01/2027, F10 API - exclusão lógica - marco 3.119)
 
 > Documento de retomada. **Leia só este arquivo para continuar.**
 > O log vivo (decisões + backlog + executado) fica em
@@ -35,18 +35,19 @@ Firebird: **31 chars** por identificador e `DEFAULT` **antes** de `NOT NULL`;
 
 ---
 
-## PONTO DE PARADA — save para retomada (01/01/2027, F2 API - espelhos de caixa, PDV, produção e notas fiscais)
+## PONTO DE PARADA — save para retomada (01/01/2027, F10 API - exclusão lógica de clientes)
 
 - **ESTADO ATUAL (01/01/2027): HEAD = commit deste bloco (ver `git log -1`),
   sincronizado com `origin/master`. Árvore limpa: só `tmp_shots/` untracked
   (nunca commitar).
 - Antes de qualquer edição, **ler o canal** `Documentacao\COMUNICACAO_AGENTES.md`
   e avisar antes de mexer em arquivo compartilhado ou reiniciar a API.
-- API 9000 online com a operação/rate limit (PID **15508**, health ok/banco
-  ok/pool 8). `Scripts\testes\api_todos.ps1` **9/9 OK** e
-  `Scripts\testes\api_rate_limit.ps1` **OK** (instâncias temporárias 9002).
-  Ao retomar, conferir listener/health antes dos smokes; se reiniciar a API,
-  avisar no canal antes.
+- API 9000 online com o F10 API (PID **10200**, health ok/banco
+  ok/pool 8). `Scripts\testes\api_todos.ps1` **9/9 OK**,
+  `Scripts\testes\api_clientes_crud.ps1` **OK**, `api_cors.ps1` **OK**,
+  `api_rate_limit.ps1` **OK** (instâncias temporárias 9002) e
+  `Scripts\monitorar_api.ps1` **OK** (exit 0). Ao retomar, conferir
+  listener/health antes dos smokes; se reiniciar a API, avisar no canal antes.
 - Baseline ao voltar: `Scripts\build_desktop.bat` **0/0**,
   `Scripts\run_tests.bat` **490/490**, `Scripts\run_tests_android.bat`
   **BUILD SUCCESSFUL** (`:app` 21/21 = 3 Dashboard + 9 Sincronizacao + 9 F3),
@@ -62,7 +63,8 @@ Firebird: **31 chars** por identificador e `DEFAULT` **antes** de `NOT NULL`;
 - F3 Android CONCLUIDO (marco 3.116): estoque e financeiro operacionais no app e baixas de título na API. API: `POST /api/financeiro/receber/:id/baixa` e `POST /api/financeiro/pagar/:id/baixa` (corpo opcional valor_pago/juros/multa, `valor_pago<=0` quita o saldo via `TContasService.BaixarContaReceber/Pagar` com transação/auditoria `BAIXA`; respostas 200 com status/saldo/valor_pago/juros/multa, validação 400, 401 sem token/empresa); GETs financeiros expõem `status`/`valor_pago`/`juros`/`multa`/`saldo` e GET de estoque `preco_custo` (aditivos). Android: `EstoqueActivity` com "Movimento" (E/S/A/I, quantidade, custo, documento/observação via `POST /api/estoque/movimento`) e `FinanceiroActivity` com "Dar baixa" (valor/juros/multa via `.../baixa`), diálogos com confirmação/erro/401, POST online e recarga do cache; `ErpDbHelper.VERSAO=5` (`preco_custo`, `saldo`, `valor_pago`, `juros`, `multa`; migração v3/v4 com fallback saldo=valor); `android:id` existentes preservados. Testes: `F3OperacoesTest` (9) + `SincronizacaoTest` (9) + `DashboardActivityTest` (3) = `:app` **21/21**; `build_android.bat` OK; smoke `api_financeiro_baixa.ps1` (GET, baixas parciais/totais, 400, isolamento, 6 logs BAIXA, cleanup) e `api_todos.ps1` **8/8 OK**; 0 sobras F3 no banco; desktop 490/490 preservado. Sem mudança de schema.
 - F2 API CONCLUIDO (marco 3.117): espelhos de leitura na API para caixa (`GET /api/caixa`, `/:id`, `/:id/resumo`, `/:id/movimentos`, saldo E+V-S e filtros status/de/ate/tipo), vendas PDV (`GET /api/pdv/vendas`, `/:id`, somente vendas com `MOVIMENTO_CAIXA.TIPO='V'` em caixa da empresa/legado), produção (`GET /api/producao/mapas`, `/:id` com progresso total/produzido/em_producao/pendente, `/:id/taloes`) e notas fiscais (`GET /api/notas/saida`, `/:id`, `entrada`, `/:id`, `servico`, `/:id`, `tem_xml` sem expor XML). Novos `uRotasComum`/`uRotasCaixa`/`uRotasNotas` + extensões em `uRotasPDV`/`uRotasProducao` e `ERP2026API.lpr`; isolamento pela empresa do JWT (404 para outra empresa), paginação opcional via `uPaginacao` (sem parâmetros mantém array até 100), 401/400/404 padronizados. Smoke `Scripts\testes\api_f2.ps1` (ASCII, 401/400/404, filtros, paginação, isolamento, totais/progresso, `tem_xml`, limpeza em `finally`) agregado em `api_todos.ps1` (**9/9 OK**); API 9000 recompilada e no ar com PID **8232** (health ok/banco ok/pool 8), 0 sobras. Sem mudança de schema/desktop/Android (baseline desktop 490/490 e Android `:app` 21/21 preservados).
 - Operação/HTTPS/rate limit CONCLUIDO (marco 3.118): middleware `uMiddlewareRateLimit.pas` (janela fixa por IP; `ERP_RATE_LIMIT_MAX` padrão 600, `ERP_RATE_LIMIT_JANELA_SEG` padrão 60, `ERP_RATE_LIMIT_LOGIN_MAX` padrão 30 para `POST /api/login`, `ERP_PROXY_CONFIAVEL` para último IP de `X-Forwarded-For`/`X-Real-IP`; `/api/health` isento; `X-RateLimit-*` nas respostas, 429 com `Retry-After` e JSON; descrição no log de inicialização e aviso em produção se desativado) registrado em `ERP2026API.lpr` após o CORS; exemplos de proxy TLS `Documentacao\Exemplos\nginx-erp2026.conf`/`iis-web.config`; manual `Documentacao\MANUAL_DEPLOY_PRODUCAO.md` (deploy, serviço Windows, monitoramento, backup/atualização, go-live) e `CONFIGURACAO_AMBIENTE.md` atualizado; `Scripts\monitorar_api.ps1` (health/banco/pool, exit 0/1/2) e smoke `Scripts\testes\api_rate_limit.ps1` (instâncias temporárias na 9002: limite geral/login, 429/`Retry-After`, health isento, XFF confiável) adicionados à bateria junto com `api_cors.ps1`. API recompilada e reiniciada após AVISO (PID **15508**, health ok/banco ok/pool 8); `api_todos.ps1` 9/9 OK, `api_cors.ps1`/`api_rate_limit.ps1`/`monitorar_api.ps1` OK; 0 sobras; sem mudança de schema/desktop/Android.
-- **Próximo passo:** operação/HTTPS/rate limit concluída (marco 3.118); F10 API (`DELETE /api/clientes` lógico com `ATIVO='I'`, marco 3.119) é o próximo bloco aprovado pelo usuário (exclusão lógica); itens fiscais/dependências externas (F16/F17, homologação NFS-e real, Mercado Pago, scripts administrativos Firebird/validação de máquina limpa do pacote de deploy) aguardam decisão/credenciais do usuário.
+- F10 API CONCLUIDO (marco 3.119): `DELETE /api/clientes/:id` agora é exclusão lógica via `TPessoaService.ExcluirLogicamente` (`ATIVO='I'`, sem apagar histórico, idempotente, 200 `{id, message, status:"I"}` com `Cliente inativado (exclusão lógica)`/`Cliente já está inativo`), com 404 para inexistente/outra empresa/não cliente e 400 para ID inválido; `PUT` com `{"status":"A"}` reativa; `GET /api/clientes` inclui inativos com `status` normalizado (`Trim`); CPF continua único mesmo inativo; auditoria `PESSOA/D` com `ATIVO=I` somente na transição A→I (transação no Service). Smokes: `api_clientes_crud.ps1` estendido (inativação, idempotência, reativação, 2 logs D) e `api_auditoria.ps1` com limpeza física da linha via isql (6 logs mantidos). Validação: `build_api.bat` 0 erros, `build_desktop.bat` 0/0, desktop 490/490, API 9000 recompilada/reiniciada após AVISO com PID **10200** (health ok/banco ok/pool 8), `api_todos.ps1` **9/9 OK**, `api_cors.ps1`/`api_rate_limit.ps1`/`monitorar_api.ps1` OK, 0 sobras. Sem mudança de schema/Android/desktop.
+- **Próximo passo:** F10 API concluído (marco 3.119); os itens restantes dependem de decisão/credenciais externas do usuário (F16/F17, homologação NFS-e real, Mercado Pago sandbox/webhook, execução dos scripts administrativos Firebird e validação de máquina limpa do pacote de deploy).
 - **F8 Android CONCLUIDO (marco 3.102):** `ConsultarClientesActivity`
   acessivel pelo menu do Dashboard ("Consulta de clientes (online)");
   `cardFaturamento`/`cardAReceber`/`cardAPagar` abrem o `FinanceiroActivity`;

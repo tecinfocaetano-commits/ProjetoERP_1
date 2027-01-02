@@ -32,6 +32,9 @@ type
     function Inserir(AObj: TPessoa): Int64;
     function Atualizar(AObj: TPessoa): Boolean;
     function Excluir(AId: Int64): Boolean;
+    { Exclusão lógica: marca ATIVO='I' preservando cadastro/histórico.
+      Retorna True se inativou e False se já estava inativo. }
+    function ExcluirLogicamente(AId: Int64): Boolean;
   end;
 
 implementation
@@ -439,6 +442,58 @@ begin
 
   Result := FPessoaRepo.Excluir(AId);
   LogOperacao('PESSOA', 'D', AId);
+end;
+
+function TPessoaService.ExcluirLogicamente(AId: Int64): Boolean;
+var
+  LQuery: TSQLQuery;
+  LEmpresaId: Int64;
+  LAtivo: string;
+begin
+  ValidarId(AId, 'Pessoa');
+  LEmpresaId := TSessao.GetInstance.EmpresaId;
+
+  Conexao.IniciarTransacao;
+  LQuery := TSQLQuery.Create(nil);
+  try
+    try
+      LQuery.DataBase := Conexao.Connection;
+      LQuery.Transaction := Conexao.Transaction;
+      LQuery.SQL.Text :=
+        'SELECT EMPRESA_ID, COALESCE(ATIVO, ''A'') AS ATIVO ' +
+        'FROM PESSOA WHERE ID = :ID';
+      LQuery.ParamByName('ID').AsLargeInt := AId;
+      LQuery.Open;
+      if LQuery.IsEmpty or
+         (LQuery.FieldByName('EMPRESA_ID').AsLargeInt <> LEmpresaId) then
+        raise Exception.Create('Pessoa não encontrada para a empresa atual.');
+      LAtivo := Trim(LQuery.FieldByName('ATIVO').AsString);
+      LQuery.Close;
+
+      if LAtivo = 'I' then
+      begin
+        Conexao.Cancelar;
+        Result := False;
+        Exit;
+      end;
+
+      LQuery.SQL.Text :=
+        'UPDATE PESSOA SET ATIVO = ''I'' WHERE ID = :ID AND EMPRESA_ID = :EMP';
+      LQuery.ParamByName('ID').AsLargeInt := AId;
+      LQuery.ParamByName('EMP').AsLargeInt := LEmpresaId;
+      LQuery.ExecSQL;
+
+      { Exclusão lógica: preserva o cadastro/histórico e a trilha PESSOA/D. }
+      LogOperacao('PESSOA', 'D', AId, 'ATIVO=' + LAtivo, 'ATIVO=I');
+      Conexao.Confirmar;
+      Result := True;
+    except
+      Conexao.Cancelar;
+      raise;
+    end;
+  finally
+    LQuery.Free;
+  end;
 end;
 
 end.

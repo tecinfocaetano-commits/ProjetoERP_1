@@ -16,7 +16,6 @@ $Token = ''
 $Topo = 0
 $Ids = @{ Cliente=0; Produto=0; Movimento=0; Orcamento=0 }
 $LogIds = @()
-$ClienteExcluido = $false
 
 function Chamada([string]$Metodo, [string]$Caminho, [string]$Body, [string]$Bearer) {
     $headers = @{ 'Content-Type' = 'application/json' }
@@ -107,7 +106,6 @@ try {
     # 6) delete cliente (a ultima escrita auditada)
     $r = Chamada 'DELETE' "/api/clientes/$($Ids.Cliente)" '' $Token
     Verificar ($r.Status -eq 200) "DELETE cliente falhou: $($r.Status) $($r.Body)"
-    $ClienteExcluido = $true
 
     $filtro = "ID > $Topo AND ((TABELA = 'PESSOA' AND REGISTRO_ID = $($Ids.Cliente)) OR " +
               "(TABELA = 'PRODUTO' AND REGISTRO_ID = $($Ids.Produto)) OR " +
@@ -144,7 +142,8 @@ try {
     }
     if ($Ids.Movimento -gt 0) { $limpeza += "DELETE FROM MOVIMENTO_ESTOQUE WHERE ID = $($Ids.Movimento);" }
     if ($Ids.Produto -gt 0) { $limpeza += "DELETE FROM PRODUTO WHERE ID = $($Ids.Produto);" }
-    if ($Ids.Cliente -gt 0 -and -not $ClienteExcluido) {
+    # F10: DELETE e logico (ATIVO='I'); a limpeza do smoke remove a linha.
+    if ($Ids.Cliente -gt 0) {
         $limpeza += "DELETE FROM PESSOA WHERE ID = $($Ids.Cliente);"
     }
     foreach ($id in $LogIds) { $limpeza += "DELETE FROM LOG_SISTEMA WHERE ID = $id;" }

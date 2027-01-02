@@ -7,6 +7,8 @@ unit uRotasClientes;
   Endpoints: GET/POST/PUT/DELETE /api/clientes
   F4/D9: POST devolve o ID criado, PUT edita e o Service valida
   CPF/CNPJ por empresa+tipo (protegido por indice unico no banco).
+  F10: DELETE faz exclusao logica (ATIVO='I') via TPessoaService,
+  preservando historico; PUT com status 'A' reativa.
   ============================================================ }
 
 interface
@@ -19,8 +21,8 @@ procedure RegistrarRotasClientes;
 implementation
 
 uses
-  SysUtils, fpjson, jsonparser, SQLDB, uConexao, uMiddlewareJWT,
-  uPessoaService, uPessoa, uAuditoria;
+  SysUtils, fpjson, jsonparser, SQLDB, uMiddlewareJWT,
+  uPessoaService, uPessoa;
 
 function TextoBody(ABody: TJSONObject; const AChave: string;
   const AAtual: string): string;
@@ -149,7 +151,7 @@ begin
         LObj.Add('telefone', LQuery.FieldByName('TELEFONE').AsString);
         LObj.Add('cidade', LQuery.FieldByName('CIDADE').AsString);
         LObj.Add('uf', LQuery.FieldByName('UF').AsString);
-        LObj.Add('status', LQuery.FieldByName('ATIVO').AsString);
+        LObj.Add('status', Trim(LQuery.FieldByName('ATIVO').AsString));
         LArray.Add(LObj);
         LQuery.Next;
       end;
@@ -349,9 +351,11 @@ end;
 procedure DeleteCliente(Req: THorseRequest; Res: THorseResponse);
 var
   LId: Int64;
-  LConexao: TConexao;
-  LQuery: TSQLQuery;
+  LServico: TPessoaService;
+  LPessoa: TPessoa;
+  LResposta: TJSONObject;
   LUsuarioId, LEmpresaId: Int64;
+  LInativou: Boolean;
 begin
   LId := StrToInt64Def(Req.Params['id'], 0);
   if LId = 0 then
@@ -368,27 +372,41 @@ begin
     Exit;
   end;
 
-  LConexao := TConexao.GetInstance;
-  LQuery := TSQLQuery.Create(nil);
+  { F10: exclusão lógica (ATIVO='I') no Service compartilhado, com
+    transação e auditoria PESSOA/D; o histórico (notas/pedidos/financeiro)
+    permanece intacto. DELETE é idempotente para cliente já inativo. }
+  LServico := TPessoaService.Create;
   try
-    LQuery.DataBase := LConexao.Connection;
-    LQuery.Transaction := LConexao.Transaction;
-    LConexao.IniciarTransacao;
-    LQuery.SQL.Text :=
-      'DELETE FROM PESSOA WHERE ID = :ID AND TIPO = ''C'' AND EMPRESA_ID = :EMP';
-    LQuery.ParamByName('ID').AsLargeInt := LId;
-    LQuery.ParamByName('EMP').AsLargeInt := LEmpresaId;
-    LQuery.ExecSQL;
+    LPessoa := LServico.BuscarPorId(LId);
+    try
+      if (LPessoa = nil) or (LPessoa.EmpresaId <> LEmpresaId) or
+         (LPessoa.Tipo <> 'C') then
+      begin
+        EnviarErro(Res, 'Cliente não encontrado', THTTPStatus.NotFound);
+        Exit;
+      end;
 
-    { D4: escrita na API também entra em LOG_SISTEMA, com empresa/usuário
-      do JWT, na mesma transação da operação principal. }
-    RegistrarAuditoriaSeguraConexao(LConexao.Connection, LConexao.Transaction,
-      LEmpresaId, LUsuarioId, 'PESSOA', 'D', LId, '', '');
+      LInativou := False;
+      if LPessoa.Ativo <> 'I' then
+        LInativou := LServico.ExcluirLogicamente(LId);
 
-    LConexao.Confirmar;
-    Res.Send('{"message":"Cliente removido"}').Status(THTTPStatus.OK);
+      LResposta := TJSONObject.Create;
+      try
+        LResposta.Add('id', LId);
+        if LInativou then
+          LResposta.Add('message', 'Cliente inativado (exclusão lógica)')
+        else
+          LResposta.Add('message', 'Cliente já está inativo');
+        LResposta.Add('status', 'I');
+        Res.Send(LResposta.AsJSON).Status(THTTPStatus.OK);
+      finally
+        LResposta.Free;
+      end;
+    finally
+      LPessoa.Free;
+    end;
   finally
-    LQuery.Free;
+    LServico.Free;
   end;
 end;
 
